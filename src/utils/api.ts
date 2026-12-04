@@ -80,6 +80,86 @@ export function clearSheetsSyncBackup() {
   }
 }
 
+export function extractReadableErrorMessage(
+  input: unknown,
+  fallback = 'Terjadi kesalahan saat memproses permintaan.'
+): string {
+  const fromObject = (obj: Record<string, unknown>): string => {
+    const nestedErr = obj.error;
+    if (typeof nestedErr === 'string' && nestedErr.trim()) {
+      const ctx = [
+        typeof obj.operationType === 'string' ? obj.operationType : '',
+        typeof obj.path === 'string' ? obj.path : '',
+      ]
+        .filter(Boolean)
+        .join(' • ');
+      return ctx ? `${nestedErr} (${ctx})` : nestedErr;
+    }
+    if (nestedErr && typeof nestedErr === 'object') {
+      const inner = fromObject(nestedErr as Record<string, unknown>);
+      if (inner) return inner;
+    }
+    if (typeof obj.message === 'string' && obj.message.trim()) {
+      const trimmed = obj.message.trim();
+      if (trimmed.startsWith('{')) {
+        try {
+          const parsed = JSON.parse(trimmed);
+          if (parsed && typeof parsed === 'object') {
+            const inner = fromObject(parsed as Record<string, unknown>);
+            if (inner) return inner;
+          }
+        } catch {
+          // ignore
+        }
+      }
+      const codePart =
+        typeof obj.code === 'number' || typeof obj.code === 'string' ? ` [${obj.code}]` : '';
+      return `${trimmed}${codePart}`;
+    }
+    return '';
+  };
+
+  if (input instanceof Error) {
+    const msg = input.message || '';
+    if (msg.trim().startsWith('{')) {
+      try {
+        const parsed = JSON.parse(msg);
+        if (parsed && typeof parsed === 'object') {
+          const extracted = fromObject(parsed as Record<string, unknown>);
+          if (extracted) return extracted;
+        }
+      } catch {
+        // plain string
+      }
+    }
+    return msg || fallback;
+  }
+
+  if (typeof input === 'string') {
+    const trimmed = input.trim();
+    if (!trimmed) return fallback;
+    if (trimmed.startsWith('{')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (parsed && typeof parsed === 'object') {
+          const extracted = fromObject(parsed as Record<string, unknown>);
+          if (extracted) return extracted;
+        }
+      } catch {
+        // plain string
+      }
+    }
+    return trimmed;
+  }
+
+  if (input && typeof input === 'object') {
+    const extracted = fromObject(input as Record<string, unknown>);
+    if (extracted) return extracted;
+  }
+
+  return fallback;
+}
+
 export class ApiError extends Error {
   status: number;
   constructor(message: string, status: number) {
@@ -121,10 +201,7 @@ export async function apiFetch<T = unknown>(
     const contentType = res.headers.get('content-type') || '';
     const data = contentType.includes('application/json') ? await res.json() : await res.text();
     if (!res.ok) {
-      const message =
-        typeof data === 'object' && data !== null && 'error' in data
-          ? String((data as { error: unknown }).error)
-          : `Permintaan gagal (${res.status})`;
+      const message = extractReadableErrorMessage(data, `Permintaan gagal (${res.status})`);
       throw new ApiError(message, res.status);
     }
     return data as T;

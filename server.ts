@@ -252,12 +252,18 @@ async function startServer() {
       res.json({ ok: true, data: extracted });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Gagal membaca dokumen Kartu Keluarga.';
+      const explicitCode =
+        err && typeof err === 'object' && 'statusCode' in err
+          ? Number((err as { statusCode?: unknown }).statusCode)
+          : NaN;
       const status =
-        /format file|tidak valid|ukuran file/i.test(message)
-          ? 400
-          : /GEMINI_API_KEY/i.test(message)
-            ? 500
-            : 502;
+        Number.isFinite(explicitCode) && explicitCode >= 400 && explicitCode < 600
+          ? explicitCode
+          : /format file|tidak valid|ukuran file/i.test(message)
+            ? 400
+            : /GEMINI_API_KEY/i.test(message)
+              ? 500
+              : 502;
       res.status(status).json({ error: message });
     }
   });

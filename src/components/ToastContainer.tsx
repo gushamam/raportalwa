@@ -1,5 +1,6 @@
 import React from 'react';
 import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
+import { extractReadableErrorMessage } from '../utils/api';
 
 export interface ToastItem {
   id: string;
@@ -12,22 +13,8 @@ interface ToastContainerProps {
   onDismiss: (id: string) => void;
 }
 
-function formatToastMessage(message: string): string {
-  if (!message.startsWith('{')) return message;
-  try {
-    const parsed = JSON.parse(message) as {
-      error?: string;
-      operationType?: string;
-      path?: string | null;
-    };
-    if (parsed && parsed.error) {
-      const ctx = [parsed.operationType, parsed.path].filter(Boolean).join(' • ');
-      return ctx ? `${parsed.error} (${ctx})` : parsed.error;
-    }
-  } catch {
-    // not JSON
-  }
-  return message;
+function formatToastMessage(message: unknown): string {
+  return extractReadableErrorMessage(message, 'Terjadi kesalahan.');
 }
 
 export const ToastContainer: React.FC<ToastContainerProps> = ({ toasts, onDismiss }) => {

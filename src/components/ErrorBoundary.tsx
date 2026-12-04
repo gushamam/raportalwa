@@ -1,6 +1,7 @@
 import React from 'react';
 import { AlertTriangle, LogOut, RefreshCw } from 'lucide-react';
 import { FIREBASE_DATABASE_ID, FIREBASE_PROJECT_ID, signOutGoogle } from '../firebase';
+import { extractReadableErrorMessage } from '../utils/api';
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -22,16 +23,10 @@ export class ErrorBoundary extends React.Component<
   }
 
   static getDerivedStateFromError(error: unknown): ErrorBoundaryState {
-    const raw = error instanceof Error ? error.message : String(error);
-    let displayMsg = raw;
-    try {
-      const parsed = JSON.parse(raw) as { error?: string; operationType?: string; path?: string };
-      if (parsed && parsed.error) {
-        displayMsg = `${parsed.error}${parsed.path ? ` (${parsed.operationType || 'op'}: ${parsed.path})` : ''}`;
-      }
-    } catch {
-      // plain string error
-    }
+    const displayMsg = extractReadableErrorMessage(
+      error,
+      'Terjadi kendala saat memproses halaman.'
+    );
     const isQuotaError = displayMsg.toLowerCase().includes('quota exceeded');
     return {
       hasError: true,

@@ -28,6 +28,7 @@ import {
 import type { AppPage, ERaporDatabase, PublicUser } from './types';
 import {
   apiFetch,
+  extractReadableErrorMessage,
   getSheetsSyncBackup,
   saveSheetsSyncBackup,
 } from './utils/api';
@@ -53,7 +54,8 @@ export default function App() {
 
   const pushToast = useCallback((type: ToastItem['type'], message: string) => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    setToasts((prev) => [...prev, { id, type, message }]);
+    const safeMessage = extractReadableErrorMessage(message, 'Terjadi kesalahan.');
+    setToasts((prev) => [...prev, { id, type, message: safeMessage }]);
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 4500);
@@ -64,16 +66,7 @@ export default function App() {
   }, []);
 
   const formatErrorText = (err: unknown): string => {
-    const raw = err instanceof Error ? err.message : String(err || 'Terjadi kesalahan saat memuat data.');
-    try {
-      const parsed = JSON.parse(raw) as { error?: string; path?: string };
-      if (parsed && parsed.error) {
-        return parsed.path ? `${parsed.error} (${parsed.path})` : parsed.error;
-      }
-    } catch {
-      // plain string
-    }
-    return raw;
+    return extractReadableErrorMessage(err, 'Terjadi kesalahan saat memuat data.');
   };
 
   const loadBootstrapData = useCallback(async (forceRefresh = false): Promise<Omit<ERaporDatabase, 'initialized'>> => {

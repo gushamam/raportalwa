@@ -368,13 +368,132 @@ ATURAN WAJIB:
 5. Ubah seluruh format tanggal lahir menjadi DD/MM/YYYY (misalnya "05-04-2013" atau "2013-04-05" -> "05/04/2013").
 6. Jika ada kolom yang buram, terpotong, tidak terbaca, kosong, atau hanya berisi tanda "-" / "--", WAJIB isi dengan string kosong "". JANGAN PERNAH mengarang, menebak, atau melengkapi data yang tidak terlihat jelas di dokumen.`;
 
+interface ParsedGeminiError {
+  code?: number;
+  status?: string;
+  message: string;
+}
+
+function parseGeminiApiError(err: unknown): ParsedGeminiError {
+  const errRecord = err && typeof err === 'object' ? (err as Record<string, unknown>) : null;
+  const directStatus =
+    errRecord && typeof errRecord.status === 'number' ? errRecord.status : undefined;
+  const rawMessage =
+    err instanceof Error
+      ? err.message
+      : errRecord && typeof errRecord.message === 'string'
+        ? errRecord.message
+        : String(err || '');
+
+  const extractJsonObj = (text: string): Record<string, unknown> | null => {
+    const trimmed = text.trim();
+    if (trimmed.startsWith('{')) {
+      try {
+        return JSON.parse(trimmed) as Record<string, unknown>;
+      } catch {
+        // try substring
+      }
+    }
+    const start = trimmed.indexOf('{');
+    const end = trimmed.lastIndexOf('}');
+    if (start >= 0 && end > start) {
+      try {
+        return JSON.parse(trimmed.slice(start, end + 1)) as Record<string, unknown>;
+      } catch {
+        // ignore
+      }
+    }
+    return null;
+  };
+
+  const json = extractJsonObj(rawMessage);
+  const inner =
+    json && typeof json.error === 'object' && json.error !== null
+      ? (json.error as Record<string, unknown>)
+      : json;
+
+  const code =
+    inner && typeof inner.code === 'number' ? inner.code : directStatus;
+  const status = inner && typeof inner.status === 'string' ? inner.status : undefined;
+  const upstreamMessage =
+    inner && typeof inner.message === 'string' && inner.message.trim()
+      ? inner.message.trim()
+      : rawMessage.trim() || 'Gagal membaca dokumen Kartu Keluarga.';
+
+  return { code, status, message: upstreamMessage };
+}
+
+function formatFriendlyKkError(parsed: ParsedGeminiError): { message: string; statusCode: number } {
+  const { code, status, message } = parsed;
+  const upperStatus = (status || '').toUpperCase();
+
+  if (
+    code === 403 ||
+    upperStatus === 'PERMISSION_DENIED' ||
+    /api[_\s-]?key[_\s-]?(invalid|not valid|expired|missing)|permission_denied/i.test(message)
+  ) {
+    return {
+      statusCode: 403,
+      message:
+        'Akses layanan pembacaan KK ditolak atau GEMINI_API_KEY tidak valid. Silakan periksa API key pada panel Settings > Secrets.',
+    };
+  }
+
+  if (code === 429 || upperStatus === 'RESOURCE_EXHAUSTED' || /quota|rate limit|resource_exhausted/i.test(message)) {
+    return {
+      statusCode: 429,
+      message:
+        'Batas kuota atau permintaan layanan pembacaan KK sedang penuh (429). Silakan tunggu sebentar lalu coba unggah ulang, atau periksa kuota API key pada Settings > Secrets.',
+    };
+  }
+
+  if (code === 404 || upperStatus === 'NOT_FOUND') {
+    return {
+      statusCode: 404,
+      message: 'Model pembacaan dokumen KK tidak ditemukan atau belum tersedia saat ini.',
+    };
+  }
+
+  if (code === 400 || upperStatus === 'INVALID_ARGUMENT') {
+    return {
+      statusCode: 400,
+      message:
+        'File Kartu Keluarga tidak dapat dibaca oleh sistem. Pastikan file berupa foto/scan (JPG, PNG, WEBP) atau PDF yang tidak rusak dan tidak terlalu besar.',
+    };
+  }
+
+  if (
+    code === 500 ||
+    code === 503 ||
+    code === 504 ||
+    upperStatus === 'UNAVAILABLE' ||
+    upperStatus === 'DEADLINE_EXCEEDED' ||
+    upperStatus === 'INTERNAL'
+  ) {
+    return {
+      statusCode: 503,
+      message:
+        'Layanan pembacaan Kartu Keluarga sedang sibuk atau mengalami gangguan sementara. Silakan coba beberapa saat lagi.',
+    };
+  }
+
+  return {
+    statusCode: code && code >= 400 && code < 600 ? code : 502,
+    message: message.startsWith('{')
+      ? 'Gagal memproses dokumen Kartu Keluarga. Silakan coba unggah ulang.'
+      : message,
+  };
+}
+
 export async function extractKartuKeluargaFromBase64(params: {
   base64Data: string;
   mimeType: string;
 }): Promise<KkExtractedData> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey || !apiKey.trim()) {
-    throw new Error('GEMINI_API_KEY belum dikonfigurasi pada server (Settings > Secrets).');
+    const err = new Error('GEMINI_API_KEY belum dikonfigurasi pada server (Settings > Secrets).');
+    (err as Error & { statusCode?: number }).statusCode = 500;
+    throw err;
   }
 
   const normalizedMime = params.mimeType.trim().toLowerCase() === 'image/jpg'
@@ -382,17 +501,23 @@ export async function extractKartuKeluargaFromBase64(params: {
     : params.mimeType.trim().toLowerCase();
 
   if (!ALLOWED_KK_MIMES.has(normalizedMime)) {
-    throw new Error('Format file harus berupa gambar (JPG, PNG, WEBP) atau PDF.');
+    const err = new Error('Format file harus berupa gambar (JPG, PNG, WEBP) atau PDF.');
+    (err as Error & { statusCode?: number }).statusCode = 400;
+    throw err;
   }
 
   const cleanBase64 = params.base64Data.replace(/^data:[^;]+;base64,/i, '').replace(/\s+/g, '');
   if (!cleanBase64 || !/^[A-Za-z0-9+/=]+$/.test(cleanBase64)) {
-    throw new Error('Data file tidak valid untuk diproses.');
+    const err = new Error('Data file tidak valid untuk diproses.');
+    (err as Error & { statusCode?: number }).statusCode = 400;
+    throw err;
   }
 
   // Max ~12 MB decoded payload
   if (cleanBase64.length > 16_500_000) {
-    throw new Error('Ukuran file terlalu besar. Maksimal ukuran file adalah 12 MB.');
+    const err = new Error('Ukuran file terlalu besar. Maksimal ukuran file adalah 12 MB.');
+    (err as Error & { statusCode?: number }).statusCode = 400;
+    throw err;
   }
 
   const ai = new GoogleGenAI({
@@ -415,7 +540,7 @@ export async function extractKartuKeluargaFromBase64(params: {
   };
 
   let lastError: unknown;
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < 3; attempt++) {
     try {
       const response = await ai.models.generateContent({
         model: 'gemini-4-hydrogen',
@@ -441,16 +566,26 @@ export async function extractKartuKeluargaFromBase64(params: {
       return normalizeExtractedKk(parsed);
     } catch (err) {
       lastError = err;
-      const msg = err instanceof Error ? err.message : String(err);
-      const isTransient = /429|503|unavailable|timeout|temporarily/i.test(msg);
-      if (attempt === 0 && isTransient) {
-        await new Promise((r) => setTimeout(r, 900));
+      const parsedErr = parseGeminiApiError(err);
+      const isTransient =
+        parsedErr.code === 429 ||
+        parsedErr.code === 500 ||
+        parsedErr.code === 503 ||
+        parsedErr.code === 504 ||
+        /429|500|502|503|504|unavailable|resource_exhausted|deadline_exceeded|internal|timeout|temporarily|fetch failed|econnreset/i.test(
+          `${parsedErr.status || ''} ${parsedErr.message}`
+        );
+      if (attempt < 2 && isTransient) {
+        await new Promise((r) => setTimeout(r, 1100 * (attempt + 1)));
         continue;
       }
       break;
     }
   }
 
-  const message = lastError instanceof Error ? lastError.message : 'Gagal membaca dokumen KK.';
-  throw new Error(message);
+  const parsedErr = parseGeminiApiError(lastError);
+  const friendly = formatFriendlyKkError(parsedErr);
+  const finalErr = new Error(friendly.message);
+  (finalErr as Error & { statusCode?: number }).statusCode = friendly.statusCode;
+  throw finalErr;
 }

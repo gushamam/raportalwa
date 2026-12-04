@@ -41,7 +41,7 @@ import type {
   StudentStatus,
   WaliMode,
 } from '../types';
-import { apiFetch } from '../utils/api';
+import { apiFetch, extractReadableErrorMessage } from '../utils/api';
 import { calculateStudyDuration, compareAcademicYears, formatDateDDMMYYYY, normalizeDateToISO } from '../utils/date';
 import {
   downloadStudentTemplate,
@@ -280,6 +280,53 @@ function readFileAsBase64(file: File): Promise<string> {
     };
     reader.onerror = () => reject(new Error('Gagal membaca file yang dipilih.'));
     reader.readAsDataURL(file);
+  });
+}
+
+async function prepareKkPayload(
+  file: File,
+  mimeType: string
+): Promise<{ base64Data: string; mimeType: string }> {
+  const rawBase64 = await readFileAsBase64(file);
+  if (mimeType === 'application/pdf' || file.size <= 3 * 1024 * 1024) {
+    return { base64Data: rawBase64, mimeType };
+  }
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const maxDim = 2600;
+        let { width, height } = img;
+        if (width <= maxDim && height <= maxDim && file.size <= 5 * 1024 * 1024) {
+          resolve({ base64Data: rawBase64, mimeType });
+          return;
+        }
+        const scale = Math.min(maxDim / width, maxDim / height, 1);
+        const w = Math.max(1, Math.round(width * scale));
+        const h = Math.max(1, Math.round(height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve({ base64Data: rawBase64, mimeType });
+          return;
+        }
+        ctx.drawImage(img, 0, 0, w, h);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+        const commaIdx = dataUrl.indexOf(',');
+        const optimized = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : '';
+        if (optimized && optimized.length < rawBase64.length) {
+          resolve({ base64Data: optimized, mimeType: 'image/jpeg' });
+        } else {
+          resolve({ base64Data: rawBase64, mimeType });
+        }
+      } catch {
+        resolve({ base64Data: rawBase64, mimeType });
+      }
+    };
+    img.onerror = () => resolve({ base64Data: rawBase64, mimeType });
+    img.src = `data:${mimeType};base64,${rawBase64}`;
   });
 }
 
@@ -1614,10 +1661,10 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
     setKkExtracting(true);
     setKkExtractError('');
     try {
-      const base64Data = await readFileAsBase64(file);
+      const prepared = await prepareKkPayload(file, mimeType);
       const res = await apiFetch<{ ok: boolean; data: KkExtractedData }>('/api/kk/extract', {
         method: 'POST',
-        body: JSON.stringify({ fileData: base64Data, mimeType }),
+        body: JSON.stringify({ fileData: prepared.base64Data, mimeType: prepared.mimeType }),
       });
       const extracted = res.data;
       setKkExtractedResult(extracted);
@@ -1627,7 +1674,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
         `KK berhasil diekstrak (${extracted.anggota_keluarga.length} anggota keluarga) & disinkronkan.`
       );
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Gagal membaca dokumen Kartu Keluarga.';
+      const msg = extractReadableErrorMessage(err, 'Gagal membaca dokumen Kartu Keluarga.');
       setKkExtractError(msg);
       onToast('error', msg);
     } finally {
@@ -2063,7 +2110,8 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
         <div className="mt-6 flex justify-end font-sans text-[13.5px] text-black">
           <div className="w-72 text-center">
             <p>
-              {db.SETTINGS.CITY || 'Kota'}, {formatDateDDMMYYYY(db.SETTINGS.REPORT_DATE)}
+              {db.SETTINGS.CITY || 'Kota'},{' '}
+              {formatDateDDMMYYYY(normalizeDateToISO(stu.KEDATANGAN) || stu.KEDATANGAN) || '-'}
             </p>
             <p className="mt-1">Kepala Sekolah,</p>
             <div className="h-20" />

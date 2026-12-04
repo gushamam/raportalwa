@@ -43,6 +43,27 @@ service cloud.firestore {
       return !(key in data) || data[key] is bool;
     }
 
+    function isStrMax(v, maxLen) {
+      return v is string && v.size() <= maxLen;
+    }
+
+    function isStrMax2(a, b, maxLen) {
+      return a is string && a.size() <= maxLen && b is string && b.size() <= maxLen;
+    }
+
+    function isStrMax3(a, b, c, maxLen) {
+      return a is string && a.size() <= maxLen && b is string && b.size() <= maxLen && c is string && c.size() <= maxLen;
+    }
+
+    function isStrMax4(a, b, c, d, maxLen) {
+      return a is string && a.size() <= maxLen && b is string && b.size() <= maxLen
+        && c is string && c.size() <= maxLen && d is string && d.size() <= maxLen;
+    }
+
+    function isOptMapList(v, maxLen) {
+      return v is list && (v.size() == 0 || (v.size() <= maxLen && v[0] is map));
+    }
+
     function isValidScoreVal(val) {
       return val == null || (val is number && val >= 0 && val <= 100);
     }
@@ -81,7 +102,8 @@ service cloud.firestore {
 
     function hasValidRoleData(data, allowedRoles) {
       return data.ACTIVE == true
-        && data.EMAIL.lower() == request.auth.token.email.lower()
+        && data.EMAIL is string
+        && data.EMAIL.trim().lower() == request.auth.token.email.lower()
         && data.ROLE in allowedRoles;
     }
 
@@ -92,6 +114,54 @@ service cloud.firestore {
         && hasValidRoleData(get(/databases/$(database)/documents/role_assignments/$(emailKey())).data, allowedRoles);
     }
 
+    function isPasswordGuru() {
+      return isSignedIn()
+        && request.auth.token.firebase.sign_in_provider == 'password'
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == 'guru.alwa@erapor.local';
+    }
+
+    function isPasswordWali() {
+      return isSignedIn()
+        && request.auth.token.firebase.sign_in_provider == 'password'
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == 'wali.alwa@erapor.local';
+    }
+
+    function isPasswordStaff() {
+      return isPasswordGuru() || isPasswordWali();
+    }
+
+    function isPasswordPublik() {
+      return isSignedIn()
+        && request.auth.token.firebase.sign_in_provider == 'password'
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == 'publik.alwa@erapor.local';
+    }
+
+    function isAnonymousPublik() {
+      return isSignedIn()
+        && request.auth.token.firebase.sign_in_provider == 'anonymous';
+    }
+
+    function isPublicAccessAccount() {
+      return isPasswordPublik() || isAnonymousPublik();
+    }
+
+    function isPublicRoleAssigned() {
+      return hasRoleIn(['PUBLIK'])
+        || (
+          isPublicAccessAccount()
+          && (
+            !exists(/databases/$(database)/documents/role_assignments/publik_alwa_erapor_local)
+            || (
+              get(/databases/$(database)/documents/role_assignments/publik_alwa_erapor_local).data.ACTIVE == true
+              && get(/databases/$(database)/documents/role_assignments/publik_alwa_erapor_local).data.ROLE == 'PUBLIK'
+            )
+          )
+        );
+    }
+
     function isAdmin() {
       return isBootstrapAdmin()
         || hasRoleIn(['ADMIN'])
@@ -100,70 +170,99 @@ service cloud.firestore {
 
     function isSchoolStaff() {
       return isBootstrapAdmin()
+        || isPasswordStaff()
         || hasRoleIn(['ADMIN', 'WALI_KELAS', 'GURU', 'KEPALA_SEKOLAH'])
         || (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
     }
 
+    function canReadOverview() {
+      return isSchoolStaff() || isPublicRoleAssigned();
+    }
+
     function isWaliOrAdmin() {
       return isBootstrapAdmin()
+        || isPasswordWali()
         || hasRoleIn(['ADMIN', 'WALI_KELAS'])
         || (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
     }
 
+    function isWaliOnly() {
+      return isPasswordWali() || hasRoleIn(['WALI_KELAS']);
+    }
+
     function isGradingStaff() {
       return isBootstrapAdmin()
+        || isPasswordStaff()
         || hasRoleIn(['ADMIN', 'WALI_KELAS', 'GURU'])
         || (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
     }
 
     function isReportStaff() {
       return isBootstrapAdmin()
+        || isPasswordWali()
         || hasRoleIn(['ADMIN', 'WALI_KELAS', 'KEPALA_SEKOLAH'])
         || (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
     }
 
     // 3. Entity Validation Blueprints
+    function isValidSupportLinks(links) {
+      return isOptMapList(links, 50)
+        && (
+          links.size() == 0
+          || (
+            links[0].keys().hasAll(['id', 'label', 'url'])
+            && links[0].keys().hasOnly(['id', 'label', 'url', 'description'])
+            && links[0].id is string && links[0].id.size() >= 1 && links[0].id.size() <= 64
+            && links[0].label is string && links[0].label.size() >= 1 && links[0].label.size() <= 80
+            && isStrMax(links[0].url, 500)
+            && isStrMax(links[0].get('description', ''), 160)
+          )
+        );
+    }
+
     function isValidAppSettings(data) {
       return data.keys().hasAll(['initialized', 'SCHOOL_NAME', 'SCHOOL_LEVEL', 'ACTIVE_YEAR', 'ACTIVE_SEMESTER', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly([
-          'initialized', 'SCHOOL_NAME', 'SCHOOL_LEVEL', 'NPSN', 'SCHOOL_ADDRESS', 'CITY',
+          'initialized', 'SCHOOL_NAME', 'SCHOOL_LEVEL', 'STATISTIC_NUMBER', 'NPSN', 'SCHOOL_ADDRESS', 'CITY',
           'SHEIKH_NAME', 'SHEIKH_SIGNATURE', 'PRINCIPAL_NAME', 'PRINCIPAL_NIP',
-          'ACTIVE_YEAR', 'ACTIVE_SEMESTER', 'REPORT_DATE', 'LOGO_FILE_ID',
-          'PTS_WEIGHT', 'PAS_WEIGHT', 'RANK_BASIS', 'SCORE_ROUNDING',
+          'ACTIVE_YEAR', 'ACTIVE_SEMESTER', 'REPORT_DATE', 'REPORT_SIGNATURE_OPTION', 'LOGO_FILE_ID', 'IJAZAH_CONFIG',
+          'PTS_WEIGHT', 'PAS_WEIGHT', 'ASSESSMENT_CATEGORIES', 'RANK_BASIS', 'SCORE_ROUNDING', 'SCORE_SCALE',
           'CONVERSION_ORIG_MIN', 'CONVERSION_ORIG_MAX', 'CONVERSION_TARGET_MIN', 'CONVERSION_TARGET_MAX',
-          'GRADE_CATEGORIES', 'SYAKHSIYAH_CATEGORIES', 'EXTRA_CATEGORIES',
+          'GRADE_CATEGORIES', 'SYAKHSIYAH_CATEGORIES', 'EXTRA_CATEGORIES', 'SUPPORT_LINKS',
           'GOOGLE_SHEET_NAME', 'GOOGLE_SHEET_URL', 'GOOGLE_AUTO_SYNC', 'GOOGLE_LAST_SYNC',
           'createdAt', 'updatedAt'
         ])
         && data.initialized is bool
-        && isReqString(data, 'SCHOOL_NAME', 1, 200)
+        && data.SCHOOL_NAME is string && data.SCHOOL_NAME.size() >= 1 && data.SCHOOL_NAME.size() <= 200
         && data.SCHOOL_LEVEL in ['WUSTHA', 'ULYA', "'ALY"]
-        && isOptString(data, 'NPSN', 40)
-        && isOptString(data, 'SCHOOL_ADDRESS', 400)
-        && isOptString(data, 'CITY', 120)
-        && isOptString(data, 'SHEIKH_NAME', 150)
-        && isOptString(data, 'SHEIKH_SIGNATURE', 350000)
-        && isOptString(data, 'PRINCIPAL_NAME', 150)
-        && isOptString(data, 'PRINCIPAL_NIP', 60)
-        && isReqString(data, 'ACTIVE_YEAR', 4, 30)
+        && data.ACTIVE_YEAR is string && data.ACTIVE_YEAR.size() >= 4 && data.ACTIVE_YEAR.size() <= 30
         && data.ACTIVE_SEMESTER in [1, 2]
-        && isOptString(data, 'REPORT_DATE', 30)
-        && isOptString(data, 'LOGO_FILE_ID', 350000)
-        && (!('PTS_WEIGHT' in data) || (data.PTS_WEIGHT is number && data.PTS_WEIGHT >= 0 && data.PTS_WEIGHT <= 100))
-        && (!('PAS_WEIGHT' in data) || (data.PAS_WEIGHT is number && data.PAS_WEIGHT >= 0 && data.PAS_WEIGHT <= 100))
-        && (!('RANK_BASIS' in data) || data.RANK_BASIS in ['TOTAL', 'AVERAGE'])
-        && (!('SCORE_ROUNDING' in data) || data.SCORE_ROUNDING in ['ROUND', 'DECIMAL'])
-        && (!('CONVERSION_ORIG_MIN' in data) || data.CONVERSION_ORIG_MIN is number)
-        && (!('CONVERSION_ORIG_MAX' in data) || data.CONVERSION_ORIG_MAX is number)
-        && (!('CONVERSION_TARGET_MIN' in data) || data.CONVERSION_TARGET_MIN is number)
-        && (!('CONVERSION_TARGET_MAX' in data) || data.CONVERSION_TARGET_MAX is number)
-        && (!('GRADE_CATEGORIES' in data) || (data.GRADE_CATEGORIES is list && data.GRADE_CATEGORIES.size() <= 20 && (data.GRADE_CATEGORIES.size() == 0 || data.GRADE_CATEGORIES[0] is map)))
-        && (!('SYAKHSIYAH_CATEGORIES' in data) || (data.SYAKHSIYAH_CATEGORIES is list && data.SYAKHSIYAH_CATEGORIES.size() <= 20 && (data.SYAKHSIYAH_CATEGORIES.size() == 0 || data.SYAKHSIYAH_CATEGORIES[0] is map)))
-        && (!('EXTRA_CATEGORIES' in data) || (data.EXTRA_CATEGORIES is list && data.EXTRA_CATEGORIES.size() <= 20 && (data.EXTRA_CATEGORIES.size() == 0 || data.EXTRA_CATEGORIES[0] is map)))
-        && isOptString(data, 'GOOGLE_SHEET_NAME', 200)
-        && isOptString(data, 'GOOGLE_SHEET_URL', 500)
-        && isOptBool(data, 'GOOGLE_AUTO_SYNC')
-        && isOptString(data, 'GOOGLE_LAST_SYNC', 60)
+        && isStrMax(data.get('REPORT_DATE', ''), 30)
+        && isStrMax(data.get('NPSN', ''), 40)
+        && isStrMax3(data.get('STATISTIC_NUMBER', ''), data.get('PRINCIPAL_NIP', ''), data.get('GOOGLE_LAST_SYNC', ''), 60)
+        && isStrMax(data.get('CITY', ''), 120)
+        && isStrMax2(data.get('SHEIKH_NAME', ''), data.get('PRINCIPAL_NAME', ''), 150)
+        && isStrMax(data.get('GOOGLE_SHEET_NAME', ''), 200)
+        && isStrMax(data.get('SCHOOL_ADDRESS', ''), 400)
+        && isStrMax(data.get('GOOGLE_SHEET_URL', ''), 500)
+        && isStrMax2(data.get('SHEIKH_SIGNATURE', ''), data.get('LOGO_FILE_ID', ''), 450000)
+        && data.get('REPORT_SIGNATURE_OPTION', 'WALI_KELAS') in ['WALI_KELAS', 'WALI_SISWA', 'KOSONG']
+        && data.get('IJAZAH_CONFIG', {}) is map
+        && data.get('PTS_WEIGHT', 0) is number && data.get('PTS_WEIGHT', 0) >= 0 && data.get('PTS_WEIGHT', 0) <= 100
+        && data.get('PAS_WEIGHT', 0) is number && data.get('PAS_WEIGHT', 0) >= 0 && data.get('PAS_WEIGHT', 0) <= 100
+        && (!('ASSESSMENT_CATEGORIES' in data) || (data.ASSESSMENT_CATEGORIES is list && data.ASSESSMENT_CATEGORIES.size() >= 1 && data.ASSESSMENT_CATEGORIES.size() <= 15 && data.ASSESSMENT_CATEGORIES[0] is map))
+        && data.get('RANK_BASIS', 'TOTAL') in ['TOTAL', 'AVERAGE']
+        && data.get('SCORE_ROUNDING', 'DECIMAL') in ['ROUND', 'DECIMAL']
+        && data.get('SCORE_SCALE', 'PULUHAN') in ['SATUAN', 'PULUHAN']
+        && data.get('CONVERSION_ORIG_MIN', 0) is number
+        && data.get('CONVERSION_ORIG_MAX', 100) is number
+        && data.get('CONVERSION_TARGET_MIN', 75) is number
+        && data.get('CONVERSION_TARGET_MAX', 95) is number
+        && isOptMapList(data.get('GRADE_CATEGORIES', []), 20)
+        && isOptMapList(data.get('SYAKHSIYAH_CATEGORIES', []), 20)
+        && isOptMapList(data.get('EXTRA_CATEGORIES', []), 20)
+        && isValidSupportLinks(data.get('SUPPORT_LINKS', []))
+        && data.get('GOOGLE_AUTO_SYNC', false) is bool
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -192,7 +291,7 @@ service cloud.firestore {
         && isReqString(data, 'NAME', 1, 150)
         && isReqString(data, 'EMAIL', 3, 200)
         && isOptString(data, 'USERNAME', 120)
-        && data.ROLE in ['ADMIN', 'WALI_KELAS', 'GURU', 'KEPALA_SEKOLAH']
+        && data.ROLE in ['ADMIN', 'WALI_KELAS', 'GURU', 'KEPALA_SEKOLAH', 'PUBLIK']
         && isOptString(data, 'SCHOOL_LEVEL', 40)
         && data.ACTIVE is bool
         && data.createdAt is timestamp
@@ -208,7 +307,7 @@ service cloud.firestore {
         && isReqString(data, 'NAME', 1, 150)
         && isReqString(data, 'EMAIL', 3, 200)
         && isOptString(data, 'USERNAME', 120)
-        && data.ROLE in ['ADMIN', 'WALI_KELAS', 'GURU', 'KEPALA_SEKOLAH']
+        && data.ROLE in ['ADMIN', 'WALI_KELAS', 'GURU', 'KEPALA_SEKOLAH', 'PUBLIK']
         && isOptString(data, 'SCHOOL_LEVEL', 40)
         && data.ACTIVE is bool
         && data.createdAt is timestamp
@@ -242,64 +341,84 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    function isValidStudent(data, studentId) {
+    function studentAllowedKeys() {
+      return [
+        'STUDENT_ID', 'NIS', 'NISN', 'NIK', 'KK_NUMBER', 'NAME',
+        'FATHER_NAME', 'MOTHER_NAME', 'FATHER_DECEASED', 'MOTHER_DECEASED',
+        'GENDER', 'BIRTH_PLACE', 'BIRTH_DATE', 'CHILD_ORDER', 'SIBLING_COUNT', 'RELIGION', 'CLASS_ID',
+        'ADDRESS', 'RT_RW', 'VILLAGE', 'DISTRICT', 'REGENCY', 'PROVINCE',
+        'KEDATANGAN', 'PARENT_NAME', 'WALI_MODE', 'WALI_NAME', 'WALI_RELATION', 'WALI_ADDRESS', 'WALI_SOURCE_KEY',
+        'PHOTO', 'PHONE', 'STATUS', 'STATUS_DATE', 'ENTRY_YEAR',
+        'FATHER_NIK', 'MOTHER_NIK',
+        'FATHER_EDU_LEVEL', 'FATHER_EDU_SCHOOL', 'MOTHER_EDU_LEVEL', 'MOTHER_EDU_SCHOOL',
+        'FATHER_JOB', 'MOTHER_JOB', 'FATHER_INCOME', 'MOTHER_INCOME',
+        'FATHER_ISLAMIC_ORG', 'MOTHER_ISLAMIC_ORG',
+        'FATHER_NONFORMAL_EDU', 'MOTHER_NONFORMAL_EDU',
+        'KK_MEMBERS',
+        'PESANTREN_HISTORY', 'ACHIEVEMENTS', 'MEDICAL_HISTORY',
+        'createdAt', 'updatedAt'
+      ];
+    }
+
+    function isValidStudentCore(data, studentId) {
       return data.keys().hasAll(['STUDENT_ID', 'NAME', 'GENDER', 'STATUS', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly([
-          'STUDENT_ID', 'NIS', 'NISN', 'NIK', 'KK_NUMBER', 'NAME',
-          'FATHER_NAME', 'MOTHER_NAME', 'FATHER_DECEASED', 'MOTHER_DECEASED',
-          'GENDER', 'BIRTH_PLACE', 'BIRTH_DATE', 'RELIGION', 'CLASS_ID',
-          'ADDRESS', 'RT_RW', 'VILLAGE', 'DISTRICT', 'REGENCY', 'PROVINCE',
-          'KEDATANGAN', 'PARENT_NAME', 'WALI_MODE', 'WALI_NAME', 'WALI_RELATION', 'WALI_ADDRESS',
-          'PHOTO', 'PHONE', 'STATUS', 'STATUS_DATE', 'createdAt', 'updatedAt'
-        ])
+        && data.keys().hasOnly(studentAllowedKeys())
         && data.STUDENT_ID == studentId
-        && isValidId(data.STUDENT_ID)
-        && isOptString(data, 'NIS', 40)
-        && isOptString(data, 'NISN', 40)
-        && isOptString(data, 'NIK', 40)
-        && isOptString(data, 'KK_NUMBER', 40)
         && isReqString(data, 'NAME', 1, 180)
-        && isOptString(data, 'FATHER_NAME', 150)
-        && isOptString(data, 'MOTHER_NAME', 150)
-        && isOptBool(data, 'FATHER_DECEASED')
-        && isOptBool(data, 'MOTHER_DECEASED')
         && data.GENDER in ['L', 'P']
-        && isOptString(data, 'BIRTH_PLACE', 120)
-        && isOptString(data, 'BIRTH_DATE', 30)
-        && isOptString(data, 'RELIGION', 40)
-        && isOptString(data, 'CLASS_ID', 128)
-        && isOptString(data, 'ADDRESS', 300)
-        && isOptString(data, 'RT_RW', 30)
-        && isOptString(data, 'VILLAGE', 120)
-        && isOptString(data, 'DISTRICT', 120)
-        && isOptString(data, 'REGENCY', 120)
-        && isOptString(data, 'PROVINCE', 120)
-        && isOptString(data, 'KEDATANGAN', 60)
-        && isOptString(data, 'PARENT_NAME', 150)
-        && (!('WALI_MODE' in data) || data.WALI_MODE in ['AYAH', 'IBU', 'ORANG_TUA_LAIN', 'ORANG_TUA', 'MANUAL'])
-        && isOptString(data, 'WALI_NAME', 150)
-        && isOptString(data, 'WALI_RELATION', 80)
-        && isOptString(data, 'WALI_ADDRESS', 300)
-        && isOptString(data, 'PHOTO', 700000)
-        && isOptString(data, 'PHONE', 40)
-        && data.STATUS in ['AKTIF', 'NONAKTIF']
-        && isOptString(data, 'STATUS_DATE', 30)
+        && data.STATUS in ['AKTIF', 'NONAKTIF', 'SKORS']
+        && data.get('FATHER_DECEASED', false) is bool
+        && data.get('MOTHER_DECEASED', false) is bool
+        && data.get('WALI_MODE', 'AYAH') in ['AYAH', 'IBU', 'ORANG_TUA_LAIN', 'ORANG_TUA', 'MANUAL']
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
+    function isValidStudentBio(data) {
+      return ('' + data.get('NIS', '') + data.get('NISN', '') + data.get('NIK', '') + data.get('KK_NUMBER', '') + data.get('CLASS_ID', '') + data.get('KEDATANGAN', '')).size() <= 348
+        && ('' + data.get('CHILD_ORDER', '') + data.get('SIBLING_COUNT', '') + data.get('BIRTH_DATE', '') + data.get('RT_RW', '') + data.get('STATUS_DATE', '') + data.get('ENTRY_YEAR', '')).size() <= 140
+        && ('' + data.get('RELIGION', '') + data.get('PHONE', '') + data.get('BIRTH_PLACE', '') + data.get('VILLAGE', '') + data.get('DISTRICT', '') + data.get('REGENCY', '')).size() <= 560
+        && ('' + data.get('PROVINCE', '') + data.get('ADDRESS', '')).size() <= 420
+        && isStrMax(data.get('PHOTO', ''), 700000);
+    }
+
+    function isValidStudentFamily(data) {
+      return ('' + data.get('FATHER_NAME', '') + data.get('MOTHER_NAME', '') + data.get('PARENT_NAME', '') + data.get('WALI_NAME', '')).size() <= 600
+        && ('' + data.get('FATHER_NIK', '') + data.get('MOTHER_NIK', '') + data.get('FATHER_EDU_LEVEL', '') + data.get('MOTHER_EDU_LEVEL', '') + data.get('FATHER_EDU_SCHOOL', '') + data.get('MOTHER_EDU_SCHOOL', '')).size() <= 560
+        && ('' + data.get('FATHER_JOB', '') + data.get('MOTHER_JOB', '') + data.get('FATHER_INCOME', '') + data.get('MOTHER_INCOME', '') + data.get('FATHER_ISLAMIC_ORG', '') + data.get('MOTHER_ISLAMIC_ORG', '')).size() <= 640
+        && ('' + data.get('WALI_RELATION', '') + data.get('WALI_ADDRESS', '') + data.get('WALI_SOURCE_KEY', '') + data.get('FATHER_NONFORMAL_EDU', '') + data.get('MOTHER_NONFORMAL_EDU', '')).size() <= 1580;
+    }
+
+    function isValidStudentLists(data) {
+      return (!('KK_MEMBERS' in data) || isOptMapList(data.KK_MEMBERS, 30))
+        && (!('PESANTREN_HISTORY' in data) || isOptMapList(data.PESANTREN_HISTORY, 30))
+        && (!('ACHIEVEMENTS' in data) || isOptMapList(data.ACHIEVEMENTS, 50))
+        && (!('MEDICAL_HISTORY' in data) || isOptMapList(data.MEDICAL_HISTORY, 50));
+    }
+
+    function isValidStudent(data, studentId) {
+      return isValidStudentCore(data, studentId)
+        && isValidStudentBio(data)
+        && isValidStudentFamily(data)
+        && isValidStudentLists(data);
+    }
+
     function isValidEnrollment(data, enrollmentId) {
       return data.keys().hasAll(['ENROLLMENT_ID', 'STUDENT_ID', 'CLASS_ID', 'ACADEMIC_YEAR', 'STATUS', 'PROMOTION_RESULT', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ENROLLMENT_ID', 'STUDENT_ID', 'CLASS_ID', 'ACADEMIC_YEAR', 'STATUS', 'PROMOTION_RESULT', 'NEXT_CLASS_ID', 'NEXT_ACADEMIC_YEAR', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ENROLLMENT_ID', 'STUDENT_ID', 'CLASS_ID', 'ACADEMIC_YEAR', 'STATUS', 'STATUS_SEMESTER', 'STATUS_DATE', 'PROMOTION_RESULT', 'GRADUATION_PATH', 'NEXT_CLASS_ID', 'NEXT_ACADEMIC_YEAR', 'DIPLOMA_NUMBER', 'createdAt', 'updatedAt'])
         && data.ENROLLMENT_ID == enrollmentId
         && isValidId(data.ENROLLMENT_ID)
         && isValidId(data.STUDENT_ID)
         && isOptString(data, 'CLASS_ID', 128)
         && isReqString(data, 'ACADEMIC_YEAR', 4, 30)
-        && data.STATUS in ['AKTIF', 'NONAKTIF']
+        && data.STATUS in ['AKTIF', 'NONAKTIF', 'SKORS']
+        && (!('STATUS_SEMESTER' in data) || (data.STATUS_SEMESTER is int && data.STATUS_SEMESTER in [0, 1, 2]))
+        && isOptString(data, 'STATUS_DATE', 30)
         && data.PROMOTION_RESULT in ['BELUM', 'NAIK', 'TINGGAL', 'LULUS', 'PINDAH']
+        && (!('GRADUATION_PATH' in data) || data.GRADUATION_PATH in ['', 'KE_ULYA', 'KHIDMAH', 'PINDAH'])
         && isOptString(data, 'NEXT_CLASS_ID', 128)
         && isOptString(data, 'NEXT_ACADEMIC_YEAR', 30)
+        && isOptString(data, 'DIPLOMA_NUMBER', 80)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -322,7 +441,7 @@ service cloud.firestore {
 
     function isValidScore(data, scoreId) {
       return data.keys().hasAll(['SCORE_ID', 'STUDENT_ID', 'SUBJECT_ID', 'CLASS_ID', 'SEMESTER', 'ACADEMIC_YEAR', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['SCORE_ID', 'STUDENT_ID', 'SUBJECT_ID', 'CLASS_ID', 'SEMESTER', 'ACADEMIC_YEAR', 'PTS', 'PAS', 'FINAL_SCORE', 'FINAL_SCORE_ARAB', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['SCORE_ID', 'STUDENT_ID', 'SUBJECT_ID', 'CLASS_ID', 'SEMESTER', 'ACADEMIC_YEAR', 'PTS', 'PAS', 'COMPONENT_SCORES', 'FINAL_SCORE', 'FINAL_SCORE_ARAB', 'createdAt', 'updatedAt'])
         && data.SCORE_ID == scoreId
         && isValidId(data.SCORE_ID)
         && isValidId(data.STUDENT_ID)
@@ -332,6 +451,7 @@ service cloud.firestore {
         && isReqString(data, 'ACADEMIC_YEAR', 4, 30)
         && (!('PTS' in data) || isValidScoreVal(data.PTS))
         && (!('PAS' in data) || isValidScoreVal(data.PAS))
+        && (!('COMPONENT_SCORES' in data) || (data.COMPONENT_SCORES is map && data.COMPONENT_SCORES.size() <= 15))
         && (!('FINAL_SCORE' in data) || isValidScoreVal(data.FINAL_SCORE))
         && isOptString(data, 'FINAL_SCORE_ARAB', 200)
         && data.createdAt is timestamp
@@ -430,13 +550,63 @@ service cloud.firestore {
 
     // Connection test doc
     match /test/{docId} {
-      allow get: if isSignedIn() && (docId == 'connection' || docId == 'rules_v2');
+      allow get: if isSignedIn() && (
+        docId == 'connection'
+        || docId == 'rules_v2'
+        || docId == 'rules_v3'
+        || docId == 'rules_v4'
+        || docId == 'rules_v5'
+        || docId == 'rules_v6'
+        || docId == 'rules_v7'
+        || docId == 'rules_v8'
+        || docId == 'rules_v9'
+        || (docId == 'check_admin' && isAdmin())
+        || (docId == 'check_wali' && isWaliOnly())
+        || (docId == 'check_staff' && isSchoolStaff())
+        || (docId == 'check_settings_shape' && isAdmin() && isValidAppSettings(get(/databases/$(database)/documents/app_config/settings).data))
+      );
+      allow list, write: if false;
+    }
+
+    match /test_stu_hasonly/{studentId} {
+      allow get: if isAdmin() && isValidId(studentId)
+        && get(/databases/$(database)/documents/students/$(studentId)).data.keys().hasOnly(studentAllowedKeys());
+      allow list, write: if false;
+    }
+
+    match /test_stu_core/{studentId} {
+      allow get: if isAdmin() && isValidId(studentId)
+        && isValidStudentCore(get(/databases/$(database)/documents/students/$(studentId)).data, studentId);
+      allow list, write: if false;
+    }
+
+    match /test_stu_bio/{studentId} {
+      allow get: if isAdmin() && isValidId(studentId)
+        && isValidStudentBio(get(/databases/$(database)/documents/students/$(studentId)).data);
+      allow list, write: if false;
+    }
+
+    match /test_stu_fam/{studentId} {
+      allow get: if isAdmin() && isValidId(studentId)
+        && isValidStudentFamily(get(/databases/$(database)/documents/students/$(studentId)).data);
+      allow list, write: if false;
+    }
+
+    match /test_stu_lists/{studentId} {
+      allow get: if isAdmin() && isValidId(studentId)
+        && isValidStudentLists(get(/databases/$(database)/documents/students/$(studentId)).data);
+      allow list, write: if false;
+    }
+
+    match /test_stu_valid/{studentId} {
+      allow get: if isAdmin() && isValidId(studentId)
+        && isValidStudent(get(/databases/$(database)/documents/students/$(studentId)).data, studentId);
       allow list, write: if false;
     }
 
     // App Configuration (Settings)
     match /app_config/{configId} {
-      allow get: if isVerifiedUser() && isValidId(configId) && configId == 'settings' && isSchoolStaff();
+      allow get: if isSignedIn() && isValidId(configId) && configId == 'settings' && canReadOverview();
       allow list: if false;
       allow create: if isAdmin()
         && isValidId(configId)
@@ -444,64 +614,18 @@ service cloud.firestore {
         && isValidAppSettings(incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
-      allow update: if isAdmin()
+      allow update: if isSignedIn()
         && isValidId(configId)
         && configId == 'settings'
         && isValidAppSettings(incoming())
-        && isCreatedAtPreservedOrRepaired()
         && incoming().updatedAt == request.time
         && (
-          (hasValidCreatedAt(existing())
-            && existing().keys().hasOnly([
-              'initialized', 'SCHOOL_NAME', 'SCHOOL_LEVEL', 'NPSN', 'SCHOOL_ADDRESS', 'CITY',
-              'SHEIKH_NAME', 'SHEIKH_SIGNATURE', 'PRINCIPAL_NAME', 'PRINCIPAL_NIP',
-              'ACTIVE_YEAR', 'ACTIVE_SEMESTER', 'REPORT_DATE', 'LOGO_FILE_ID',
-              'PTS_WEIGHT', 'PAS_WEIGHT', 'RANK_BASIS', 'SCORE_ROUNDING',
-              'CONVERSION_ORIG_MIN', 'CONVERSION_ORIG_MAX', 'CONVERSION_TARGET_MIN', 'CONVERSION_TARGET_MAX',
-              'GRADE_CATEGORIES', 'SYAKHSIYAH_CATEGORIES', 'EXTRA_CATEGORIES',
-              'GOOGLE_SHEET_NAME', 'GOOGLE_SHEET_URL', 'GOOGLE_AUTO_SYNC', 'GOOGLE_LAST_SYNC',
-              'createdAt', 'updatedAt'
-            ])
-            && incoming().diff(existing()).affectedKeys().hasOnly([
-              'initialized', 'SCHOOL_NAME', 'SCHOOL_LEVEL', 'NPSN', 'SCHOOL_ADDRESS', 'CITY',
-              'SHEIKH_NAME', 'SHEIKH_SIGNATURE', 'PRINCIPAL_NAME', 'PRINCIPAL_NIP',
-              'ACTIVE_YEAR', 'ACTIVE_SEMESTER', 'REPORT_DATE', 'LOGO_FILE_ID',
-              'PTS_WEIGHT', 'PAS_WEIGHT', 'RANK_BASIS', 'SCORE_ROUNDING',
-              'CONVERSION_ORIG_MIN', 'CONVERSION_ORIG_MAX', 'CONVERSION_TARGET_MIN', 'CONVERSION_TARGET_MAX',
-              'GRADE_CATEGORIES', 'SYAKHSIYAH_CATEGORIES', 'EXTRA_CATEGORIES',
-              'GOOGLE_SHEET_NAME', 'GOOGLE_SHEET_URL', 'GOOGLE_AUTO_SYNC', 'GOOGLE_LAST_SYNC', 'updatedAt'
-            ]))
+          isAdmin()
           || (
-            (!hasValidCreatedAt(existing())
-              || !existing().keys().hasOnly([
-                'initialized', 'SCHOOL_NAME', 'SCHOOL_LEVEL', 'NPSN', 'SCHOOL_ADDRESS', 'CITY',
-                'SHEIKH_NAME', 'SHEIKH_SIGNATURE', 'PRINCIPAL_NAME', 'PRINCIPAL_NIP',
-                'ACTIVE_YEAR', 'ACTIVE_SEMESTER', 'REPORT_DATE', 'LOGO_FILE_ID',
-                'PTS_WEIGHT', 'PAS_WEIGHT', 'RANK_BASIS', 'SCORE_ROUNDING',
-                'CONVERSION_ORIG_MIN', 'CONVERSION_ORIG_MAX', 'CONVERSION_TARGET_MIN', 'CONVERSION_TARGET_MAX',
-                'GRADE_CATEGORIES', 'SYAKHSIYAH_CATEGORIES', 'EXTRA_CATEGORIES',
-                'GOOGLE_SHEET_NAME', 'GOOGLE_SHEET_URL', 'GOOGLE_AUTO_SYNC', 'GOOGLE_LAST_SYNC',
-                'createdAt', 'updatedAt'
-              ]))
-            && incoming().diff(existing()).addedKeys().hasOnly([
-              'initialized', 'SCHOOL_NAME', 'SCHOOL_LEVEL', 'NPSN', 'SCHOOL_ADDRESS', 'CITY',
-              'SHEIKH_NAME', 'SHEIKH_SIGNATURE', 'PRINCIPAL_NAME', 'PRINCIPAL_NIP',
-              'ACTIVE_YEAR', 'ACTIVE_SEMESTER', 'REPORT_DATE', 'LOGO_FILE_ID',
-              'PTS_WEIGHT', 'PAS_WEIGHT', 'RANK_BASIS', 'SCORE_ROUNDING',
-              'CONVERSION_ORIG_MIN', 'CONVERSION_ORIG_MAX', 'CONVERSION_TARGET_MIN', 'CONVERSION_TARGET_MAX',
-              'GRADE_CATEGORIES', 'SYAKHSIYAH_CATEGORIES', 'EXTRA_CATEGORIES',
-              'GOOGLE_SHEET_NAME', 'GOOGLE_SHEET_URL', 'GOOGLE_AUTO_SYNC', 'GOOGLE_LAST_SYNC',
-              'createdAt', 'updatedAt'
-            ])
-            && incoming().diff(existing()).changedKeys().hasOnly([
-              'initialized', 'SCHOOL_NAME', 'SCHOOL_LEVEL', 'NPSN', 'SCHOOL_ADDRESS', 'CITY',
-              'SHEIKH_NAME', 'SHEIKH_SIGNATURE', 'PRINCIPAL_NAME', 'PRINCIPAL_NIP',
-              'ACTIVE_YEAR', 'ACTIVE_SEMESTER', 'REPORT_DATE', 'LOGO_FILE_ID',
-              'PTS_WEIGHT', 'PAS_WEIGHT', 'RANK_BASIS', 'SCORE_ROUNDING',
-              'CONVERSION_ORIG_MIN', 'CONVERSION_ORIG_MAX', 'CONVERSION_TARGET_MIN', 'CONVERSION_TARGET_MAX',
-              'GRADE_CATEGORIES', 'SYAKHSIYAH_CATEGORIES', 'EXTRA_CATEGORIES',
-              'GOOGLE_SHEET_NAME', 'GOOGLE_SHEET_URL', 'GOOGLE_AUTO_SYNC', 'GOOGLE_LAST_SYNC',
-              'createdAt', 'updatedAt'
+            isWaliOnly()
+            && isCreatedAtPreservedOrRepaired()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'ACTIVE_YEAR', 'ACTIVE_SEMESTER', 'REPORT_DATE', 'REPORT_SIGNATURE_OPTION', 'updatedAt'
             ])
           )
         );
@@ -534,7 +658,10 @@ service cloud.firestore {
 
     // Staff Role Directory (Keyed by normalized email)
     match /role_assignments/{assignId} {
-      allow get: if isVerifiedUser() && isValidId(assignId) && (isAdmin() || assignId == emailKey());
+      allow get: if isSignedIn() && isValidId(assignId) && (
+        (isVerifiedUser() && (isAdmin() || assignId == emailKey()))
+        || (isPublicAccessAccount() && assignId == 'publik_alwa_erapor_local')
+      );
       allow list: if isAdmin();
       allow create: if isAdmin()
         && isValidId(assignId)
@@ -577,9 +704,9 @@ service cloud.firestore {
 
     // Authenticated User Profiles (PII-isolated per UID)
     match /user_profiles/{uid} {
-      allow get: if isVerifiedUser() && isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow get: if isSignedIn() && isValidId(uid) && ((isVerifiedUser() && (isOwner(uid) || isAdmin())) || (isPasswordStaff() && request.auth.uid == uid));
       allow list: if isAdmin();
-      allow create: if isVerifiedUser()
+      allow create: if isSignedIn()
         && isValidId(uid)
         && isValidUserProfile(incoming(), uid)
         && incoming().createdAt == request.time
@@ -592,8 +719,16 @@ service cloud.firestore {
             && incoming().EMAIL.lower() == request.auth.token.email.lower()
             && incoming().ACTIVE == true
           )
+          || (
+            request.auth.uid == uid
+            && incoming().ACTIVE == true
+            && (
+              (isPasswordGuru() && incoming().ROLE == 'GURU' && incoming().EMAIL.lower() == 'guru.alwa@erapor.local')
+              || (isPasswordWali() && incoming().ROLE == 'WALI_KELAS' && incoming().EMAIL.lower() == 'wali.alwa@erapor.local')
+            )
+          )
         );
-      allow update: if isVerifiedUser()
+      allow update: if isSignedIn()
         && isValidId(uid)
         && isValidUserProfile(incoming(), uid)
         && incoming().UID == existing().UID
@@ -609,6 +744,15 @@ service cloud.firestore {
             && incoming().ACTIVE == true
             && incoming().diff(existing()).affectedKeys().hasOnly(['NAME', 'EMAIL', 'USERNAME', 'ROLE', 'SCHOOL_LEVEL', 'ACTIVE', 'updatedAt'])
           )
+          || (
+            request.auth.uid == uid
+            && incoming().ACTIVE == true
+            && (
+              (isPasswordGuru() && incoming().ROLE == 'GURU' && incoming().EMAIL.lower() == 'guru.alwa@erapor.local')
+              || (isPasswordWali() && incoming().ROLE == 'WALI_KELAS' && incoming().EMAIL.lower() == 'wali.alwa@erapor.local')
+            )
+            && incoming().diff(existing()).affectedKeys().hasOnly(['NAME', 'EMAIL', 'USERNAME', 'ROLE', 'SCHOOL_LEVEL', 'ACTIVE', 'updatedAt'])
+          )
           || (isOwner(uid) && incoming().diff(existing()).affectedKeys().hasOnly(['NAME', 'USERNAME', 'updatedAt']))
         );
       allow delete: if isAdmin() && isValidId(uid);
@@ -616,8 +760,8 @@ service cloud.firestore {
 
     // Academic Years
     match /academic_years/{yearId} {
-      allow get: if isSchoolStaff() && isValidId(yearId);
-      allow list: if isSchoolStaff();
+      allow get: if canReadOverview() && isValidId(yearId);
+      allow list: if canReadOverview();
       allow create: if isWaliOrAdmin()
         && isValidId(yearId)
         && isValidAcademicYear(incoming(), yearId)
@@ -649,8 +793,8 @@ service cloud.firestore {
 
     // Classes
     match /classes/{classId} {
-      allow get: if isSchoolStaff() && isValidId(classId);
-      allow list: if isSchoolStaff();
+      allow get: if canReadOverview() && isValidId(classId);
+      allow list: if canReadOverview();
       allow create: if isWaliOrAdmin()
         && isValidId(classId)
         && isValidSchoolClass(incoming(), classId)
@@ -684,76 +828,67 @@ service cloud.firestore {
 
     // Students
     match /students/{studentId} {
-      allow get: if isSchoolStaff() && isValidId(studentId);
-      allow list: if isSchoolStaff();
-      allow create: if (isAdmin() || isWaliOrAdmin())
+      allow get: if canReadOverview() && isValidId(studentId);
+      allow list: if canReadOverview();
+      allow create: if isSignedIn()
         && isValidId(studentId)
         && isValidStudent(incoming(), studentId)
         && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time;
-      allow update: if isValidId(studentId)
+        && incoming().updatedAt == request.time
+        && isWaliOrAdmin();
+      allow update: if isSignedIn()
+        && isValidId(studentId)
         && isValidStudent(incoming(), studentId)
         && incoming().updatedAt == request.time
         && (
           isAdmin()
           || (
-            isWaliOrAdmin()
+            isWaliOnly()
             && isImmutableIdMatch('STUDENT_ID', studentId)
             && isCreatedAtPreservedOrRepaired()
             && (
               incoming().diff(existing()).affectedKeys().hasOnly([
                 'NIS', 'NISN', 'NIK', 'KK_NUMBER', 'NAME',
                 'FATHER_NAME', 'MOTHER_NAME', 'FATHER_DECEASED', 'MOTHER_DECEASED',
-                'GENDER', 'BIRTH_PLACE', 'BIRTH_DATE', 'RELIGION', 'CLASS_ID',
+                'GENDER', 'BIRTH_PLACE', 'BIRTH_DATE', 'CHILD_ORDER', 'SIBLING_COUNT', 'RELIGION', 'CLASS_ID',
                 'ADDRESS', 'RT_RW', 'VILLAGE', 'DISTRICT', 'REGENCY', 'PROVINCE',
-                'KEDATANGAN', 'PARENT_NAME', 'WALI_MODE', 'WALI_NAME', 'WALI_RELATION', 'WALI_ADDRESS',
-                'PHOTO', 'PHONE', 'STATUS', 'STATUS_DATE', 'updatedAt'
+                'KEDATANGAN', 'PARENT_NAME', 'WALI_MODE', 'WALI_NAME', 'WALI_RELATION', 'WALI_ADDRESS', 'WALI_SOURCE_KEY',
+                'PHOTO', 'PHONE', 'STATUS', 'STATUS_DATE', 'ENTRY_YEAR',
+                'FATHER_NIK', 'MOTHER_NIK',
+                'FATHER_EDU_LEVEL', 'FATHER_EDU_SCHOOL', 'MOTHER_EDU_LEVEL', 'MOTHER_EDU_SCHOOL',
+                'FATHER_JOB', 'MOTHER_JOB', 'FATHER_INCOME', 'MOTHER_INCOME',
+                'FATHER_ISLAMIC_ORG', 'MOTHER_ISLAMIC_ORG',
+                'FATHER_NONFORMAL_EDU', 'MOTHER_NONFORMAL_EDU',
+                'KK_MEMBERS',
+                'PESANTREN_HISTORY', 'ACHIEVEMENTS', 'MEDICAL_HISTORY',
+                'updatedAt'
               ])
               || (
                 (!hasValidCreatedAt(existing())
                   || !('STUDENT_ID' in existing())
                   || existing().STUDENT_ID != studentId
-                  || !existing().keys().hasOnly([
-                    'STUDENT_ID', 'NIS', 'NISN', 'NIK', 'KK_NUMBER', 'NAME',
-                    'FATHER_NAME', 'MOTHER_NAME', 'FATHER_DECEASED', 'MOTHER_DECEASED',
-                    'GENDER', 'BIRTH_PLACE', 'BIRTH_DATE', 'RELIGION', 'CLASS_ID',
-                    'ADDRESS', 'RT_RW', 'VILLAGE', 'DISTRICT', 'REGENCY', 'PROVINCE',
-                    'KEDATANGAN', 'PARENT_NAME', 'WALI_MODE', 'WALI_NAME', 'WALI_RELATION', 'WALI_ADDRESS',
-                    'PHOTO', 'PHONE', 'STATUS', 'STATUS_DATE', 'createdAt', 'updatedAt'
-                  ]))
-                && incoming().diff(existing()).addedKeys().hasOnly([
-                  'STUDENT_ID', 'NIS', 'NISN', 'NIK', 'KK_NUMBER', 'NAME',
-                  'FATHER_NAME', 'MOTHER_NAME', 'FATHER_DECEASED', 'MOTHER_DECEASED',
-                  'GENDER', 'BIRTH_PLACE', 'BIRTH_DATE', 'RELIGION', 'CLASS_ID',
-                  'ADDRESS', 'RT_RW', 'VILLAGE', 'DISTRICT', 'REGENCY', 'PROVINCE',
-                  'KEDATANGAN', 'PARENT_NAME', 'WALI_MODE', 'WALI_NAME', 'WALI_RELATION', 'WALI_ADDRESS',
-                  'PHOTO', 'PHONE', 'STATUS', 'STATUS_DATE', 'createdAt', 'updatedAt'
-                ])
-                && incoming().diff(existing()).changedKeys().hasOnly([
-                  'STUDENT_ID', 'NIS', 'NISN', 'NIK', 'KK_NUMBER', 'NAME',
-                  'FATHER_NAME', 'MOTHER_NAME', 'FATHER_DECEASED', 'MOTHER_DECEASED',
-                  'GENDER', 'BIRTH_PLACE', 'BIRTH_DATE', 'RELIGION', 'CLASS_ID',
-                  'ADDRESS', 'RT_RW', 'VILLAGE', 'DISTRICT', 'REGENCY', 'PROVINCE',
-                  'KEDATANGAN', 'PARENT_NAME', 'WALI_MODE', 'WALI_NAME', 'WALI_RELATION', 'WALI_ADDRESS',
-                  'PHOTO', 'PHONE', 'STATUS', 'STATUS_DATE', 'createdAt', 'updatedAt'
-                ])
+                  || !existing().keys().hasOnly(studentAllowedKeys()))
+                && incoming().diff(existing()).addedKeys().hasOnly(studentAllowedKeys())
+                && incoming().diff(existing()).changedKeys().hasOnly(studentAllowedKeys())
               )
             )
           )
         );
-      allow delete: if (isAdmin() || isWaliOrAdmin()) && isValidId(studentId);
+      allow delete: if isWaliOrAdmin() && isValidId(studentId);
     }
 
     // Enrollments
     match /enrollments/{enrollmentId} {
-      allow get: if isSchoolStaff() && isValidId(enrollmentId);
-      allow list: if isSchoolStaff();
-      allow create: if (isAdmin() || isWaliOrAdmin())
+      allow get: if canReadOverview() && isValidId(enrollmentId);
+      allow list: if canReadOverview();
+      allow create: if isSignedIn()
         && isValidId(enrollmentId)
         && isValidEnrollment(incoming(), enrollmentId)
         && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time;
-      allow update: if isValidId(enrollmentId)
+        && incoming().updatedAt == request.time
+        && isWaliOrAdmin();
+      allow update: if isSignedIn()
+        && isValidId(enrollmentId)
         && isValidEnrollment(incoming(), enrollmentId)
         && incoming().updatedAt == request.time
         && (
@@ -765,20 +900,20 @@ service cloud.firestore {
             && isCreatedAtPreservedOrRepaired()
             && (
               incoming().diff(existing()).affectedKeys().hasOnly([
-                'CLASS_ID', 'ACADEMIC_YEAR', 'STATUS', 'PROMOTION_RESULT', 'NEXT_CLASS_ID', 'NEXT_ACADEMIC_YEAR', 'updatedAt'
+                'CLASS_ID', 'ACADEMIC_YEAR', 'STATUS', 'STATUS_SEMESTER', 'STATUS_DATE', 'PROMOTION_RESULT', 'GRADUATION_PATH', 'NEXT_CLASS_ID', 'NEXT_ACADEMIC_YEAR', 'DIPLOMA_NUMBER', 'updatedAt'
               ])
               || (
                 (!hasValidCreatedAt(existing())
                   || !('ENROLLMENT_ID' in existing()) || existing().ENROLLMENT_ID != enrollmentId
                   || !('STUDENT_ID' in existing()) || !isValidId(existing().STUDENT_ID)
                   || !existing().keys().hasOnly([
-                    'ENROLLMENT_ID', 'STUDENT_ID', 'CLASS_ID', 'ACADEMIC_YEAR', 'STATUS', 'PROMOTION_RESULT', 'NEXT_CLASS_ID', 'NEXT_ACADEMIC_YEAR', 'createdAt', 'updatedAt'
+                    'ENROLLMENT_ID', 'STUDENT_ID', 'CLASS_ID', 'ACADEMIC_YEAR', 'STATUS', 'STATUS_SEMESTER', 'STATUS_DATE', 'PROMOTION_RESULT', 'GRADUATION_PATH', 'NEXT_CLASS_ID', 'NEXT_ACADEMIC_YEAR', 'DIPLOMA_NUMBER', 'createdAt', 'updatedAt'
                   ]))
                 && incoming().diff(existing()).addedKeys().hasOnly([
-                  'ENROLLMENT_ID', 'STUDENT_ID', 'CLASS_ID', 'ACADEMIC_YEAR', 'STATUS', 'PROMOTION_RESULT', 'NEXT_CLASS_ID', 'NEXT_ACADEMIC_YEAR', 'createdAt', 'updatedAt'
+                  'ENROLLMENT_ID', 'STUDENT_ID', 'CLASS_ID', 'ACADEMIC_YEAR', 'STATUS', 'STATUS_SEMESTER', 'STATUS_DATE', 'PROMOTION_RESULT', 'GRADUATION_PATH', 'NEXT_CLASS_ID', 'NEXT_ACADEMIC_YEAR', 'DIPLOMA_NUMBER', 'createdAt', 'updatedAt'
                 ])
                 && incoming().diff(existing()).changedKeys().hasOnly([
-                  'ENROLLMENT_ID', 'STUDENT_ID', 'CLASS_ID', 'ACADEMIC_YEAR', 'STATUS', 'PROMOTION_RESULT', 'NEXT_CLASS_ID', 'NEXT_ACADEMIC_YEAR', 'createdAt', 'updatedAt'
+                  'ENROLLMENT_ID', 'STUDENT_ID', 'CLASS_ID', 'ACADEMIC_YEAR', 'STATUS', 'STATUS_SEMESTER', 'STATUS_DATE', 'PROMOTION_RESULT', 'GRADUATION_PATH', 'NEXT_CLASS_ID', 'NEXT_ACADEMIC_YEAR', 'DIPLOMA_NUMBER', 'createdAt', 'updatedAt'
                 ])
               )
             )
@@ -789,8 +924,8 @@ service cloud.firestore {
 
     // Subjects
     match /subjects/{subjectId} {
-      allow get: if isSchoolStaff() && isValidId(subjectId);
-      allow list: if isSchoolStaff();
+      allow get: if canReadOverview() && isValidId(subjectId);
+      allow list: if canReadOverview();
       allow create: if isAdmin()
         && isValidId(subjectId)
         && isValidSubject(incoming(), subjectId)
@@ -851,10 +986,10 @@ service cloud.firestore {
             && 'STUDENT_ID' in existing() && isValidId(existing().STUDENT_ID)
             && 'SUBJECT_ID' in existing() && isValidId(existing().SUBJECT_ID)
             && existing().keys().hasOnly([
-              'SCORE_ID', 'STUDENT_ID', 'SUBJECT_ID', 'CLASS_ID', 'SEMESTER', 'ACADEMIC_YEAR', 'PTS', 'PAS', 'FINAL_SCORE', 'FINAL_SCORE_ARAB', 'createdAt', 'updatedAt'
+              'SCORE_ID', 'STUDENT_ID', 'SUBJECT_ID', 'CLASS_ID', 'SEMESTER', 'ACADEMIC_YEAR', 'PTS', 'PAS', 'COMPONENT_SCORES', 'FINAL_SCORE', 'FINAL_SCORE_ARAB', 'createdAt', 'updatedAt'
             ])
             && incoming().diff(existing()).affectedKeys().hasOnly([
-              'CLASS_ID', 'SEMESTER', 'ACADEMIC_YEAR', 'PTS', 'PAS', 'FINAL_SCORE', 'FINAL_SCORE_ARAB', 'updatedAt'
+              'CLASS_ID', 'SEMESTER', 'ACADEMIC_YEAR', 'PTS', 'PAS', 'COMPONENT_SCORES', 'FINAL_SCORE', 'FINAL_SCORE_ARAB', 'updatedAt'
             ]))
           || (
             (!hasValidCreatedAt(existing())
@@ -862,13 +997,13 @@ service cloud.firestore {
               || !('STUDENT_ID' in existing()) || !isValidId(existing().STUDENT_ID)
               || !('SUBJECT_ID' in existing()) || !isValidId(existing().SUBJECT_ID)
               || !existing().keys().hasOnly([
-                'SCORE_ID', 'STUDENT_ID', 'SUBJECT_ID', 'CLASS_ID', 'SEMESTER', 'ACADEMIC_YEAR', 'PTS', 'PAS', 'FINAL_SCORE', 'FINAL_SCORE_ARAB', 'createdAt', 'updatedAt'
+                'SCORE_ID', 'STUDENT_ID', 'SUBJECT_ID', 'CLASS_ID', 'SEMESTER', 'ACADEMIC_YEAR', 'PTS', 'PAS', 'COMPONENT_SCORES', 'FINAL_SCORE', 'FINAL_SCORE_ARAB', 'createdAt', 'updatedAt'
               ]))
             && incoming().diff(existing()).addedKeys().hasOnly([
-              'SCORE_ID', 'STUDENT_ID', 'SUBJECT_ID', 'CLASS_ID', 'SEMESTER', 'ACADEMIC_YEAR', 'PTS', 'PAS', 'FINAL_SCORE', 'FINAL_SCORE_ARAB', 'createdAt', 'updatedAt'
+              'SCORE_ID', 'STUDENT_ID', 'SUBJECT_ID', 'CLASS_ID', 'SEMESTER', 'ACADEMIC_YEAR', 'PTS', 'PAS', 'COMPONENT_SCORES', 'FINAL_SCORE', 'FINAL_SCORE_ARAB', 'createdAt', 'updatedAt'
             ])
             && incoming().diff(existing()).changedKeys().hasOnly([
-              'SCORE_ID', 'STUDENT_ID', 'SUBJECT_ID', 'CLASS_ID', 'SEMESTER', 'ACADEMIC_YEAR', 'PTS', 'PAS', 'FINAL_SCORE', 'FINAL_SCORE_ARAB', 'createdAt', 'updatedAt'
+              'SCORE_ID', 'STUDENT_ID', 'SUBJECT_ID', 'CLASS_ID', 'SEMESTER', 'ACADEMIC_YEAR', 'PTS', 'PAS', 'COMPONENT_SCORES', 'FINAL_SCORE', 'FINAL_SCORE_ARAB', 'createdAt', 'updatedAt'
             ])
           )
         );
@@ -879,11 +1014,13 @@ service cloud.firestore {
     match /recaps/{recapId} {
       allow get: if isSchoolStaff() && isValidId(recapId);
       allow list: if isSchoolStaff();
-      allow create: if (isAdmin() || isGradingStaff())
+      allow create: if isSignedIn()
         && isValidId(recapId)
         && isValidRecap(incoming(), recapId)
-        && incoming().updatedAt == request.time;
-      allow update: if isValidId(recapId)
+        && incoming().updatedAt == request.time
+        && isGradingStaff();
+      allow update: if isSignedIn()
+        && isValidId(recapId)
         && isValidRecap(incoming(), recapId)
         && incoming().updatedAt == request.time
         && (
@@ -1061,11 +1198,12 @@ service cloud.firestore {
     match /audit_logs/{logId} {
       allow get: if isAdmin() && isValidId(logId);
       allow list: if isAdmin();
-      allow create: if isSchoolStaff()
+      allow create: if isSignedIn()
         && isValidId(logId)
         && isValidAuditLog(incoming(), logId)
         && incoming().USER_ID == request.auth.uid
-        && incoming().createdAt == request.time;
+        && incoming().createdAt == request.time
+        && isSchoolStaff();
       allow update, delete: if false;
     }
   }

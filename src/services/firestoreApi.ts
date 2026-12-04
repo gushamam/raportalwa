@@ -25,6 +25,7 @@ import {
   OperationType,
   PASSWORD_GURU_EMAIL,
   PASSWORD_WALI_EMAIL,
+  PUBLIC_ACCESS_EMAIL,
   sanitizeFirestoreId,
 } from '../firebase';
 import type {
@@ -55,6 +56,7 @@ import type {
   StudentMedicalItem,
   StudentStatus,
   Subject,
+  SupportLink,
   TeacherNote,
   UserRole,
   WaliMode,
@@ -62,6 +64,7 @@ import type {
 import { applyMuannatsPredicate, numberToArabicWords } from '../utils/arabic';
 import { compareAcademicYears, normalizeDateToISO, sortAcademicYearsAsc } from '../utils/date';
 import { normalizeIjazahConfig } from '../utils/ijazah';
+import { normalizeSupportLinkUrl } from '../utils/links';
 import {
   applyScoreRounding,
   calculateFinalScoreFromCategories,
@@ -116,6 +119,20 @@ type BatchOp =
   | { type: 'delete'; ref: DocumentReference };
 
 const utf8Encoder = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
+
+function utf8ByteLength(val: string): number {
+  return utf8Encoder ? utf8Encoder.encode(val).length : val.length;
+}
+
+function isPlainRecord(val: unknown): val is Record<string, unknown> {
+  return (
+    val !== null &&
+    val !== undefined &&
+    typeof val === 'object' &&
+    !Array.isArray(val) &&
+    !(val instanceof Timestamp)
+  );
+}
 
 function trunc(val: unknown, maxLen: number): string {
   const s = val === undefined || val === null ? '' : String(val);
@@ -239,6 +256,7 @@ export function createDefaultSettings(): SchoolSettings {
       { labelArab: 'جيد', labelIndo: 'Baik' },
       { labelArab: 'مقبول', labelIndo: 'Cukup' },
     ],
+    SUPPORT_LINKS: [],
     APPS_SCRIPT_WEBHOOK_URL: '',
     APPS_SCRIPT_SYNC_KEY: '',
     GOOGLE_SHEET_NAME: '',
@@ -276,7 +294,7 @@ const COLLECTION_ALLOWED_KEYS: Record<string, Set<string>> = {
     'ACTIVE_YEAR', 'ACTIVE_SEMESTER', 'REPORT_DATE', 'REPORT_SIGNATURE_OPTION', 'LOGO_FILE_ID', 'IJAZAH_CONFIG',
     'PTS_WEIGHT', 'PAS_WEIGHT', 'ASSESSMENT_CATEGORIES', 'RANK_BASIS', 'SCORE_ROUNDING', 'SCORE_SCALE',
     'CONVERSION_ORIG_MIN', 'CONVERSION_ORIG_MAX', 'CONVERSION_TARGET_MIN', 'CONVERSION_TARGET_MAX',
-    'GRADE_CATEGORIES', 'SYAKHSIYAH_CATEGORIES', 'EXTRA_CATEGORIES',
+    'GRADE_CATEGORIES', 'SYAKHSIYAH_CATEGORIES', 'EXTRA_CATEGORIES', 'SUPPORT_LINKS',
     'GOOGLE_SHEET_NAME', 'GOOGLE_SHEET_URL', 'GOOGLE_AUTO_SYNC', 'GOOGLE_LAST_SYNC',
     'createdAt', 'updatedAt',
   ]),
@@ -379,6 +397,287 @@ function isValidDocIdFormat(val: unknown): boolean {
   return typeof val === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(val);
 }
 
+function validateAppSettingsDoc(obj: Record<string, unknown>, requireTimestamps: boolean): string[] {
+  const bad: string[] = [];
+  const requiredKeys = [
+    'initialized',
+    'SCHOOL_NAME',
+    'SCHOOL_LEVEL',
+    'ACTIVE_YEAR',
+    'ACTIVE_SEMESTER',
+    ...(requireTimestamps ? ['createdAt', 'updatedAt'] : []),
+  ];
+  for (const reqKey of requiredKeys) {
+    if (!(reqKey in obj)) bad.push(`missing:${reqKey}`);
+  }
+  for (const key of Object.keys(obj)) {
+    if (!COLLECTION_ALLOWED_KEYS.app_config.has(key)) {
+      bad.push(`extra:${key}`);
+    }
+  }
+
+  if (typeof obj.initialized !== 'boolean') bad.push(`initialized(${typeof obj.initialized})`);
+  if (
+    typeof obj.SCHOOL_NAME !== 'string' ||
+    utf8ByteLength(obj.SCHOOL_NAME) < 1 ||
+    utf8ByteLength(obj.SCHOOL_NAME) > 200
+  ) {
+    bad.push(`SCHOOL_NAME(${typeof obj.SCHOOL_NAME}:${typeof obj.SCHOOL_NAME === 'string' ? utf8ByteLength(obj.SCHOOL_NAME) : -1})`);
+  }
+  if (!['WUSTHA', 'ULYA', "'ALY"].includes(String(obj.SCHOOL_LEVEL))) {
+    bad.push(`SCHOOL_LEVEL(${String(obj.SCHOOL_LEVEL)})`);
+  }
+  if (
+    typeof obj.ACTIVE_YEAR !== 'string' ||
+    utf8ByteLength(obj.ACTIVE_YEAR) < 4 ||
+    utf8ByteLength(obj.ACTIVE_YEAR) > 30
+  ) {
+    bad.push(`ACTIVE_YEAR(${typeof obj.ACTIVE_YEAR}:${typeof obj.ACTIVE_YEAR === 'string' ? utf8ByteLength(obj.ACTIVE_YEAR) : -1})`);
+  }
+  if (obj.ACTIVE_SEMESTER !== 1 && obj.ACTIVE_SEMESTER !== 2) {
+    bad.push(`ACTIVE_SEMESTER(${String(obj.ACTIVE_SEMESTER)})`);
+  }
+  if (
+    'REPORT_SIGNATURE_OPTION' in obj &&
+    !['WALI_KELAS', 'WALI_SISWA', 'KOSONG'].includes(String(obj.REPORT_SIGNATURE_OPTION))
+  ) {
+    bad.push(`REPORT_SIGNATURE_OPTION(${String(obj.REPORT_SIGNATURE_OPTION)})`);
+  }
+
+  const strCaps: Record<string, number> = {
+    STATISTIC_NUMBER: 60,
+    NPSN: 40,
+    SCHOOL_ADDRESS: 400,
+    CITY: 120,
+    SHEIKH_NAME: 150,
+    SHEIKH_SIGNATURE: 450000,
+    PRINCIPAL_NAME: 150,
+    PRINCIPAL_NIP: 60,
+    REPORT_DATE: 30,
+    LOGO_FILE_ID: 450000,
+    GOOGLE_SHEET_NAME: 200,
+    GOOGLE_SHEET_URL: 500,
+    GOOGLE_LAST_SYNC: 60,
+  };
+  for (const [k, max] of Object.entries(strCaps)) {
+    if (k in obj && (typeof obj[k] !== 'string' || utf8ByteLength(obj[k] as string) > max)) {
+      bad.push(`${k}(${typeof obj[k]}:${typeof obj[k] === 'string' ? utf8ByteLength(obj[k] as string) : -1})`);
+    }
+  }
+
+  if ('IJAZAH_CONFIG' in obj && !isPlainRecord(obj.IJAZAH_CONFIG)) {
+    bad.push(`IJAZAH_CONFIG(${typeof obj.IJAZAH_CONFIG})`);
+  }
+  if (
+    'PTS_WEIGHT' in obj &&
+    (typeof obj.PTS_WEIGHT !== 'number' || !Number.isFinite(obj.PTS_WEIGHT) || obj.PTS_WEIGHT < 0 || obj.PTS_WEIGHT > 100)
+  ) {
+    bad.push(`PTS_WEIGHT(${String(obj.PTS_WEIGHT)})`);
+  }
+  if (
+    'PAS_WEIGHT' in obj &&
+    (typeof obj.PAS_WEIGHT !== 'number' || !Number.isFinite(obj.PAS_WEIGHT) || obj.PAS_WEIGHT < 0 || obj.PAS_WEIGHT > 100)
+  ) {
+    bad.push(`PAS_WEIGHT(${String(obj.PAS_WEIGHT)})`);
+  }
+  if (
+    'ASSESSMENT_CATEGORIES' in obj &&
+    (!Array.isArray(obj.ASSESSMENT_CATEGORIES) ||
+      obj.ASSESSMENT_CATEGORIES.length < 1 ||
+      obj.ASSESSMENT_CATEGORIES.length > 15 ||
+      !isPlainRecord(obj.ASSESSMENT_CATEGORIES[0]))
+  ) {
+    bad.push(`ASSESSMENT_CATEGORIES(${Array.isArray(obj.ASSESSMENT_CATEGORIES) ? obj.ASSESSMENT_CATEGORIES.length : typeof obj.ASSESSMENT_CATEGORIES})`);
+  }
+  if ('RANK_BASIS' in obj && !['TOTAL', 'AVERAGE'].includes(String(obj.RANK_BASIS))) {
+    bad.push(`RANK_BASIS(${String(obj.RANK_BASIS)})`);
+  }
+  if ('SCORE_ROUNDING' in obj && !['ROUND', 'DECIMAL'].includes(String(obj.SCORE_ROUNDING))) {
+    bad.push(`SCORE_ROUNDING(${String(obj.SCORE_ROUNDING)})`);
+  }
+  if ('SCORE_SCALE' in obj && !['SATUAN', 'PULUHAN'].includes(String(obj.SCORE_SCALE))) {
+    bad.push(`SCORE_SCALE(${String(obj.SCORE_SCALE)})`);
+  }
+  for (const convKey of [
+    'CONVERSION_ORIG_MIN',
+    'CONVERSION_ORIG_MAX',
+    'CONVERSION_TARGET_MIN',
+    'CONVERSION_TARGET_MAX',
+  ]) {
+    if (convKey in obj && (typeof obj[convKey] !== 'number' || !Number.isFinite(obj[convKey] as number))) {
+      bad.push(`${convKey}(${String(obj[convKey])})`);
+    }
+  }
+  for (const listKey of ['GRADE_CATEGORIES', 'SYAKHSIYAH_CATEGORIES', 'EXTRA_CATEGORIES']) {
+    if (listKey in obj) {
+      const val = obj[listKey];
+      if (!Array.isArray(val) || (val.length > 0 && (val.length > 20 || !isPlainRecord(val[0])))) {
+        bad.push(`${listKey}(${Array.isArray(val) ? val.length : typeof val})`);
+      }
+    }
+  }
+  if ('SUPPORT_LINKS' in obj) {
+    const links = obj.SUPPORT_LINKS;
+    if (!Array.isArray(links) || (links.length > 0 && (links.length > 50 || !isPlainRecord(links[0])))) {
+      bad.push(`SUPPORT_LINKS(${Array.isArray(links) ? links.length : typeof links})`);
+    } else if (links.length > 0) {
+      const first = links[0] as Record<string, unknown>;
+      const linkKeys = Object.keys(first);
+      if (!('id' in first) || !('label' in first) || !('url' in first)) {
+        bad.push('SUPPORT_LINKS[0]:missing');
+      }
+      if (linkKeys.some((lk) => lk !== 'id' && lk !== 'label' && lk !== 'url' && lk !== 'description')) {
+        bad.push('SUPPORT_LINKS[0]:extra');
+      }
+      if (typeof first.id !== 'string' || utf8ByteLength(first.id) < 1 || utf8ByteLength(first.id) > 64) {
+        bad.push('SUPPORT_LINKS[0].id');
+      }
+      if (typeof first.label !== 'string' || utf8ByteLength(first.label) < 1 || utf8ByteLength(first.label) > 80) {
+        bad.push('SUPPORT_LINKS[0].label');
+      }
+      if (typeof first.url !== 'string' || utf8ByteLength(first.url) > 500) {
+        bad.push('SUPPORT_LINKS[0].url');
+      }
+      if (
+        'description' in first &&
+        (typeof first.description !== 'string' || utf8ByteLength(first.description) > 160)
+      ) {
+        bad.push('SUPPORT_LINKS[0].description');
+      }
+    }
+  }
+  if ('GOOGLE_AUTO_SYNC' in obj && typeof obj.GOOGLE_AUTO_SYNC !== 'boolean') {
+    bad.push(`GOOGLE_AUTO_SYNC(${typeof obj.GOOGLE_AUTO_SYNC})`);
+  }
+  if (requireTimestamps) {
+    if (!isValidFirestoreTimestamp(obj.createdAt)) bad.push('createdAt');
+    if (!isValidFirestoreTimestamp(obj.updatedAt)) bad.push('updatedAt');
+  }
+  return bad;
+}
+
+function validateStudentDoc(
+  obj: Record<string, unknown>,
+  studentId: string,
+  requireTimestamps: boolean
+): string[] {
+  const bad: string[] = [];
+  const requiredKeys = [
+    'STUDENT_ID',
+    'NAME',
+    'GENDER',
+    'STATUS',
+    ...(requireTimestamps ? ['createdAt', 'updatedAt'] : []),
+  ];
+  for (const reqKey of requiredKeys) {
+    if (!(reqKey in obj)) bad.push(`missing:${reqKey}`);
+  }
+  for (const key of Object.keys(obj)) {
+    if (!COLLECTION_ALLOWED_KEYS.students.has(key)) {
+      bad.push(`extra:${key}`);
+    }
+  }
+  if (obj.STUDENT_ID !== studentId || !isValidDocIdFormat(obj.STUDENT_ID)) {
+    bad.push(`STUDENT_ID(${String(obj.STUDENT_ID ?? '')})`);
+  }
+  if (
+    typeof obj.NAME !== 'string' ||
+    utf8ByteLength(obj.NAME) < 1 ||
+    utf8ByteLength(obj.NAME) > 180
+  ) {
+    bad.push(`NAME(${typeof obj.NAME}:${typeof obj.NAME === 'string' ? utf8ByteLength(obj.NAME) : -1})`);
+  }
+  if (obj.GENDER !== 'L' && obj.GENDER !== 'P') {
+    bad.push(`GENDER(${String(obj.GENDER)})`);
+  }
+  if (obj.STATUS !== 'AKTIF' && obj.STATUS !== 'NONAKTIF' && obj.STATUS !== 'SKORS') {
+    bad.push(`STATUS(${String(obj.STATUS)})`);
+  }
+  if ('FATHER_DECEASED' in obj && typeof obj.FATHER_DECEASED !== 'boolean') {
+    bad.push(`FATHER_DECEASED(${typeof obj.FATHER_DECEASED})`);
+  }
+  if ('MOTHER_DECEASED' in obj && typeof obj.MOTHER_DECEASED !== 'boolean') {
+    bad.push(`MOTHER_DECEASED(${typeof obj.MOTHER_DECEASED})`);
+  }
+  if (
+    'WALI_MODE' in obj &&
+    !['AYAH', 'IBU', 'ORANG_TUA_LAIN', 'ORANG_TUA', 'MANUAL'].includes(String(obj.WALI_MODE))
+  ) {
+    bad.push(`WALI_MODE(${String(obj.WALI_MODE)})`);
+  }
+
+  const strCaps: Record<string, number> = {
+    NIS: 40,
+    NISN: 40,
+    NIK: 40,
+    KK_NUMBER: 40,
+    FATHER_NAME: 150,
+    MOTHER_NAME: 150,
+    BIRTH_PLACE: 120,
+    BIRTH_DATE: 30,
+    CHILD_ORDER: 10,
+    SIBLING_COUNT: 10,
+    RELIGION: 40,
+    CLASS_ID: 128,
+    ADDRESS: 300,
+    RT_RW: 30,
+    VILLAGE: 120,
+    DISTRICT: 120,
+    REGENCY: 120,
+    PROVINCE: 120,
+    KEDATANGAN: 60,
+    PARENT_NAME: 150,
+    WALI_NAME: 150,
+    WALI_RELATION: 80,
+    WALI_ADDRESS: 300,
+    WALI_SOURCE_KEY: 200,
+    PHOTO: 700000,
+    PHONE: 40,
+    STATUS_DATE: 30,
+    ENTRY_YEAR: 30,
+    FATHER_NIK: 40,
+    MOTHER_NIK: 40,
+    FATHER_EDU_LEVEL: 60,
+    FATHER_EDU_SCHOOL: 180,
+    MOTHER_EDU_LEVEL: 60,
+    MOTHER_EDU_SCHOOL: 180,
+    FATHER_JOB: 120,
+    MOTHER_JOB: 120,
+    FATHER_INCOME: 80,
+    MOTHER_INCOME: 80,
+    FATHER_ISLAMIC_ORG: 120,
+    MOTHER_ISLAMIC_ORG: 120,
+    FATHER_NONFORMAL_EDU: 500,
+    MOTHER_NONFORMAL_EDU: 500,
+  };
+  for (const [k, max] of Object.entries(strCaps)) {
+    if (k in obj && (typeof obj[k] !== 'string' || utf8ByteLength(obj[k] as string) > max)) {
+      bad.push(`${k}(${typeof obj[k]}:${typeof obj[k] === 'string' ? utf8ByteLength(obj[k] as string) : -1})`);
+    }
+  }
+
+  const listCaps: Record<string, number> = {
+    KK_MEMBERS: 30,
+    PESANTREN_HISTORY: 30,
+    ACHIEVEMENTS: 50,
+    MEDICAL_HISTORY: 50,
+  };
+  for (const [k, maxLen] of Object.entries(listCaps)) {
+    if (k in obj) {
+      const val = obj[k];
+      if (!Array.isArray(val) || (val.length > 0 && (val.length > maxLen || !isPlainRecord(val[0])))) {
+        bad.push(`${k}(${Array.isArray(val) ? val.length : typeof val})`);
+      }
+    }
+  }
+
+  if (requireTimestamps) {
+    if (!isValidFirestoreTimestamp(obj.createdAt)) bad.push('createdAt');
+    if (!isValidFirestoreTimestamp(obj.updatedAt)) bad.push('updatedAt');
+  }
+  return bad;
+}
+
 function inspectRawDoc(colName: string, docId: string, raw: Record<string, unknown>): DocInspection {
   const hasCreatedAtField = COLLECTIONS_WITH_CREATED_AT.has(colName);
   const validCreatedAt = !hasCreatedAtField || isValidFirestoreTimestamp(raw.createdAt);
@@ -388,10 +687,20 @@ function inspectRawDoc(colName: string, docId: string, raw: Record<string, unkno
   const validSubjectId = colName !== 'scores' || isValidDocIdFormat(raw.SUBJECT_ID);
   const allowedKeys = COLLECTION_ALLOWED_KEYS[colName];
   const hasExtraKeys = allowedKeys ? Object.keys(raw).some((k) => !allowedKeys.has(k)) : false;
+  const invalidAppSettings =
+    colName === 'app_config' ? validateAppSettingsDoc(raw, true).length > 0 : false;
+  const invalidStudent =
+    colName === 'students' ? validateStudentDoc(raw, docId, true).length > 0 : false;
   const info: DocInspection = {
     createdAt: validCreatedAt ? raw.createdAt : undefined,
     needsFullReplace:
-      !validCreatedAt || !validPrimaryId || !validStudentId || !validSubjectId || hasExtraKeys,
+      !validCreatedAt ||
+      !validPrimaryId ||
+      !validStudentId ||
+      !validSubjectId ||
+      hasExtraKeys ||
+      invalidAppSettings ||
+      invalidStudent,
   };
   docInspectionCache.set(`${colName}/${docId}`, info);
   return info;
@@ -449,6 +758,8 @@ async function commitSingleOp(op: BatchOp): Promise<void> {
         }
       } else {
         const liveInsp = inspectRawDoc(colName, docId, liveSnap.data() as Record<string, unknown>);
+        let repairErr1 = '';
+        let repairErr2 = '';
         const runRepairSet = async () => {
           const repairData: Record<string, unknown> = { ...fullData };
           if (hasCreatedAt) {
@@ -458,12 +769,18 @@ async function commitSingleOp(op: BatchOp): Promise<void> {
             await setDoc(op.ref, cleanFirestorePayload(repairData));
           } catch (setErr) {
             const setErrMsg = setErr instanceof Error ? setErr.message : String(setErr);
+            repairErr1 = setErrMsg;
             if (hasCreatedAt && liveInsp.createdAt && /permission/i.test(setErrMsg)) {
-              await setDoc(
-                op.ref,
-                cleanFirestorePayload({ ...fullData, createdAt: serverTimestamp() })
-              );
-              return;
+              try {
+                await setDoc(
+                  op.ref,
+                  cleanFirestorePayload({ ...fullData, createdAt: serverTimestamp() })
+                );
+                return;
+              } catch (setErr2) {
+                repairErr2 = setErr2 instanceof Error ? setErr2.message : String(setErr2);
+                throw setErr2;
+              }
             }
             throw setErr;
           }
@@ -489,49 +806,94 @@ async function commitSingleOp(op: BatchOp): Promise<void> {
           if (colName === 'students' && /permission/i.test(finalMsg)) {
             try {
               const rawExisting = liveSnap.data() as Record<string, unknown>;
-              const badFields: string[] = [];
-              const optMax: Record<string, number> = {
-                NIS: 40, NISN: 40, NIK: 40, KK_NUMBER: 40, FATHER_NAME: 150, MOTHER_NAME: 150,
-                BIRTH_PLACE: 120, BIRTH_DATE: 30, CHILD_ORDER: 10, SIBLING_COUNT: 10,
-                RELIGION: 40, CLASS_ID: 128, ADDRESS: 300,
-                RT_RW: 30, VILLAGE: 120, DISTRICT: 120, REGENCY: 120, PROVINCE: 120,
-                KEDATANGAN: 60, PARENT_NAME: 150, WALI_NAME: 150, WALI_RELATION: 80,
-                WALI_ADDRESS: 300, WALI_SOURCE_KEY: 200, PHOTO: 700000, PHONE: 40, STATUS_DATE: 30, ENTRY_YEAR: 30,
-                FATHER_NIK: 40, MOTHER_NIK: 40,
-                FATHER_EDU_LEVEL: 60, FATHER_EDU_SCHOOL: 180, MOTHER_EDU_LEVEL: 60, MOTHER_EDU_SCHOOL: 180,
-                FATHER_JOB: 120, MOTHER_JOB: 120, FATHER_INCOME: 80, MOTHER_INCOME: 80,
-                FATHER_ISLAMIC_ORG: 120, MOTHER_ISLAMIC_ORG: 120,
-                FATHER_NONFORMAL_EDU: 500, MOTHER_NONFORMAL_EDU: 500,
-              };
-              if (fullData.STUDENT_ID !== docId || !/^[a-zA-Z0-9_-]{1,128}$/.test(String(fullData.STUDENT_ID))) {
-                badFields.push('STUDENT_ID');
-              }
-              if (typeof fullData.NAME !== 'string' || fullData.NAME.length < 1 || fullData.NAME.length > 180) {
-                badFields.push('NAME');
-              }
-              if (fullData.GENDER !== 'L' && fullData.GENDER !== 'P') badFields.push('GENDER');
-              if (fullData.STATUS !== 'AKTIF' && fullData.STATUS !== 'NONAKTIF') badFields.push('STATUS');
-              for (const [k, max] of Object.entries(optMax)) {
-                const v = fullData[k];
-                if (v !== undefined && (typeof v !== 'string' || (utf8Encoder ? utf8Encoder.encode(v).length : v.length) > max)) {
-                  badFields.push(`${k}(${typeof v}:${String(v).length})`);
+              const extraExisting = Object.keys(rawExisting).filter(
+                (k) => !COLLECTION_ALLOWED_KEYS.students.has(k)
+              );
+              const extraFull = Object.keys(fullData).filter(
+                (k) => !COLLECTION_ALLOWED_KEYS.students.has(k)
+              );
+              const badExisting = validateStudentDoc(rawExisting, docId, true);
+              const badFull = validateStudentDoc(fullData, docId, false);
+              const probeTest = async (col: string, id: string): Promise<string> => {
+                try {
+                  await getDocFromServer(doc(db, col, id));
+                  return 'true';
+                } catch {
+                  return 'false';
                 }
-              }
-              let rulesV2 = 'unknown';
+              };
+              const [
+                rulesV9,
+                checkAdmin,
+                checkWali,
+                checkStaff,
+                stuHasOnly,
+                stuCore,
+                stuBio,
+                stuFam,
+                stuLists,
+                stuValid,
+              ] = await Promise.all([
+                probeTest('test', 'rules_v9'),
+                probeTest('test', 'check_admin'),
+                probeTest('test', 'check_wali'),
+                probeTest('test', 'check_staff'),
+                probeTest('test_stu_hasonly', docId),
+                probeTest('test_stu_core', docId),
+                probeTest('test_stu_bio', docId),
+                probeTest('test_stu_fam', docId),
+                probeTest('test_stu_lists', docId),
+                probeTest('test_stu_valid', docId),
+              ]);
+              let roleOk = 'unknown';
               try {
-                await getDocFromServer(doc(db, 'test', 'rules_v2'));
-                rulesV2 = 'true';
+                const curEmail = String(auth.currentUser?.email || '').trim();
+                const rSnap = await getDocFromServer(doc(db, 'role_assignments', emailToRoleKey(curEmail)));
+                if (!rSnap.exists()) {
+                  roleOk = 'missing';
+                } else {
+                  const rd = rSnap.data() as Record<string, unknown>;
+                  roleOk = `act:${String(rd.ACTIVE === true)},em:${String(
+                    typeof rd.EMAIL === 'string' && rd.EMAIL.trim().toLowerCase() === curEmail.toLowerCase()
+                  )},r:${String(rd.ROLE)}`;
+                }
               } catch {
-                rulesV2 = 'false';
+                roleOk = 'err';
               }
-              const extraKeys = Object.keys(rawExisting).filter((k) => !COLLECTION_ALLOWED_KEYS.students.has(k));
-              const keysOk = Object.keys(fullData).every((k) => COLLECTION_ALLOWED_KEYS.students.has(k));
+              const describeList = (v: unknown) =>
+                Array.isArray(v)
+                  ? `${v.length}:${v.length > 0 ? typeof v[0] : 'empty'}`
+                  : typeof v;
+              const describeTs = (v: unknown) =>
+                v && typeof v === 'object' ? (v as { constructor?: { name?: string } }).constructor?.name || 'obj' : typeof v;
               const photoLen = typeof fullData.PHOTO === 'string' ? fullData.PHOTO.length : -1;
               const diagStr = [
-                `rulesV2=${rulesV2}`,
-                `bad=${badFields.join(',') || 'none'}`,
-                `keysOk=${String(keysOk)}`,
-                `extra=${extraKeys.join(',') || 'none'}`,
+                `rulesV9=${rulesV9}`,
+                `checkAdmin=${checkAdmin}`,
+                `checkWali=${checkWali}`,
+                `checkStaff=${checkStaff}`,
+                `stuHasOnly=${stuHasOnly}`,
+                `stuCore=${stuCore}`,
+                `stuBio=${stuBio}`,
+                `stuFam=${stuFam}`,
+                `stuLists=${stuLists}`,
+                `stuValid=${stuValid}`,
+                `opType=${op.type}`,
+                `verified=${String(Boolean(auth.currentUser?.emailVerified))}`,
+                `emailLower=${String(auth.currentUser?.email || '').trim().toLowerCase()}`,
+                `roleOk=${roleOk}`,
+                `stuIdMatch=${String(rawExisting.STUDENT_ID === docId)}`,
+                `fullStuIdMatch=${String(fullData.STUDENT_ID === docId)}`,
+                `hasCreatedAt=${String(isValidFirestoreTimestamp(rawExisting.createdAt))}`,
+                `hasUpdatedAt=${String(isValidFirestoreTimestamp(rawExisting.updatedAt))}`,
+                `fullTs=${describeTs(fullData.createdAt)}/${describeTs(fullData.updatedAt)}`,
+                `lists=${describeList(fullData.KK_MEMBERS)},${describeList(fullData.PESANTREN_HISTORY)},${describeList(fullData.ACHIEVEMENTS)},${describeList(fullData.MEDICAL_HISTORY)}`,
+                `extraExisting=${extraExisting.join(',') || 'none'}`,
+                `extraFull=${extraFull.join(',') || 'none'}`,
+                `badExisting=${badExisting.join(',') || 'none'}`,
+                `badFull=${badFull.join(',') || 'none'}`,
+                `set1Err=${repairErr1 || 'none'}`,
+                `set2Err=${repairErr2 || 'none'}`,
                 `photoLen=${photoLen}`,
               ].join(' ');
               errToReport = new Error(`${finalMsg} [${diagStr}]`);
@@ -543,43 +905,44 @@ async function commitSingleOp(op: BatchOp): Promise<void> {
               const rawExisting = liveSnap.data() as Record<string, unknown>;
               const extraExisting = Object.keys(rawExisting).filter((k) => !COLLECTION_ALLOWED_KEYS.app_config.has(k));
               const extraFull = Object.keys(fullData).filter((k) => !COLLECTION_ALLOWED_KEYS.app_config.has(k));
-              const checkSettingsShape = (obj: Record<string, unknown>): string[] => {
-                const bad: string[] = [];
-                if (typeof obj.initialized !== 'boolean') bad.push('initialized');
-                if (typeof obj.SCHOOL_NAME !== 'string' || obj.SCHOOL_NAME.length < 1 || obj.SCHOOL_NAME.length > 200) bad.push('SCHOOL_NAME');
-                if (!['WUSTHA', 'ULYA', "'ALY"].includes(String(obj.SCHOOL_LEVEL))) bad.push(`SCHOOL_LEVEL(${String(obj.SCHOOL_LEVEL)})`);
-                if (typeof obj.ACTIVE_YEAR !== 'string' || obj.ACTIVE_YEAR.length < 4 || obj.ACTIVE_YEAR.length > 30) bad.push('ACTIVE_YEAR');
-                if (obj.ACTIVE_SEMESTER !== 1 && obj.ACTIVE_SEMESTER !== 2) bad.push(`ACTIVE_SEMESTER(${String(obj.ACTIVE_SEMESTER)})`);
-                if ('REPORT_SIGNATURE_OPTION' in obj && !['WALI_KELAS', 'WALI_SISWA', 'KOSONG'].includes(String(obj.REPORT_SIGNATURE_OPTION))) bad.push('REPORT_SIGNATURE_OPTION');
-                const strCaps: Record<string, number> = {
-                  STATISTIC_NUMBER: 60, NPSN: 40, SCHOOL_ADDRESS: 400, CITY: 120, SHEIKH_NAME: 150,
-                  SHEIKH_SIGNATURE: 450000, PRINCIPAL_NAME: 150, PRINCIPAL_NIP: 60, REPORT_DATE: 30,
-                  LOGO_FILE_ID: 450000, GOOGLE_SHEET_NAME: 200, GOOGLE_SHEET_URL: 500, GOOGLE_LAST_SYNC: 60,
-                };
-                for (const [k, max] of Object.entries(strCaps)) {
-                  if (k in obj && (typeof obj[k] !== 'string' || (obj[k] as string).length > max)) {
-                    bad.push(`${k}(${typeof obj[k]}:${typeof obj[k] === 'string' ? (obj[k] as string).length : -1})`);
-                  }
-                }
-                if ('ASSESSMENT_CATEGORIES' in obj && (!Array.isArray(obj.ASSESSMENT_CATEGORIES) || obj.ASSESSMENT_CATEGORIES.length < 1 || obj.ASSESSMENT_CATEGORIES.length > 15)) {
-                  bad.push('ASSESSMENT_CATEGORIES');
-                }
-                return bad;
-              };
-              let rulesV3 = 'unknown';
+              const badExisting = validateAppSettingsDoc(rawExisting, true);
+              const badFull = validateAppSettingsDoc(fullData, false);
+              let rulesV5 = 'unknown';
+              let checkAdmin = 'unknown';
+              let checkShape = 'unknown';
               try {
-                await getDocFromServer(doc(db, 'test', 'rules_v3'));
-                rulesV3 = 'true';
+                await getDocFromServer(doc(db, 'test', 'rules_v5'));
+                rulesV5 = 'true';
               } catch {
-                rulesV3 = 'false';
+                rulesV5 = 'false';
+              }
+              try {
+                await getDocFromServer(doc(db, 'test', 'check_admin'));
+                checkAdmin = 'true';
+              } catch {
+                checkAdmin = 'false';
+              }
+              try {
+                await getDocFromServer(doc(db, 'test', 'check_settings_shape'));
+                checkShape = 'true';
+              } catch {
+                checkShape = 'false';
               }
               const diagStr = [
-                `rulesV3=${rulesV3}`,
+                `rulesV5=${rulesV5}`,
+                `checkAdmin=${checkAdmin}`,
+                `checkShape=${checkShape}`,
+                `opType=${op.type}`,
+                `verified=${String(Boolean(auth.currentUser?.emailVerified))}`,
+                `emailLower=${String(auth.currentUser?.email || '').trim().toLowerCase()}`,
                 `hasCreatedAt=${String(isValidFirestoreTimestamp(rawExisting.createdAt))}`,
+                `hasUpdatedAt=${String(isValidFirestoreTimestamp(rawExisting.updatedAt))}`,
                 `extraExisting=${extraExisting.join(',') || 'none'}`,
                 `extraFull=${extraFull.join(',') || 'none'}`,
-                `badExisting=${checkSettingsShape(rawExisting).join(',') || 'none'}`,
-                `badFull=${checkSettingsShape(fullData).join(',') || 'none'}`,
+                `badExisting=${badExisting.join(',') || 'none'}`,
+                `badFull=${badFull.join(',') || 'none'}`,
+                `set1Err=${repairErr1 || 'none'}`,
+                `set2Err=${repairErr2 || 'none'}`,
                 `reportSig=${String(fullData.REPORT_SIGNATURE_OPTION ?? '')}`,
                 `reportDate=${String(fullData.REPORT_DATE ?? '')}`,
               ].join(' ');
@@ -757,30 +1120,56 @@ function sanitizeIjazahConfigForAppConfig(
   };
 }
 
+function sanitizeSupportLinks(raw: unknown): SupportLink[] {
+  if (!Array.isArray(raw)) return [];
+  const seenIds = new Set<string>();
+  const out: SupportLink[] = [];
+  for (const item of raw.slice(0, 50)) {
+    const rec = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+    const label = trunc(String(rec.label || '').trim(), 80);
+    const normalizedUrl = normalizeSupportLinkUrl(String(rec.url || ''));
+    if (!label || !normalizedUrl) continue;
+    const rawId = sanitizeFirestoreId(String(rec.id || `LNK_${out.length + 1}`)).slice(0, 32);
+    const id = seenIds.has(rawId) ? `${rawId.slice(0, 26)}_${out.length + 1}` : rawId;
+    seenIds.add(id);
+    out.push({
+      id,
+      label,
+      url: trunc(normalizedUrl, 500),
+      description: trunc(String(rec.description || '').trim(), 160),
+    });
+  }
+  return out;
+}
+
 function sanitizeSettingsForAppConfig(
   settings: SchoolSettings,
   initialized: boolean,
   createdAtValue: unknown
 ): Record<string, unknown> {
-  const schoolName = trunc(settings.SCHOOL_NAME.trim() || 'eRapor Sekolah & Pesantren', 200);
+  const schoolName = trunc(String(settings.SCHOOL_NAME || '').trim() || 'eRapor Sekolah & Pesantren', 200);
   const level: SchoolLevel =
     settings.SCHOOL_LEVEL === 'ULYA' || settings.SCHOOL_LEVEL === "'ALY" ? settings.SCHOOL_LEVEL : 'WUSTHA';
-  const activeYear = trunc(settings.ACTIVE_YEAR.trim() || '2026/2027', 30);
+  const activeYearRaw = trunc(String(settings.ACTIVE_YEAR || '').trim() || '2026/2027', 30);
+  const activeYear = utf8ByteLength(activeYearRaw) >= 4 ? activeYearRaw : '2026/2027';
   const gradeCats = (Array.isArray(settings.GRADE_CATEGORIES) ? settings.GRADE_CATEGORIES : defaultGradeCategories())
+    .filter((c) => c && typeof c === 'object')
     .slice(0, 20)
     .map((c) => ({
-      min: Number(c.min) || 0,
-      max: Number(c.max) || 0,
+      min: Number.isFinite(Number(c.min)) ? Number(c.min) : 0,
+      max: Number.isFinite(Number(c.max)) ? Number(c.max) : 0,
       labelArab: trunc(c.labelArab || '', 60),
       labelIndo: trunc(c.labelIndo || '', 80),
     }));
   const syakCats = (Array.isArray(settings.SYAKHSIYAH_CATEGORIES) ? settings.SYAKHSIYAH_CATEGORIES : [])
+    .filter((c) => c && typeof c === 'object')
     .slice(0, 20)
     .map((c) => ({
       labelArab: trunc(c.labelArab || '', 60),
       labelIndo: trunc(c.labelIndo || '', 80),
     }));
   const extraCats = (Array.isArray(settings.EXTRA_CATEGORIES) ? settings.EXTRA_CATEGORIES : [])
+    .filter((c) => c && typeof c === 'object')
     .slice(0, 20)
     .map((c) => ({
       labelArab: trunc(c.labelArab || '', 60),
@@ -812,7 +1201,7 @@ function sanitizeSettingsForAppConfig(
     SHEIKH_SIGNATURE: trunc(settings.SHEIKH_SIGNATURE || '', 350000),
     PRINCIPAL_NAME: trunc(settings.PRINCIPAL_NAME || '', 150),
     PRINCIPAL_NIP: trunc(settings.PRINCIPAL_NIP || '', 60),
-    ACTIVE_YEAR: activeYear.length >= 4 ? activeYear : '2026/2027',
+    ACTIVE_YEAR: activeYear,
     ACTIVE_SEMESTER: settings.ACTIVE_SEMESTER === 2 ? 2 : 1,
     REPORT_DATE: trunc(settings.REPORT_DATE || new Date().toISOString().slice(0, 10), 30),
     REPORT_SIGNATURE_OPTION:
@@ -833,6 +1222,7 @@ function sanitizeSettingsForAppConfig(
     GRADE_CATEGORIES: gradeCats,
     SYAKHSIYAH_CATEGORIES: syakCats,
     EXTRA_CATEGORIES: extraCats,
+    SUPPORT_LINKS: sanitizeSupportLinks(settings.SUPPORT_LINKS),
     GOOGLE_SHEET_NAME: trunc(settings.GOOGLE_SHEET_NAME || '', 200),
     GOOGLE_SHEET_URL: trunc(settings.GOOGLE_SHEET_URL || '', 500),
     GOOGLE_AUTO_SYNC: Boolean(settings.GOOGLE_AUTO_SYNC),
@@ -961,7 +1351,7 @@ function sanitizeStudentDoc(stu: Student, createdAtValue?: unknown): Record<stri
     WALI_SOURCE_KEY: trunc(normStu.WALI_SOURCE_KEY || '', 200),
     PHOTO: trunc(stu.PHOTO || '', 700000),
     PHONE: trunc(stu.PHONE || '', 40),
-    STATUS: stu.STATUS === 'NONAKTIF' ? 'NONAKTIF' : 'AKTIF',
+    STATUS: normalizeStudentStatusValue(stu.STATUS),
     STATUS_DATE: trunc(stu.STATUS_DATE || '', 30),
     ENTRY_YEAR: trunc(stu.ENTRY_YEAR || '', 30),
     FATHER_NIK: trunc(stu.FATHER_NIK || '', 40),
@@ -1011,7 +1401,7 @@ function sanitizeEnrollmentDoc(
       STUDENT_ID: stuId,
       CLASS_ID: enr.CLASS_ID ? sanitizeFirestoreId(enr.CLASS_ID) : '',
       ACADEMIC_YEAR: year.length >= 4 ? year : '2026/2027',
-      STATUS: enr.STATUS === 'NONAKTIF' ? 'NONAKTIF' : 'AKTIF',
+      STATUS: normalizeStudentStatusValue(enr.STATUS),
       STATUS_SEMESTER: statusSemester,
       STATUS_DATE: trunc(enr.STATUS_DATE || '', 30),
       PROMOTION_RESULT: promo,
@@ -1267,27 +1657,56 @@ export function getCachedCurrentUser(): PublicUser | null {
 
 export async function resolveCurrentUserAccess(forceSync = false): Promise<FirestoreUserAccess> {
   const fbUser = auth.currentUser;
-  if (!fbUser || !fbUser.email) {
+  if (!fbUser) {
     cachedCurrentUser = null;
     syncedAccessSignature = null;
     resetBootstrapCache();
     return { authorized: false, user: null, email: '', reason: 'Belum login.' };
   }
-  const email = fbUser.email.trim();
+  const isAnonymousPublic = fbUser.isAnonymous === true;
+  const email = isAnonymousPublic ? PUBLIC_ACCESS_EMAIL : String(fbUser.email || '').trim();
+  if (!email) {
+    cachedCurrentUser = null;
+    syncedAccessSignature = null;
+    resetBootstrapCache();
+    return { authorized: false, user: null, email: '', reason: 'Belum login.' };
+  }
   const emailLower = email.toLowerCase();
   const ownerKey = `${fbUser.uid}::${emailLower}`;
   if (cachedBootstrapOwnerKey && cachedBootstrapOwnerKey !== ownerKey) {
     resetBootstrapCache();
   }
-  const isBootstrap = emailLower === BOOTSTRAP_ADMIN_EMAIL.toLowerCase();
+  const isBootstrap = !isAnonymousPublic && emailLower === BOOTSTRAP_ADMIN_EMAIL.toLowerCase();
   const hasPasswordProvider = fbUser.providerData.some((p) => p.providerId === 'password');
-  const isPasswordGuru = hasPasswordProvider && emailLower === PASSWORD_GURU_EMAIL;
-  const isPasswordWali = hasPasswordProvider && emailLower === PASSWORD_WALI_EMAIL;
+  const isPasswordGuru = !isAnonymousPublic && hasPasswordProvider && emailLower === PASSWORD_GURU_EMAIL;
+  const isPasswordWali = !isAnonymousPublic && hasPasswordProvider && emailLower === PASSWORD_WALI_EMAIL;
+  const isPasswordPublik = !isAnonymousPublic && hasPasswordProvider && emailLower === PUBLIC_ACCESS_EMAIL;
+  const isPublicSession = isAnonymousPublic || isPasswordPublik;
   const isPasswordStaff = isPasswordGuru || isPasswordWali;
   const roleKey = emailToRoleKey(email);
 
   let roleSnapData: Record<string, unknown> | null = null;
-  if (!isPasswordStaff) {
+  if (isPublicSession) {
+    try {
+      const pubKey = emailToRoleKey(PUBLIC_ACCESS_EMAIL);
+      const snap = await getDoc(doc(db, 'role_assignments', pubKey));
+      if (snap.exists()) {
+        roleSnapData = snap.data() as Record<string, unknown>;
+      }
+    } catch {
+      // Dokumen role_assignments publik bersifat opsional (fallback default aktif)
+    }
+    if (roleSnapData && roleSnapData.ACTIVE !== true) {
+      cachedCurrentUser = null;
+      syncedAccessSignature = null;
+      return {
+        authorized: false,
+        user: null,
+        email,
+        reason: 'Akses Publik saat ini dinonaktifkan oleh Admin.',
+      };
+    }
+  } else if (!isPasswordStaff) {
     try {
       const snap = await getDoc(doc(db, 'role_assignments', roleKey));
       if (snap.exists()) {
@@ -1298,7 +1717,7 @@ export async function resolveCurrentUserAccess(forceSync = false): Promise<Fires
     }
   }
 
-  if (!isBootstrap && !isPasswordStaff) {
+  if (!isBootstrap && !isPasswordStaff && !isPublicSession) {
     if (!roleSnapData) {
       cachedCurrentUser = null;
       syncedAccessSignature = null;
@@ -1327,9 +1746,11 @@ export async function resolveCurrentUserAccess(forceSync = false): Promise<Fires
       ? 'GURU'
       : isPasswordWali
         ? 'WALI_KELAS'
-        : (['ADMIN', 'WALI_KELAS', 'GURU', 'KEPALA_SEKOLAH'].includes(String(roleSnapData?.ROLE))
-            ? String(roleSnapData?.ROLE)
-            : 'GURU') as UserRole;
+        : isPublicSession
+          ? 'PUBLIK'
+          : (['ADMIN', 'WALI_KELAS', 'GURU', 'KEPALA_SEKOLAH', 'PUBLIK'].includes(String(roleSnapData?.ROLE))
+              ? String(roleSnapData?.ROLE)
+              : 'GURU') as UserRole;
 
   if ((resolvedRole === 'ADMIN' || resolvedRole === 'KEPALA_SEKOLAH') && !fbUser.emailVerified) {
     cachedCurrentUser = null;
@@ -1348,7 +1769,9 @@ export async function resolveCurrentUserAccess(forceSync = false): Promise<Fires
       ? 'Guru (Akses Password)'
       : isPasswordWali
         ? 'Wali Kelas (Akses Password)'
-        : String(roleSnapData?.NAME || fbUser.displayName || email.split('@')[0] || 'Pengguna'),
+        : isPublicSession
+          ? String(roleSnapData?.NAME || 'Akses Publik')
+          : String(roleSnapData?.NAME || fbUser.displayName || email.split('@')[0] || 'Pengguna'),
     150
   );
   const resolvedUsername = trunc(
@@ -1356,7 +1779,9 @@ export async function resolveCurrentUserAccess(forceSync = false): Promise<Fires
       ? 'gurualwa'
       : isPasswordWali
         ? 'walialwa'
-        : String(roleSnapData?.USERNAME || email.split('@')[0] || 'user'),
+        : isPublicSession
+          ? String(roleSnapData?.USERNAME || 'publik')
+          : String(roleSnapData?.USERNAME || email.split('@')[0] || 'user'),
     120
   );
   const resolvedLevel = trunc(String(roleSnapData?.SCHOOL_LEVEL || 'WUSTHA'), 40);
@@ -1364,7 +1789,7 @@ export async function resolveCurrentUserAccess(forceSync = false): Promise<Fires
   const signature = `${fbUser.uid}|${emailLower}|${resolvedRole}|${resolvedName}|${resolvedLevel}`;
   const needsSync = forceSync || syncedAccessSignature !== signature || (isBootstrap && !roleSnapData);
 
-  if (needsSync) {
+  if (needsSync && resolvedRole !== 'PUBLIK') {
     if (isBootstrap) {
       try {
         const adminRef = doc(db, 'admins', fbUser.uid);
@@ -1430,6 +1855,8 @@ export async function resolveCurrentUserAccess(forceSync = false): Promise<Fires
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, `user_profiles/${fbUser.uid}`);
     }
+  } else if (resolvedRole === 'PUBLIK') {
+    syncedAccessSignature = signature;
   }
 
   const pubUser: PublicUser = {
@@ -1494,8 +1921,12 @@ function cloneBootstrapPayload(src: BootstrapPayload): BootstrapPayload {
 
 function getCurrentOwnerKey(): string | null {
   const fbUser = auth.currentUser;
-  if (!fbUser || !fbUser.email) return null;
-  return `${fbUser.uid}::${fbUser.email.trim().toLowerCase()}`;
+  if (!fbUser) return null;
+  const emailPart = fbUser.isAnonymous
+    ? PUBLIC_ACCESS_EMAIL
+    : String(fbUser.email || '').trim().toLowerCase();
+  if (!emailPart) return null;
+  return `${fbUser.uid}::${emailPart}`;
 }
 
 function commitMutationSnapshot(nextSnapshot: BootstrapPayload): void {
@@ -1506,11 +1937,17 @@ function commitMutationSnapshot(nextSnapshot: BootstrapPayload): void {
 }
 
 async function getMutationSnapshot(): Promise<BootstrapPayload> {
+  if (cachedCurrentUser?.ROLE === 'PUBLIK') {
+    throw new Error('Akun Publik hanya memiliki akses lihat (read-only) dan tidak dapat mengubah data.');
+  }
   const ownerKey = getCurrentOwnerKey();
   if (cachedBootstrap && ownerKey && cachedBootstrapOwnerKey === ownerKey) {
     return cloneBootstrapPayload(cachedBootstrap);
   }
   const loaded = await fetchBootstrapFromFirestore(false);
+  if (loaded.user.ROLE === 'PUBLIK') {
+    throw new Error('Akun Publik hanya memiliki akses lihat (read-only) dan tidak dapat mengubah data.');
+  }
   return cloneBootstrapPayload(loaded);
 }
 
@@ -1531,6 +1968,7 @@ export async function fetchBootstrapFromFirestore(forceRefresh = false): Promise
     }
     const activeUser = access.user;
     const isAdmin = activeUser.ROLE === 'ADMIN';
+    const isPublik = activeUser.ROLE === 'PUBLIK';
 
     const readCol = async <T>(colName: string): Promise<T[]> => {
       try {
@@ -1625,11 +2063,11 @@ export async function fetchBootstrapFromFirestore(forceRefresh = false): Promise
       readCol<Student>('students'),
       readCol<Enrollment>('enrollments'),
       readCol<Subject>('subjects'),
-      readCol<Score>('scores'),
-      readCol<Recap>('recaps'),
-      readCol<Extracurricular>('extracurriculars'),
-      readCol<TeacherNote>('teacher_notes'),
-      readCol<ReportFile>('report_files'),
+      isPublik ? Promise.resolve([] as Score[]) : readCol<Score>('scores'),
+      isPublik ? Promise.resolve([] as Recap[]) : readCol<Recap>('recaps'),
+      isPublik ? Promise.resolve([] as Extracurricular[]) : readCol<Extracurricular>('extracurriculars'),
+      isPublik ? Promise.resolve([] as TeacherNote[]) : readCol<TeacherNote>('teacher_notes'),
+      isPublik ? Promise.resolve([] as ReportFile[]) : readCol<ReportFile>('report_files'),
     ]);
 
     const defaultSettings = createDefaultSettings();
@@ -1645,6 +2083,7 @@ export async function fetchBootstrapFromFirestore(forceRefresh = false): Promise
       STATISTIC_NUMBER: String(rawMergedSettings.STATISTIC_NUMBER || ''),
       IJAZAH_CONFIG: normalizeIjazahConfig(rawMergedSettings.IJAZAH_CONFIG, rawMergedSettings),
       ASSESSMENT_CATEGORIES: normalizedCats,
+      SUPPORT_LINKS: sanitizeSupportLinks(rawMergedSettings.SUPPORT_LINKS),
       PTS_WEIGHT: normalizedCats.find((c) => c.id === 'PTS')?.weight ?? rawMergedSettings.PTS_WEIGHT,
       PAS_WEIGHT: normalizedCats.find((c) => c.id === 'PAS')?.weight ?? rawMergedSettings.PAS_WEIGHT,
     };
@@ -1753,7 +2192,7 @@ function computeRecapsForClassInMemory(
     snapshot.SETTINGS.ACTIVE_YEAR,
     semester,
     snapshot.CLASSES
-  ).filter((s) => s.inWorkingYear && s.CLASS_ID === classId && s.STATUS === 'AKTIF');
+  ).filter((s) => s.inWorkingYear && s.CLASS_ID === classId && (s.STATUS === 'AKTIF' || s.STATUS === 'SKORS'));
 
   const levelSubjects = snapshot.SUBJECTS.filter(
     (sub) => sub.ACTIVE && parseSubjectLevels(sub.LEVEL).includes(cls.LEVEL)
@@ -2498,7 +2937,8 @@ function parseImportedTablesToSnapshot(
         k === 'GRADE_CATEGORIES' ||
         k === 'SYAKHSIYAH_CATEGORIES' ||
         k === 'EXTRA_CATEGORIES' ||
-        k === 'ASSESSMENT_CATEGORIES'
+        k === 'ASSESSMENT_CATEGORIES' ||
+        k === 'SUPPORT_LINKS'
       ) {
         try {
           const parsed = typeof v === 'string' ? JSON.parse(v) : v;
@@ -2616,7 +3056,7 @@ function parseImportedTablesToSnapshot(
           WALI_SOURCE_KEY: String(item.WALI_SOURCE_KEY || ''),
           PHOTO: String(item.PHOTO || ''),
           PHONE: String(item.PHONE || '').replace(/^'+/, ''),
-          STATUS: String(item.STATUS).toUpperCase() === 'NONAKTIF' ? 'NONAKTIF' : 'AKTIF',
+          STATUS: normalizeStudentStatusValue(item.STATUS),
           STATUS_DATE: normalizeDateToISO(item.STATUS_DATE) || today,
           ENTRY_YEAR: String(item.ENTRY_YEAR || '').trim(),
           FATHER_NIK: String(item.FATHER_NIK || '').replace(/^'+/, ''),
@@ -2654,7 +3094,7 @@ function parseImportedTablesToSnapshot(
           STUDENT_ID: sanitizeFirestoreId(String(item.STUDENT_ID || '')),
           CLASS_ID: item.CLASS_ID ? sanitizeFirestoreId(String(item.CLASS_ID)) : '',
           ACADEMIC_YEAR: String(item.ACADEMIC_YEAR || settings.ACTIVE_YEAR),
-          STATUS: (String(item.STATUS).toUpperCase() === 'NONAKTIF' ? 'NONAKTIF' : 'AKTIF') as StudentStatus,
+          STATUS: normalizeStudentStatusValue(item.STATUS),
           STATUS_SEMESTER: statusSem,
           STATUS_DATE: normalizeDateToISO(item.STATUS_DATE) || '',
           PROMOTION_RESULT: (['BELUM', 'NAIK', 'TINGGAL', 'LULUS', 'PINDAH'].includes(promo)
@@ -3039,11 +3479,11 @@ async function replaceFirestoreWithParsedSnapshot(
             roleRef,
             {
               USER_ID: existingRole.USER_ID || row.USER_ID,
-              NAME: row.NAME,
-              EMAIL: row.EMAIL,
-              USERNAME: row.USERNAME,
+              NAME: trunc(row.NAME, 150),
+              EMAIL: trunc(String(row.EMAIL || '').trim().toLowerCase(), 200),
+              USERNAME: trunc(row.USERNAME || '', 120),
               ROLE: row.ROLE,
-              SCHOOL_LEVEL: row.SCHOOL_LEVEL,
+              SCHOOL_LEVEL: trunc(row.SCHOOL_LEVEL || '', 40),
               ACTIVE: row.ACTIVE,
               createdAt: serverTimestamp(),
               updatedAt: serverTimestamp(),
@@ -3057,11 +3497,11 @@ async function replaceFirestoreWithParsedSnapshot(
           ref: roleRef,
           data: {
             USER_ID: row.USER_ID,
-            NAME: row.NAME,
-            EMAIL: row.EMAIL,
-            USERNAME: row.USERNAME,
+            NAME: trunc(row.NAME, 150),
+            EMAIL: trunc(String(row.EMAIL || '').trim().toLowerCase(), 200),
+            USERNAME: trunc(row.USERNAME || '', 120),
             ROLE: row.ROLE,
-            SCHOOL_LEVEL: row.SCHOOL_LEVEL,
+            SCHOOL_LEVEL: trunc(row.SCHOOL_LEVEL || '', 40),
             ACTIVE: row.ACTIVE,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
@@ -3355,6 +3795,33 @@ function assertStudentYearForwardOnly(
   }
 }
 
+function normalizeStudentStatusValue(val: unknown): StudentStatus {
+  const s = String(val || '').trim().toUpperCase();
+  if (s === 'NONAKTIF') return 'NONAKTIF';
+  if (s === 'SKORS') return 'SKORS';
+  return 'AKTIF';
+}
+
+function isStudentSuspendedInYear(
+  snapshot: Pick<ERaporDatabase, 'SETTINGS' | 'STUDENTS' | 'ENROLLMENTS'>,
+  studentId: string,
+  targetYear: string,
+  semester?: 1 | 2
+): boolean {
+  const stu = snapshot.STUDENTS.find((s) => s.STUDENT_ID === studentId);
+  if (!stu) return false;
+  const sem: 1 | 2 = semester ?? (snapshot.SETTINGS.ACTIVE_SEMESTER === 1 ? 1 : 2);
+  const resolved = resolveStudentsForYear(
+    [stu],
+    snapshot.ENROLLMENTS,
+    targetYear || snapshot.SETTINGS.ACTIVE_YEAR,
+    snapshot.SETTINGS.ACTIVE_YEAR,
+    sem
+  )[0];
+  if (resolved) return resolved.STATUS === 'SKORS';
+  return stu.STATUS === 'SKORS';
+}
+
 export async function saveStudentInFirestore(body: Partial<Student> & { WORKING_YEAR?: string }): Promise<{ student: Student }> {
   const snapshot = await getMutationSnapshot();
   const name = toProperCase(body.NAME);
@@ -3415,6 +3882,7 @@ export async function saveStudentInFirestore(body: Partial<Student> & { WORKING_
         body.KEDATANGAN !== undefined
           ? normalizeDateToISO(body.KEDATANGAN) || String(body.KEDATANGAN || '').trim()
           : existing.KEDATANGAN,
+      STATUS: normalizeStudentStatusValue(body.STATUS ?? existing.STATUS),
       STATUS_DATE: normalizeDateToISO(body.STATUS_DATE ?? existing.STATUS_DATE) || new Date().toISOString().slice(0, 10),
     });
     saved.PARENT_NAME = String(body.PARENT_NAME ?? saved.FATHER_NAME ?? existing.PARENT_NAME ?? '').trim();
@@ -3492,7 +3960,7 @@ export async function saveStudentInFirestore(body: Partial<Student> & { WORKING_
       WALI_SOURCE_KEY: String(body.WALI_SOURCE_KEY || '').trim(),
       PHOTO: String(body.PHOTO || ''),
       PHONE: String(body.PHONE || '').trim(),
-      STATUS: body.STATUS === 'NONAKTIF' ? 'NONAKTIF' : 'AKTIF',
+      STATUS: normalizeStudentStatusValue(body.STATUS),
       STATUS_DATE: normalizeDateToISO(body.STATUS_DATE) || new Date().toISOString().slice(0, 10),
       ENTRY_YEAR: workingYear,
       FATHER_NIK: String(body.FATHER_NIK || '').trim(),
@@ -3531,6 +3999,12 @@ export async function saveStudentInFirestore(body: Partial<Student> & { WORKING_
           ? existingEnr.STATUS_SEMESTER
           : activeSemester;
       existingEnr.STATUS_DATE = saved.STATUS_DATE;
+    } else if (saved.STATUS === 'SKORS') {
+      existingEnr.STATUS_SEMESTER = 0;
+      existingEnr.STATUS_DATE = saved.STATUS_DATE;
+      if (existingEnr.PROMOTION_RESULT === 'PINDAH') {
+        existingEnr.PROMOTION_RESULT = 'BELUM';
+      }
     } else {
       existingEnr.STATUS_SEMESTER = 0;
       existingEnr.STATUS_DATE = '';
@@ -3556,7 +4030,8 @@ export async function saveStudentInFirestore(body: Partial<Student> & { WORKING_
       ACADEMIC_YEAR: workingYear,
       STATUS: saved.STATUS,
       STATUS_SEMESTER: saved.STATUS === 'NONAKTIF' ? activeSemester : 0,
-      STATUS_DATE: saved.STATUS === 'NONAKTIF' ? saved.STATUS_DATE : '',
+      STATUS_DATE:
+        saved.STATUS === 'NONAKTIF' || saved.STATUS === 'SKORS' ? saved.STATUS_DATE : '',
       PROMOTION_RESULT: 'BELUM',
       NEXT_CLASS_ID: '',
       NEXT_ACADEMIC_YEAR: '',
@@ -3618,7 +4093,7 @@ export async function saveStudentInFirestore(body: Partial<Student> & { WORKING_
     };
 
     if (failedOnStudentAlready) {
-      if (errMsg.includes('rulesV2=')) {
+      if (errMsg.includes('rulesV9=')) {
         throw err;
       }
       await runStudentDiag(err);
@@ -3710,68 +4185,53 @@ async function buildAndThrowStudentPermissionDiag(
   targetStudentId: string,
   finalErr: unknown
 ): Promise<never> {
-  const badFields: string[] = [];
-  if (stuData.STUDENT_ID !== targetStudentId || !/^[a-zA-Z0-9_-]{1,128}$/.test(String(stuData.STUDENT_ID))) {
-    badFields.push('STUDENT_ID');
-  }
-  if (typeof stuData.NAME !== 'string' || stuData.NAME.length < 1 || stuData.NAME.length > 180) {
-    badFields.push('NAME');
-  }
-  if (stuData.GENDER !== 'L' && stuData.GENDER !== 'P') badFields.push('GENDER');
-  if (stuData.STATUS !== 'AKTIF' && stuData.STATUS !== 'NONAKTIF') badFields.push('STATUS');
-  if (!['AYAH', 'IBU', 'ORANG_TUA_LAIN', 'ORANG_TUA', 'MANUAL'].includes(String(stuData.WALI_MODE))) {
-    badFields.push('WALI_MODE');
-  }
-  const optMax: Record<string, number> = {
-    NIS: 40, NISN: 40, NIK: 40, KK_NUMBER: 40, FATHER_NAME: 150, MOTHER_NAME: 150,
-    BIRTH_PLACE: 120, BIRTH_DATE: 30, CHILD_ORDER: 10, SIBLING_COUNT: 10,
-    RELIGION: 40, CLASS_ID: 128, ADDRESS: 300,
-    RT_RW: 30, VILLAGE: 120, DISTRICT: 120, REGENCY: 120, PROVINCE: 120,
-    KEDATANGAN: 60, PARENT_NAME: 150, WALI_NAME: 150, WALI_RELATION: 80,
-    WALI_ADDRESS: 300, WALI_SOURCE_KEY: 200, PHOTO: 700000, PHONE: 40, STATUS_DATE: 30, ENTRY_YEAR: 30,
-    FATHER_NIK: 40, MOTHER_NIK: 40,
-    FATHER_EDU_LEVEL: 60, FATHER_EDU_SCHOOL: 180, MOTHER_EDU_LEVEL: 60, MOTHER_EDU_SCHOOL: 180,
-    FATHER_JOB: 120, MOTHER_JOB: 120, FATHER_INCOME: 80, MOTHER_INCOME: 80,
-    FATHER_ISLAMIC_ORG: 120, MOTHER_ISLAMIC_ORG: 120,
-    FATHER_NONFORMAL_EDU: 500, MOTHER_NONFORMAL_EDU: 500,
-  };
-  for (const [k, max] of Object.entries(optMax)) {
-    const v = stuData[k];
-    if (v !== undefined && (typeof v !== 'string' || (utf8Encoder ? utf8Encoder.encode(v).length : v.length) > max)) {
-      badFields.push(`${k}(${typeof v}:${String(v).length})`);
-    }
-  }
-  let adminRule = 'unknown';
+  const badFull = validateStudentDoc(stuData, targetStudentId, false);
+  const badExisting = Object.keys(rawExisting).length > 0
+    ? validateStudentDoc(rawExisting, targetStudentId, true)
+    : [];
+  let checkAdmin = 'unknown';
+  let checkWali = 'unknown';
+  let checkStaff = 'unknown';
   try {
-    await getDocs(query(collection(db, 'role_assignments'), limit(1)));
-    adminRule = 'true';
+    await getDocFromServer(doc(db, 'test', 'check_admin'));
+    checkAdmin = 'true';
   } catch {
-    adminRule = 'false';
+    checkAdmin = 'false';
+  }
+  try {
+    await getDocFromServer(doc(db, 'test', 'check_wali'));
+    checkWali = 'true';
+  } catch {
+    checkWali = 'false';
+  }
+  try {
+    await getDocFromServer(doc(db, 'test', 'check_staff'));
+    checkStaff = 'true';
+  } catch {
+    checkStaff = 'false';
   }
   let roleOk = 'unknown';
   try {
-    const curEmail = auth.currentUser?.email || '';
+    const curEmail = String(auth.currentUser?.email || '').trim();
     const rSnap = await getDocFromServer(doc(db, 'role_assignments', emailToRoleKey(curEmail)));
     if (!rSnap.exists()) {
       roleOk = 'missing';
     } else {
       const rd = rSnap.data() as Record<string, unknown>;
-      roleOk = `act:${String(rd.ACTIVE === true)},em:${String(String(rd.EMAIL || '').toLowerCase() === curEmail.toLowerCase())},r:${String(rd.ROLE)}`;
+      roleOk = `act:${String(rd.ACTIVE === true)},em:${String(
+        typeof rd.EMAIL === 'string' && rd.EMAIL.trim().toLowerCase() === curEmail.toLowerCase()
+      )},r:${String(rd.ROLE)}`;
     }
   } catch {
     roleOk = 'err';
   }
-  let rulesV2 = 'unknown';
+  let rulesV9 = 'unknown';
   try {
-    await getDocFromServer(doc(db, 'test', 'rules_v2'));
-    rulesV2 = 'true';
+    await getDocFromServer(doc(db, 'test', 'rules_v9'));
+    rulesV9 = 'true';
   } catch {
-    rulesV2 = 'false';
+    rulesV9 = 'false';
   }
-  const stuKeysOk = Object.keys(stuData).every((k) => COLLECTION_ALLOWED_KEYS.students.has(k))
-    && ['STUDENT_ID', 'NAME', 'GENDER', 'STATUS', 'createdAt', 'updatedAt'].every((k) => k in stuData)
-    && typeof stuData.FATHER_DECEASED === 'boolean'
-    && typeof stuData.MOTHER_DECEASED === 'boolean';
   const extraKeys = Object.keys(rawExisting).filter(
     (k) => !COLLECTION_ALLOWED_KEYS.students.has(k)
   );
@@ -3779,11 +4239,13 @@ async function buildAndThrowStudentPermissionDiag(
     `email=${auth.currentUser?.email || '-'}`,
     `verified=${String(auth.currentUser?.emailVerified)}`,
     `role=${cachedCurrentUser?.ROLE || '-'}`,
-    `rulesV2=${rulesV2}`,
-    `adminRule=${adminRule}`,
+    `rulesV9=${rulesV9}`,
+    `checkAdmin=${checkAdmin}`,
+    `checkWali=${checkWali}`,
+    `checkStaff=${checkStaff}`,
     `roleOk=${roleOk}`,
-    `bad=${badFields.join(',') || 'none'}`,
-    `keysOk=${String(stuKeysOk)}`,
+    `badFull=${badFull.join(',') || 'none'}`,
+    `badExisting=${badExisting.join(',') || 'none'}`,
     `stuIdMatch=${String(rawExisting.STUDENT_ID === targetStudentId)}`,
     `hasCreatedAt=${String(isValidFirestoreTimestamp(rawExisting.createdAt))}`,
     `extra=${extraKeys.join(',') || 'none'}`,
@@ -4040,7 +4502,7 @@ export async function importStudentsInFirestore(body: {
     const excelGender = r.GENDER === 'P' || r.GENDER === 'L' ? r.GENDER : undefined;
     const gender: Gender =
       excelGender || (parsed?.valid && parsed.gender ? parsed.gender : undefined) || 'L';
-    const status: StudentStatus = r.STATUS === 'NONAKTIF' ? 'NONAKTIF' : 'AKTIF';
+    const status: StudentStatus = normalizeStudentStatusValue(r.STATUS);
 
     const address = cleanHumanTextValue(r.ADDRESS);
     const rawWaliName = cleanHumanTextValue(r.WALI_NAME);
@@ -4169,7 +4631,10 @@ export async function importStudentsInFirestore(body: {
       ACADEMIC_YEAR: workingYear,
       STATUS: stuPayload.STATUS,
       STATUS_SEMESTER: stuPayload.STATUS === 'NONAKTIF' ? activeSemester : 0,
-      STATUS_DATE: stuPayload.STATUS === 'NONAKTIF' ? stuPayload.STATUS_DATE : '',
+      STATUS_DATE:
+        stuPayload.STATUS === 'NONAKTIF' || stuPayload.STATUS === 'SKORS'
+          ? stuPayload.STATUS_DATE
+          : '',
       PROMOTION_RESULT: 'BELUM',
       NEXT_CLASS_ID: '',
       NEXT_ACADEMIC_YEAR: '',
@@ -4185,7 +4650,7 @@ export async function importStudentsInFirestore(body: {
       });
     }
 
-    if (stuPayload.CLASS_ID && stuPayload.STATUS === 'AKTIF') {
+    if (stuPayload.CLASS_ID && (stuPayload.STATUS === 'AKTIF' || stuPayload.STATUS === 'SKORS')) {
       affectedClassIds.add(stuPayload.CLASS_ID);
     }
   }
@@ -4199,7 +4664,7 @@ export async function importStudentsInFirestore(body: {
   } catch (err) {
     invalidateBootstrapCache();
     const errMsg = err instanceof Error ? err.message : String(err);
-    if (/permission/i.test(errMsg) && !errMsg.includes('rulesV2=')) {
+    if (/permission/i.test(errMsg) && !errMsg.includes('rulesV9=')) {
       const matchedOp =
         studentOps.find((op) => errMsg.includes(op.ref.path)) || studentOps[0];
       if (matchedOp && matchedOp.type !== 'delete') {
@@ -4685,7 +5150,7 @@ export async function updateAcademicYearInFirestore(yearId: string, body: Partia
       updatedSettings = true;
       snapshot.SETTINGS.ACTIVE_YEAR = newName;
       const settingsInspection = docInspectionCache.get('app_config/settings');
-      if (settingsInspection?.needsFullReplace && snapshot.user.ROLE === 'ADMIN') {
+      if ((!settingsInspection || settingsInspection.needsFullReplace) && snapshot.user.ROLE === 'ADMIN') {
         ops.push(
           buildExistingWriteOp(
             'app_config',
@@ -5090,7 +5555,7 @@ export async function activateAcademicYearInFirestore(body: { yearId: string; ac
   snapshot.SETTINGS.ACTIVE_YEAR = yr.YEAR_NAME;
   snapshot.SETTINGS.ACTIVE_SEMESTER = yr.ACTIVE_SEMESTER;
   const settingsInspection = docInspectionCache.get('app_config/settings');
-  if (settingsInspection?.needsFullReplace && snapshot.user.ROLE === 'ADMIN') {
+  if ((!settingsInspection || settingsInspection.needsFullReplace) && snapshot.user.ROLE === 'ADMIN') {
     ops.push(
       buildExistingWriteOp(
         'app_config',
@@ -5193,8 +5658,14 @@ export async function processPromotionsInFirestore(body: {
   assertActiveYearMutation(snapshot, academicYear, 'Proses kenaikan/kelulusan');
   const activeSemester: 1 | 2 = snapshot.SETTINGS.ACTIVE_SEMESTER === 1 ? 1 : 2;
   const classById = new Map(snapshot.CLASSES.map((c) => [c.CLASS_ID, c]));
+  const processableItems = (items || []).filter(
+    (item) => !isStudentSuspendedInYear(snapshot, item.studentId, academicYear, activeSemester)
+  );
+  if (processableItems.length === 0) {
+    return { processed: 0, undoItems: [] };
+  }
 
-  for (const item of items || []) {
+  for (const item of processableItems) {
     assertStudentYearForwardOnly(snapshot, item.studentId, academicYear, 'Proses kenaikan/kelulusan');
     const stu = snapshot.STUDENTS.find((s) => s.STUDENT_ID === item.studentId);
     const srcCls = classById.get(item.sourceClassId);
@@ -5252,7 +5723,7 @@ export async function processPromotionsInFirestore(body: {
   const undoItems: PromotionUndoEntry[] = [];
   let processed = 0;
 
-  for (const item of items || []) {
+  for (const item of processableItems) {
     const gradPath: GraduationPath =
       item.result === 'LULUS' &&
       item.graduationPath &&
@@ -5305,7 +5776,11 @@ export async function processPromotionsInFirestore(body: {
     const deletedNextEnrSnapshots: Enrollment[] = [];
 
     const effectiveNonInactiveStatus: StudentStatus =
-      item.result === 'BELUM' && stu?.STATUS === 'NONAKTIF' ? 'NONAKTIF' : 'AKTIF';
+      item.result === 'BELUM' && stu?.STATUS === 'NONAKTIF'
+        ? 'NONAKTIF'
+        : item.result === 'BELUM' && stu?.STATUS === 'SKORS'
+        ? 'SKORS'
+        : 'AKTIF';
 
     const resolvedDiploma =
       item.result === 'LULUS'
@@ -5749,6 +6224,7 @@ export async function saveDiplomasInFirestore(body: {
   let updated = 0;
 
   for (const item of items || []) {
+    if (isStudentSuspendedInYear(snapshot, item.studentId, academicYear, 2)) continue;
     assertStudentYearForwardOnly(snapshot, item.studentId, academicYear, 'Penyimpanan nomor ijazah');
     const diplomaNumber = trunc(String(item.diplomaNumber || '').trim(), 80);
     const existingEnr = snapshot.ENROLLMENTS.find(
@@ -5842,6 +6318,7 @@ export async function saveScoresBatchInFirestore(body: {
   const ops: BatchOp[] = [];
 
   for (const ent of entries || []) {
+    if (isStudentSuspendedInYear(snapshot, ent.studentId, academicYear, semester)) continue;
     assertStudentYearForwardOnly(snapshot, ent.studentId, academicYear, 'Penyimpanan nilai');
     const existing = scoreByStudent.get(ent.studentId);
 
@@ -6002,6 +6479,7 @@ export async function saveScoresMatrixInFirestore(body: {
   let updatedCount = 0;
 
   for (const ent of entries || []) {
+    if (isStudentSuspendedInYear(snapshot, ent.studentId, academicYear, semester)) continue;
     assertStudentYearForwardOnly(snapshot, ent.studentId, academicYear, 'Penyimpanan nilai');
     const val = clampScoreByScale(ent.value, scoreScale);
     const key = `${ent.studentId}::${ent.subjectId}`;
@@ -6125,6 +6603,7 @@ export async function saveNotesBatchInFirestore(body: {
   const ops: BatchOp[] = [];
 
   for (const ent of entries || []) {
+    if (isStudentSuspendedInYear(snapshot, ent.STUDENT_ID, academicYear, semester)) continue;
     assertStudentYearForwardOnly(snapshot, ent.STUDENT_ID, academicYear, 'Penyimpanan catatan/tahfidz');
     const existing = noteByStudent.get(ent.STUDENT_ID);
     if (existing) {
@@ -6247,6 +6726,9 @@ export async function saveExtracurricularInFirestore(body: Partial<Extracurricul
       };
   assertActiveYearMutation(snapshot, item.ACADEMIC_YEAR, 'Penyimpanan ekstrakurikuler');
   assertStudentYearForwardOnly(snapshot, item.STUDENT_ID, item.ACADEMIC_YEAR, 'Penyimpanan ekstrakurikuler');
+  if (isStudentSuspendedInYear(snapshot, item.STUDENT_ID, item.ACADEMIC_YEAR, item.SEMESTER)) {
+    throw new Error('Data ekstrakurikuler siswa berstatus SKORS sedang dibekukan.');
+  }
 
   const extRef = doc(db, 'extracurriculars', item.EXTRA_ID);
   const extData = sanitizeExtraDoc(item, serverTimestamp());
@@ -6278,6 +6760,9 @@ export async function deleteExtracurricularInFirestore(extraId: string): Promise
   const existing = snapshot.EXTRACURRICULAR.find((e) => e.EXTRA_ID === extraId);
   if (existing) {
     assertActiveYearMutation(snapshot, existing.ACADEMIC_YEAR, 'Penghapusan ekstrakurikuler');
+    if (isStudentSuspendedInYear(snapshot, existing.STUDENT_ID, existing.ACADEMIC_YEAR, existing.SEMESTER)) {
+      throw new Error('Data ekstrakurikuler siswa berstatus SKORS sedang dibekukan.');
+    }
   }
   const ops: BatchOp[] = [{ type: 'delete', ref: doc(db, 'extracurriculars', extraId) }];
   const auditEntry = createAuditLogOp('DELETE_EXTRA', `Menghapus data ekstrakurikuler ${extraId}`);
@@ -6322,7 +6807,14 @@ export async function generateReportsInFirestore(body: {
     }
   }
 
-  for (const sid of studentIds || []) {
+  const allowedStudentIds = (studentIds || []).filter(
+    (sid) => !isStudentSuspendedInYear(snapshot, sid, academicYear, semester)
+  );
+  if (allowedStudentIds.length === 0) {
+    throw new Error('Siswa berstatus SKORS sedang dibekukan dan tidak dapat digenerate rapor.');
+  }
+
+  for (const sid of allowedStudentIds) {
     assertStudentYearForwardOnly(snapshot, sid, academicYear, 'Generate rapor');
     const existing = reportByStudent.get(sid);
     const rf: ReportFile = {
@@ -6351,7 +6843,7 @@ export async function generateReportsInFirestore(body: {
 
   const auditEntry = createAuditLogOp(
     'GENERATE_REPORTS',
-    `Generate ${studentIds?.length || 0} rapor (Arab & Indonesia Konversi) Sem ${semester} (${academicYear})`
+    `Generate ${allowedStudentIds.length} rapor (Arab & Indonesia Konversi) Sem ${semester} (${academicYear})`
   );
   if (auditEntry) ops.push(auditEntry.op);
 
@@ -6369,7 +6861,10 @@ export async function resetReportsInFirestore(body: {
 }): Promise<{ ok: true }> {
   const snapshot = await getMutationSnapshot();
   assertActiveYearMutation(snapshot, body.academicYear, 'Reset status rapor');
-  const setIds = new Set(body.studentIds || []);
+  const allowedIds = (body.studentIds || []).filter(
+    (sid) => !isStudentSuspendedInYear(snapshot, sid, body.academicYear, body.semester)
+  );
+  const setIds = new Set(allowedIds);
   const ops: BatchOp[] = [];
   const nextReportFiles: ReportFile[] = [];
   for (const r of snapshot.REPORT_FILES) {
@@ -6465,10 +6960,40 @@ export async function updateSettingsInFirestore(incoming: Partial<SchoolSettings
   const syncedPtsWeight = nextCats.find((c) => c.id === 'PTS')?.weight ?? 0;
   const syncedPasWeight = nextCats.find((c) => c.id === 'PAS')?.weight ?? snapshot.SETTINGS.PAS_WEIGHT;
 
+  let nextSupportLinks = sanitizeSupportLinks(snapshot.SETTINGS.SUPPORT_LINKS);
+  if (incoming.SUPPORT_LINKS !== undefined) {
+    const rawLinks = Array.isArray(incoming.SUPPORT_LINKS) ? incoming.SUPPORT_LINKS : [];
+    if (rawLinks.length > 50) {
+      throw new Error('Maksimal 50 link pendukung dapat disimpan.');
+    }
+    const validatedLinks: SupportLink[] = [];
+    const seenLinkIds = new Set<string>();
+    for (let i = 0; i < rawLinks.length; i++) {
+      const item = rawLinks[i];
+      const label = trunc(String(item?.label || '').trim(), 80);
+      const rawUrl = String(item?.url || '').trim();
+      const description = trunc(String(item?.description || '').trim(), 160);
+      if (!label && !rawUrl && !description) continue;
+      if (!label) {
+        throw new Error(`Nama/label link baris ke-${i + 1} wajib diisi.`);
+      }
+      const safeUrl = normalizeSupportLinkUrl(rawUrl);
+      if (!safeUrl) {
+        throw new Error(`URL pada link "${label}" tidak valid. Gunakan alamat http:// atau https:// yang benar.`);
+      }
+      const baseId = sanitizeFirestoreId(String(item?.id || `LNK_${i + 1}`)).slice(0, 32);
+      const id = seenLinkIds.has(baseId) ? `${baseId.slice(0, 26)}_${i + 1}` : baseId;
+      seenLinkIds.add(id);
+      validatedLinks.push({ id, label, url: trunc(safeUrl, 500), description });
+    }
+    nextSupportLinks = validatedLinks;
+  }
+
   const merged: SchoolSettings = {
     ...snapshot.SETTINGS,
     ...incoming,
     ASSESSMENT_CATEGORIES: nextCats,
+    SUPPORT_LINKS: nextSupportLinks,
     PTS_WEIGHT: syncedPtsWeight,
     PAS_WEIGHT: syncedPasWeight,
     APPS_SCRIPT_WEBHOOK_URL:
@@ -6534,7 +7059,7 @@ export async function updateSettingsInFirestore(incoming: Partial<SchoolSettings
   const fullSettingsPayload = sanitizeSettingsForAppConfig(merged, true, serverTimestamp());
   const settingsInsp = docInspectionCache.get('app_config/settings');
   const settingsWriteOp: BatchOp = isQuickReportSettingOnlyUpdate
-    ? snapshot.user.ROLE === 'ADMIN' && settingsInsp?.needsFullReplace
+    ? snapshot.user.ROLE === 'ADMIN' && (!settingsInsp || settingsInsp.needsFullReplace)
       ? buildExistingWriteOp(
           'app_config',
           'settings',
@@ -6857,13 +7382,13 @@ export async function saveUserInFirestore(
     : undefined;
 
   const role: UserRole =
-    body.ROLE && ['ADMIN', 'WALI_KELAS', 'GURU', 'KEPALA_SEKOLAH'].includes(body.ROLE)
+    body.ROLE && ['ADMIN', 'WALI_KELAS', 'GURU', 'KEPALA_SEKOLAH', 'PUBLIK'].includes(body.ROLE)
       ? body.ROLE
       : existing?.ROLE || 'GURU';
   const requiresActiveEmail = role === 'ADMIN' || role === 'KEPALA_SEKOLAH';
 
   const userId = existing?.USER_ID || genDocId('USR');
-  const rawEmail = String(body.EMAIL || '').trim().toLowerCase();
+  const rawEmail = role === 'PUBLIK' ? '' : String(body.EMAIL || '').trim().toLowerCase();
 
   if (!name) {
     throw new Error('Nama lengkap wajib diisi.');
@@ -6876,11 +7401,30 @@ export async function saveUserInFirestore(
     throw new Error('Format Email Google tidak valid.');
   }
 
+  const publicAccessKey = emailToRoleKey(PUBLIC_ACCESS_EMAIL);
+  const publicAccessTaken = snapshot.USERS.some(
+    (u) => emailToRoleKey(u.EMAIL) === publicAccessKey && u.USER_ID !== (existing?.USER_ID || '')
+  );
+
   const email =
-    rawEmail ||
-    `${role === 'GURU' ? 'guru' : 'wali'}.${sanitizeFirestoreId(userId).toLowerCase()}@akses-password.local`;
+    role === 'PUBLIK'
+      ? (existing && (existing.EMAIL === PUBLIC_ACCESS_EMAIL || existing.EMAIL.endsWith('@akses-publik.local'))
+          ? existing.EMAIL
+          : !publicAccessTaken
+            ? PUBLIC_ACCESS_EMAIL
+            : `publik.${sanitizeFirestoreId(userId).toLowerCase()}@akses-publik.local`)
+      : rawEmail ||
+        `${role === 'GURU' ? 'guru' : 'wali'}.${sanitizeFirestoreId(userId).toLowerCase()}@akses-password.local`;
   const username = String(
-    body.USERNAME || (email.endsWith('@akses-password.local') ? (role === 'GURU' ? 'gurualwa' : 'walialwa') : email.split('@')[0]) || ''
+    body.USERNAME ||
+      (role === 'PUBLIK'
+        ? 'publik'
+        : email.endsWith('@akses-password.local')
+          ? role === 'GURU'
+            ? 'gurualwa'
+            : 'walialwa'
+          : email.split('@')[0]) ||
+      ''
   ).trim();
 
   const roleKey = emailToRoleKey(email);

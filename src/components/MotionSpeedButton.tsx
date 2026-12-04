@@ -16,7 +16,7 @@ export const MotionSpeedButton: React.FC<MotionSpeedButtonProps> = ({ className 
 
   const iconColorClass =
     theme === 'midnight-astral'
-      ? 'text-sky-400'
+      ? 'text-amber-400'
       : theme === 'emerald-cyber'
       ? 'text-emerald-400'
       : 'text-[#064e3b]';

@@ -327,9 +327,14 @@ export const GradingPage: React.FC<GradingPageProps> = ({
         semester,
         db.CLASSES
       )
-        .filter((s) => s.inWorkingYear && s.STATUS === 'AKTIF' && s.CLASS_ID === classId)
+        .filter((s) => s.inWorkingYear && (s.STATUS === 'AKTIF' || s.STATUS === 'SKORS') && s.CLASS_ID === classId)
         .sort((a, b) => a.NAME.localeCompare(b.NAME)),
     [db.STUDENTS, db.ENROLLMENTS, db.CLASSES, selectedYear, db.SETTINGS.ACTIVE_YEAR, semester, classId]
+  );
+
+  const hasEditableStudents = useMemo(
+    () => classStudents.some((s) => s.STATUS !== 'SKORS'),
+    [classStudents]
   );
 
   const categories = useMemo(
@@ -688,7 +693,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
       const next = { ...prev };
       grid.forEach((cols, rowOffset) => {
         const targetStudent = sortedScoreStudents[startRowIdx + rowOffset];
-        if (!targetStudent) return;
+        if (!targetStudent || targetStudent.STATUS === 'SKORS') return;
         const cur = { ...(next[targetStudent.STUDENT_ID] || {}) };
         let rowTouched = false;
         cols.forEach((rawCol, colOffset) => {
@@ -731,7 +736,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
         e.preventDefault();
         const targetStudent = sortedScoreStudents[startRowIdx];
         const targetCat = categories[startCatIdx];
-        if (targetStudent && targetCat) {
+        if (targetStudent && targetStudent.STATUS !== 'SKORS' && targetCat) {
           setScoreGrid((prev) => ({
             ...prev,
             [targetStudent.STUDENT_ID]: {
@@ -791,7 +796,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
       const next = { ...prev };
       grid.forEach((cols, rowOffset) => {
         const targetStudent = sortedMatrixStudents[startRowIdx + rowOffset];
-        if (!targetStudent) return;
+        if (!targetStudent || targetStudent.STATUS === 'SKORS') return;
         const curRow = { ...(next[targetStudent.STUDENT_ID] || {}) };
         let rowTouched = false;
         cols.forEach((rawCol, colOffset) => {
@@ -833,7 +838,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
         e.preventDefault();
         const targetStudent = sortedMatrixStudents[startRowIdx];
         const targetSub = filteredSubjects[startSubjectIdx];
-        if (targetStudent && targetSub) {
+        if (targetStudent && targetStudent.STATUS !== 'SKORS' && targetSub) {
           setMatrixGrid((prev) => ({
             ...prev,
             [targetStudent.STUDENT_ID]: {
@@ -897,7 +902,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
       const next = { ...prev };
       lines.forEach((line, rowOffset) => {
         const targetStudent = sortedNotesStudents[startRowIdx + rowOffset];
-        if (!targetStudent) return;
+        if (!targetStudent || targetStudent.STATUS === 'SKORS') return;
         const cols = line.split('\t');
         const cur = {
           ...(next[targetStudent.STUDENT_ID] || {
@@ -1006,7 +1011,9 @@ export const GradingPage: React.FC<GradingPageProps> = ({
     if (isArchiveYear || !classId || !subjectId) return;
     setSaving(true);
     try {
-      const entries = classStudents.map((stu) => {
+      const entries = classStudents
+        .filter((stu) => stu.STATUS !== 'SKORS')
+        .map((stu) => {
         const g = scoreGrid[stu.STUDENT_ID] || {};
         const components: Record<string, number | null> = {};
         categories.forEach((cat) => {
@@ -1042,7 +1049,9 @@ export const GradingPage: React.FC<GradingPageProps> = ({
     setSaving(true);
     try {
       const entries: Array<{ studentId: string; subjectId: string; value: number | null }> = [];
-      classStudents.forEach((stu) => {
+      classStudents
+        .filter((stu) => stu.STATUS !== 'SKORS')
+        .forEach((stu) => {
         const row = matrixGrid[stu.STUDENT_ID] || {};
         filteredSubjects.forEach((sub) => {
           const parsed = parseScoreCellValue(row[sub.SUBJECT_ID] ?? '', scoreScale);
@@ -1079,7 +1088,9 @@ export const GradingPage: React.FC<GradingPageProps> = ({
     if (isArchiveYear || !classId) return;
     setSaving(true);
     try {
-      const entries = classStudents.map((stu) => {
+      const entries = classStudents
+        .filter((stu) => stu.STATUS !== 'SKORS')
+        .map((stu) => {
         const g = tahfidzGrid[stu.STUDENT_ID] || { type: 'بالنظر', score: '' };
         return {
           STUDENT_ID: stu.STUDENT_ID,
@@ -1109,7 +1120,9 @@ export const GradingPage: React.FC<GradingPageProps> = ({
     if (isArchiveYear || !classId) return;
     setSaving(true);
     try {
-      const entries = classStudents.map((stu) => {
+      const entries = classStudents
+        .filter((stu) => stu.STATUS !== 'SKORS')
+        .map((stu) => {
         const n = notesGrid[stu.STUDENT_ID];
         return {
           STUDENT_ID: stu.STUDENT_ID,
@@ -1144,6 +1157,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
     setTahfidzGrid((prev) => {
       const next = { ...prev };
       classStudents.forEach((stu) => {
+        if (stu.STATUS === 'SKORS') return;
         next[stu.STUDENT_ID] = {
           ...(next[stu.STUDENT_ID] || { score: '' }),
           type: bulkTahfidzProgram,
@@ -1151,7 +1165,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
       });
       return next;
     });
-    onToast('info', `Program "${bulkTahfidzProgram}" diterapkan ke seluruh kelas.`);
+    onToast('info', `Program "${bulkTahfidzProgram}" diterapkan ke seluruh siswa aktif di kelas.`);
   };
 
   const handleCopyMapelHeaders = async () => {
@@ -1205,7 +1219,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
     ) : (
       <button
         type="button"
-        disabled={saving || classStudents.length === 0}
+        disabled={saving || !hasEditableStudents}
         onClick={
           activeTab === 'scores'
             ? inputMode === 'all-subjects'
@@ -1473,26 +1487,40 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                     </tr>
                   ) : (
                     sortedScoreStudents.map((stu, idx) => {
+                      const isSkors = stu.STATUS === 'SKORS';
+                      const skorsTextClass = 'text-yellow-600 dark:text-yellow-400';
                       const row = scoreGrid[stu.STUDENT_ID] || {};
                       const fin = computeFinal(row);
                       const arabWords = fin !== null ? numberToArabicWords(fin) : '';
                       return (
-                        <tr key={stu.STUDENT_ID} className="hover:bg-[#f6f2e8]/60">
-                          <td className="px-3 py-2 text-center font-mono text-xs text-slate-600">
+                        <tr
+                          key={stu.STUDENT_ID}
+                          className={isSkors ? 'bg-yellow-500/10 hover:bg-yellow-500/15' : 'hover:bg-[#f6f2e8]/60'}
+                        >
+                          <td className={`px-3 py-2 text-center font-mono text-xs ${isSkors ? skorsTextClass : 'text-slate-600'}`}>
                             {idx + 1}
                           </td>
-                          <td className="px-3 py-2 font-mono text-xs text-slate-700">{stu.NIS}</td>
-                          <td className="px-3 py-2 font-semibold text-slate-900">{stu.NAME}</td>
+                          <td className={`px-3 py-2 font-mono text-xs ${isSkors ? skorsTextClass : 'text-slate-700'}`}>{stu.NIS}</td>
+                          <td className={`px-3 py-2 font-semibold ${isSkors ? skorsTextClass : 'text-slate-900'}`}>
+                            <span>{stu.NAME}</span>
+                            {isSkors && (
+                              <span className="ml-2 rounded bg-yellow-500/20 px-1.5 py-0.5 text-[10px] font-bold text-yellow-700 dark:text-yellow-400">
+                                SKORS (Dibekukan)
+                              </span>
+                            )}
+                          </td>
                           {categories.map((cat, catIdx) => (
                             <td key={cat.id} className="px-3 py-2">
                               <input
                                 type="text"
                                 inputMode="decimal"
-                                disabled={isArchiveYear}
+                                disabled={isArchiveYear || isSkors}
+                                title={isSkors ? 'Input dibekukan karena siswa berstatus SKORS' : undefined}
                                 value={row[cat.id] ?? ''}
                                 aria-label={`${stu.NAME} - ${cat.name}`}
                                 onPaste={(e) => handleExcelPaste(e, idx, catIdx)}
                                 onChange={(e) => {
+                                  if (isSkors) return;
                                   const raw = normalizeScoreDigitsAndDecimal(e.target.value);
                                   if (raw !== '' && !/^\d*\.?\d*$/.test(raw)) return;
                                   setScoreGrid((prev) => ({
@@ -1504,6 +1532,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                                   }));
                                 }}
                                 onBlur={(e) => {
+                                  if (isSkors) return;
                                   const parsed = parseScoreCellValue(e.target.value, scoreScale);
                                   if (parsed.valid && parsed.value !== (row[cat.id] ?? '')) {
                                     setScoreGrid((prev) => ({
@@ -1515,11 +1544,15 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                                     }));
                                   }
                                 }}
-                                className="w-full min-w-[78px] rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1.5 text-center font-mono text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none disabled:bg-slate-100 disabled:text-slate-600"
+                                className={`w-full min-w-[78px] rounded-lg border px-2.5 py-1.5 text-center font-mono text-sm focus:outline-none ${
+                                  isSkors
+                                    ? 'cursor-not-allowed border-yellow-400/60 bg-yellow-500/10 font-semibold text-yellow-600 dark:text-yellow-400'
+                                    : 'border-[#d9ceb4] bg-white text-slate-900 focus:border-[#064e3b] disabled:bg-slate-100 disabled:text-slate-600'
+                                }`}
                               />
                             </td>
                           ))}
-                          <td className="px-3 py-2 text-right font-mono font-bold text-[#064e3b] tabular-nums">
+                          <td className={`px-3 py-2 text-right font-mono font-bold tabular-nums ${isSkors ? skorsTextClass : 'text-[#064e3b]'}`}>
                             {fin !== null ? (
                               <span>
                                 {fin} <span className="font-arabic text-base">({toArabicDigits(fin)})</span>
@@ -1528,7 +1561,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                               '-'
                             )}
                           </td>
-                          <td className="font-arabic px-3 py-2 text-right text-lg text-slate-900" dir="rtl">
+                          <td className={`font-arabic px-3 py-2 text-right text-lg ${isSkors ? skorsTextClass : 'text-slate-900'}`} dir="rtl">
                             {arabWords || '-'}
                           </td>
                         </tr>
@@ -1634,18 +1667,28 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                     </tr>
                   ) : (
                     sortedMatrixStudents.map((stu, rowIdx) => {
+                      const isSkors = stu.STATUS === 'SKORS';
+                      const skorsTextClass = 'text-yellow-600 dark:text-yellow-400';
                       const row = matrixGrid[stu.STUDENT_ID] || {};
                       const summary = matrixAnalytics.byStudent.get(stu.STUDENT_ID);
                       return (
-                        <tr key={stu.STUDENT_ID} className="group hover:bg-[#f6f2e8]/60">
-                          <td className="sticky left-0 z-10 w-12 min-w-[3rem] bg-[#fdfaf3] px-2 py-2 text-center font-mono text-xs text-slate-600 group-hover:bg-[#f6f2e8]">
+                        <tr
+                          key={stu.STUDENT_ID}
+                          className={`group ${isSkors ? 'bg-yellow-500/10 hover:bg-yellow-500/15' : 'hover:bg-[#f6f2e8]/60'}`}
+                        >
+                          <td className={`sticky left-0 z-10 w-12 min-w-[3rem] bg-[#fdfaf3] px-2 py-2 text-center font-mono text-xs group-hover:bg-[#f6f2e8] ${isSkors ? skorsTextClass : 'text-slate-600'}`}>
                             {rowIdx + 1}
                           </td>
-                          <td className="sticky left-12 z-10 w-28 min-w-[7rem] bg-[#fdfaf3] px-3 py-2 font-mono text-xs text-slate-700 group-hover:bg-[#f6f2e8]">
+                          <td className={`sticky left-12 z-10 w-28 min-w-[7rem] bg-[#fdfaf3] px-3 py-2 font-mono text-xs group-hover:bg-[#f6f2e8] ${isSkors ? skorsTextClass : 'text-slate-700'}`}>
                             {stu.NIS}
                           </td>
-                          <td className="sticky left-40 z-10 min-w-[200px] border-r border-[#e6dcc6] bg-[#fdfaf3] px-3 py-2 font-semibold text-slate-900 group-hover:bg-[#f6f2e8]">
-                            {stu.NAME}
+                          <td className={`sticky left-40 z-10 min-w-[200px] border-r border-[#e6dcc6] bg-[#fdfaf3] px-3 py-2 font-semibold group-hover:bg-[#f6f2e8] ${isSkors ? skorsTextClass : 'text-slate-900'}`}>
+                            <span>{stu.NAME}</span>
+                            {isSkors && (
+                              <span className="ml-1.5 rounded bg-yellow-500/20 px-1.5 py-0.5 text-[10px] font-bold text-yellow-700 dark:text-yellow-400">
+                                SKORS
+                              </span>
+                            )}
                           </td>
                           {filteredSubjects.map((sub, colIdx) => {
                             const rawCell = row[sub.SUBJECT_ID] ?? '';
@@ -1659,11 +1702,13 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                                 <input
                                   type="text"
                                   inputMode="decimal"
-                                  disabled={isArchiveYear}
+                                  disabled={isArchiveYear || isSkors}
+                                  title={isSkors ? 'Input dibekukan karena siswa berstatus SKORS' : undefined}
                                   value={rawCell}
                                   aria-label={`${stu.NAME} - ${sub.SUBJECT_NAME} (${activeParamLabel})`}
                                   onPaste={(e) => handleMatrixPaste(e, rowIdx, colIdx)}
                                   onChange={(e) => {
+                                    if (isSkors) return;
                                     const raw = normalizeScoreDigitsAndDecimal(e.target.value);
                                     if (raw !== '' && !/^\d*\.?\d*$/.test(raw)) return;
                                     setMatrixGrid((prev) => ({
@@ -1675,6 +1720,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                                     }));
                                   }}
                                   onBlur={(e) => {
+                                    if (isSkors) return;
                                     const parsed = parseScoreCellValue(e.target.value, scoreScale);
                                     if (parsed.valid && parsed.value !== (row[sub.SUBJECT_ID] ?? '')) {
                                       setMatrixGrid((prev) => ({
@@ -1687,7 +1733,9 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                                     }
                                   }}
                                   className={`w-full min-w-[64px] rounded-lg border px-1.5 py-1.5 text-center font-mono text-sm focus:outline-none ${
-                                    isLowScore
+                                    isSkors
+                                      ? 'cursor-not-allowed border-yellow-400/60 bg-yellow-500/10 font-semibold text-yellow-600 dark:text-yellow-400'
+                                      : isLowScore
                                       ? 'border-red-400 bg-red-50 font-bold text-red-700 focus:border-red-600 disabled:bg-red-50 disabled:text-red-700'
                                       : 'border-[#d9ceb4] bg-white text-slate-900 focus:border-[#064e3b] disabled:bg-slate-100 disabled:text-slate-600'
                                   }`}
@@ -1695,23 +1743,25 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                               </td>
                             );
                           })}
-                          <td className="border-l border-yellow-200 bg-yellow-50/90 px-2.5 py-2 text-right font-mono font-bold text-slate-900 tabular-nums group-hover:bg-yellow-100/80">
+                          <td className={`border-l border-yellow-200 bg-yellow-50/90 px-2.5 py-2 text-right font-mono font-bold tabular-nums group-hover:bg-yellow-100/80 ${isSkors ? skorsTextClass : 'text-slate-900'}`}>
                             {formatScoreNumber(summary?.total, db.SETTINGS.SCORE_ROUNDING)}
                           </td>
                           <td
                             className={`bg-yellow-50/90 px-2.5 py-2 text-right font-mono font-bold tabular-nums group-hover:bg-yellow-100/80 ${
-                              summary?.avg !== null && summary?.avg !== undefined && summary.avg <= scaleCfg.lowThreshold
+                              isSkors
+                                ? skorsTextClass
+                                : summary?.avg !== null && summary?.avg !== undefined && summary.avg <= scaleCfg.lowThreshold
                                 ? 'text-red-700'
                                 : 'text-[#064e3b]'
                             }`}
                           >
                             {formatScoreNumber(summary?.avg, db.SETTINGS.SCORE_ROUNDING, true)}
                           </td>
-                          <td className="bg-yellow-50/90 px-2.5 py-2 text-center font-mono font-bold text-amber-950 group-hover:bg-yellow-100/80">
+                          <td className={`bg-yellow-50/90 px-2.5 py-2 text-center font-mono font-bold group-hover:bg-yellow-100/80 ${isSkors ? skorsTextClass : 'text-amber-950'}`}>
                             {summary?.rank !== null && summary?.rank !== undefined ? summary.rank : '-'}
                           </td>
                           <td
-                            className="font-arabic bg-yellow-50/90 px-2.5 py-2 text-center text-sm font-bold text-slate-900 group-hover:bg-yellow-100/80"
+                            className={`font-arabic bg-yellow-50/90 px-2.5 py-2 text-center text-sm font-bold group-hover:bg-yellow-100/80 ${isSkors ? skorsTextClass : 'text-slate-900'}`}
                             dir="rtl"
                           >
                             {summary?.predicate || '-'}
@@ -1835,20 +1885,33 @@ export const GradingPage: React.FC<GradingPageProps> = ({
               </thead>
               <tbody className="divide-y divide-[#e6dcc6]/70">
                 {sortedTahfidzStudents.map((stu, idx) => {
+                  const isSkors = stu.STATUS === 'SKORS';
+                  const skorsTextClass = 'text-yellow-600 dark:text-yellow-400';
                   const row = tahfidzGrid[stu.STUDENT_ID] || { type: 'بالنظر', score: '' };
                   const numScore =
                     row.score === ''
                       ? null
                       : applyScoreRounding(Number(row.score), db.SETTINGS.SCORE_ROUNDING);
                   return (
-                    <tr key={stu.STUDENT_ID} className="hover:bg-[#f6f2e8]/60">
-                      <td className="px-3 py-2 text-center font-mono text-xs text-slate-600">
+                    <tr
+                      key={stu.STUDENT_ID}
+                      className={isSkors ? 'bg-yellow-500/10 hover:bg-yellow-500/15' : 'hover:bg-[#f6f2e8]/60'}
+                    >
+                      <td className={`px-3 py-2 text-center font-mono text-xs ${isSkors ? skorsTextClass : 'text-slate-600'}`}>
                         {idx + 1}
                       </td>
-                      <td className="px-3 py-2 font-semibold text-slate-900">{stu.NAME}</td>
+                      <td className={`px-3 py-2 font-semibold ${isSkors ? skorsTextClass : 'text-slate-900'}`}>
+                        <span>{stu.NAME}</span>
+                        {isSkors && (
+                          <span className="ml-2 rounded bg-yellow-500/20 px-1.5 py-0.5 text-[10px] font-bold text-yellow-700 dark:text-yellow-400">
+                            SKORS (Dibekukan)
+                          </span>
+                        )}
+                      </td>
                       <td className="px-3 py-2">
                         <select
-                          disabled={isArchiveYear}
+                          disabled={isArchiveYear || isSkors}
+                          title={isSkors ? 'Input dibekukan karena siswa berstatus SKORS' : undefined}
                           value={row.type}
                           onChange={(e) =>
                             setTahfidzGrid((prev) => ({
@@ -1856,7 +1919,11 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                               [stu.STUDENT_ID]: { ...row, type: e.target.value },
                             }))
                           }
-                          className="w-full rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1.5 text-sm text-slate-900 disabled:bg-slate-100 disabled:text-slate-600"
+                          className={`w-full rounded-lg border px-2.5 py-1.5 text-sm ${
+                            isSkors
+                              ? 'cursor-not-allowed border-yellow-400/60 bg-yellow-500/10 font-semibold text-yellow-600 dark:text-yellow-400'
+                              : 'border-[#d9ceb4] bg-white text-slate-900 disabled:bg-slate-100 disabled:text-slate-600'
+                          }`}
                         >
                           <option value="ينبعاء">ينبعاء (Yanbu&apos;a)</option>
                           <option value="بالنظر">بالنظر (Binnadzor)</option>
@@ -1869,7 +1936,8 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                           min={0}
                           max={100}
                           step="0.01"
-                          disabled={isArchiveYear}
+                          disabled={isArchiveYear || isSkors}
+                          title={isSkors ? 'Input dibekukan karena siswa berstatus SKORS' : undefined}
                           value={row.score}
                           onChange={(e) =>
                             setTahfidzGrid((prev) => ({
@@ -1877,10 +1945,14 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                               [stu.STUDENT_ID]: { ...row, score: e.target.value },
                             }))
                           }
-                          className="w-full rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1.5 text-center font-mono text-sm text-slate-900 disabled:bg-slate-100 disabled:text-slate-600"
+                          className={`w-full rounded-lg border px-2.5 py-1.5 text-center font-mono text-sm ${
+                            isSkors
+                              ? 'cursor-not-allowed border-yellow-400/60 bg-yellow-500/10 font-semibold text-yellow-600 dark:text-yellow-400'
+                              : 'border-[#d9ceb4] bg-white text-slate-900 disabled:bg-slate-100 disabled:text-slate-600'
+                          }`}
                         />
                       </td>
-                      <td className="font-arabic px-3 py-2 text-right text-lg text-slate-900" dir="rtl">
+                      <td className={`font-arabic px-3 py-2 text-right text-lg ${isSkors ? skorsTextClass : 'text-slate-900'}`} dir="rtl">
                         {numScore !== null && Number.isFinite(numScore)
                           ? numberToArabicWords(numScore)
                           : '-'}
@@ -2002,6 +2074,8 @@ export const GradingPage: React.FC<GradingPageProps> = ({
               </thead>
               <tbody className="divide-y divide-[#e6dcc6]/70">
                 {sortedNotesStudents.map((stu, rowIdx) => {
+                  const isSkors = stu.STATUS === 'SKORS';
+                  const skorsTextClass = 'text-yellow-600 dark:text-yellow-400';
                   const n = notesGrid[stu.STUDENT_ID] || {
                     sick: '0',
                     permission: '0',
@@ -2012,14 +2086,25 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                     note: '',
                   };
                   return (
-                    <tr key={stu.STUDENT_ID} className="hover:bg-[#f6f2e8]/60">
-                      <td className="px-2 py-2 font-semibold text-slate-900">{stu.NAME}</td>
+                    <tr
+                      key={stu.STUDENT_ID}
+                      className={isSkors ? 'bg-yellow-500/10 hover:bg-yellow-500/15' : 'hover:bg-[#f6f2e8]/60'}
+                    >
+                      <td className={`px-2 py-2 font-semibold ${isSkors ? skorsTextClass : 'text-slate-900'}`}>
+                        <span>{stu.NAME}</span>
+                        {isSkors && (
+                          <span className="ml-1.5 rounded bg-yellow-500/20 px-1.5 py-0.5 text-[10px] font-bold text-yellow-700 dark:text-yellow-400">
+                            SKORS
+                          </span>
+                        )}
+                      </td>
                       {(['sick', 'permission', 'absent'] as const).map((field, absIdx) => (
                         <td key={field} className="px-2 py-2">
                           <input
                             type="number"
                             min={0}
-                            disabled={isArchiveYear}
+                            disabled={isArchiveYear || isSkors}
+                            title={isSkors ? 'Input dibekukan karena siswa berstatus SKORS' : undefined}
                             value={n[field]}
                             onPaste={(e) => handleNotesInputPaste(e, rowIdx, absIdx)}
                             onChange={(e) =>
@@ -2028,7 +2113,11 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                                 [stu.STUDENT_ID]: { ...n, [field]: e.target.value },
                               }))
                             }
-                            className="w-full rounded-lg border border-[#d9ceb4] bg-white px-2 py-1.5 text-center font-mono text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none disabled:bg-slate-100 disabled:text-slate-600"
+                            className={`w-full rounded-lg border px-2 py-1.5 text-center font-mono text-sm focus:outline-none ${
+                              isSkors
+                                ? 'cursor-not-allowed border-yellow-400/60 bg-yellow-500/10 font-semibold text-yellow-600 dark:text-yellow-400'
+                                : 'border-[#d9ceb4] bg-white text-slate-900 focus:border-[#064e3b] disabled:bg-slate-100 disabled:text-slate-600'
+                            }`}
                           />
                         </td>
                       ))}
@@ -2046,7 +2135,8 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                           <td key={field} className="px-2 py-2">
                             <select
                               dir="rtl"
-                              disabled={isArchiveYear}
+                              disabled={isArchiveYear || isSkors}
+                              title={isSkors ? 'Input dibekukan karena siswa berstatus SKORS' : undefined}
                               value={currentVal}
                               onPaste={(e) => handleNotesSelectPaste(e, rowIdx, 3 + syIdx)}
                               onChange={(e) =>
@@ -2055,7 +2145,11 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                                   [stu.STUDENT_ID]: { ...n, [field]: e.target.value },
                                 }))
                               }
-                              className="font-arabic w-full rounded-lg border border-[#d9ceb4] bg-white px-2 py-1.5 text-base text-slate-900 focus:border-[#064e3b] focus:outline-none disabled:bg-slate-100 disabled:text-slate-600"
+                              className={`font-arabic w-full rounded-lg border px-2 py-1.5 text-base focus:outline-none ${
+                                isSkors
+                                  ? 'cursor-not-allowed border-yellow-400/60 bg-yellow-500/10 text-yellow-600 dark:text-yellow-400'
+                                  : 'border-[#d9ceb4] bg-white text-slate-900 focus:border-[#064e3b] disabled:bg-slate-100 disabled:text-slate-600'
+                              }`}
                             >
                               {validSyOptions.map((opt, optIdx) => (
                                 <option
@@ -2077,7 +2171,8 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                       <td className="px-2 py-2">
                         <input
                           dir="auto"
-                          disabled={isArchiveYear}
+                          disabled={isArchiveYear || isSkors}
+                          title={isSkors ? 'Input dibekukan karena siswa berstatus SKORS' : undefined}
                           value={n.note}
                           onPaste={(e) => handleNotesInputPaste(e, rowIdx, 6)}
                           onChange={(e) =>
@@ -2086,8 +2181,12 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                               [stu.STUDENT_ID]: { ...n, note: e.target.value },
                             }))
                           }
-                          placeholder="Catatan pembinaan siswa..."
-                          className="w-full rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1.5 text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none disabled:bg-slate-100 disabled:text-slate-600"
+                          placeholder={isSkors ? 'Dibekukan (SKORS)' : 'Catatan pembinaan siswa...'}
+                          className={`w-full rounded-lg border px-2.5 py-1.5 text-sm focus:outline-none ${
+                            isSkors
+                              ? 'cursor-not-allowed border-yellow-400/60 bg-yellow-500/10 text-yellow-600 placeholder:text-yellow-600/70 dark:text-yellow-400 dark:placeholder:text-yellow-400/70'
+                              : 'border-[#d9ceb4] bg-white text-slate-900 focus:border-[#064e3b] disabled:bg-slate-100 disabled:text-slate-600'
+                          }`}
                         />
                       </td>
                     </tr>

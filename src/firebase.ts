@@ -3,6 +3,7 @@ import {
   createUserWithEmailAndPassword,
   getAuth,
   GoogleAuthProvider,
+  signInAnonymously,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
@@ -14,6 +15,8 @@ import firebaseConfig from '../firebase-applet-config.json';
 export const BOOTSTRAP_ADMIN_EMAIL = 'gushamam1981@gmail.com';
 export const PASSWORD_GURU_EMAIL = 'guru.alwa@erapor.local';
 export const PASSWORD_WALI_EMAIL = 'wali.alwa@erapor.local';
+export const PUBLIC_ACCESS_EMAIL = 'publik.alwa@erapor.local';
+const PUBLIC_INTERNAL_TOKEN = 'publikalwa_readonly_2026';
 export const FIREBASE_PROJECT_ID = firebaseConfig.projectId;
 export const FIREBASE_DATABASE_ID = firebaseConfig.firestoreDatabaseId;
 
@@ -67,6 +70,45 @@ export async function signInWithStaffPassword(passwordInput: string): Promise<Fi
       }
     }
     throw err;
+  }
+}
+
+export async function signInPublicAccess(): Promise<FirebaseUser> {
+  try {
+    const cred = await signInWithEmailAndPassword(auth, PUBLIC_ACCESS_EMAIL, PUBLIC_INTERNAL_TOKEN);
+    return cred.user;
+  } catch (err: unknown) {
+    const code = (err as { code?: string })?.code || '';
+    if (code === 'auth/user-not-found' || code === 'auth/invalid-credential') {
+      try {
+        const created = await createUserWithEmailAndPassword(
+          auth,
+          PUBLIC_ACCESS_EMAIL,
+          PUBLIC_INTERNAL_TOKEN
+        );
+        return created.user;
+      } catch (createErr: unknown) {
+        const createCode = (createErr as { code?: string })?.code || '';
+        if (createCode !== 'auth/operation-not-allowed') {
+          throw createErr;
+        }
+      }
+    } else if (code !== 'auth/operation-not-allowed') {
+      throw err;
+    }
+
+    try {
+      const anonCred = await signInAnonymously(auth);
+      return anonCred.user;
+    } catch (anonErr: unknown) {
+      const anonCode = (anonErr as { code?: string })?.code || '';
+      if (anonCode === 'auth/operation-not-allowed' || anonCode === 'auth/admin-restricted-operation') {
+        throw new Error(
+          'auth/operation-not-allowed: Aktifkan metode Email/Password atau Anonymous di Firebase Console untuk akses Publik.'
+        );
+      }
+      throw anonErr;
+    }
   }
 }
 

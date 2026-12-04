@@ -314,7 +314,7 @@ export default function App() {
                 className="mt-5 inline-flex items-center gap-2 rounded-xl border border-[#d9ceb4] bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
                 <LogOut className="h-3.5 w-3.5" />
-                <span>Keluar ({authUser.EMAIL})</span>
+                <span>Keluar ({authUser.ROLE === 'PUBLIK' ? 'Akses Publik' : authUser.EMAIL})</span>
               </button>
             </div>
           </div>
@@ -390,11 +390,16 @@ export default function App() {
         academicYears={db.ACADEMIC_YEARS}
         workingYear={effectiveYear}
         onChangeWorkingYear={setWorkingYear}
-        activePage={activePage}
+        activePage={
+          user.ROLE === 'PUBLIK' && !['dashboard', 'students', 'classes'].includes(activePage)
+            ? 'dashboard'
+            : activePage
+        }
         onNavigate={handleNavigate}
         onLogout={handleLogout}
       >
-        {activePage === 'dashboard' && (
+        {(activePage === 'dashboard' ||
+          (user.ROLE === 'PUBLIK' && !['students', 'classes'].includes(activePage))) && (
           <DashboardPage
             db={db}
             user={user}
@@ -420,7 +425,7 @@ export default function App() {
             onToast={pushToast}
           />
         )}
-        {activePage === 'subjects' && (
+        {activePage === 'subjects' && user.ROLE !== 'PUBLIK' && (
           <SubjectsPage
             db={db}
             user={user}
@@ -429,7 +434,7 @@ export default function App() {
             onToast={pushToast}
           />
         )}
-        {activePage === 'academic-years' && (
+        {activePage === 'academic-years' && (user.ROLE === 'ADMIN' || user.ROLE === 'WALI_KELAS') && (
           <AcademicYearsPage
             db={db}
             user={user}
@@ -439,7 +444,7 @@ export default function App() {
             onToast={pushToast}
           />
         )}
-        {activePage === 'grading' && (
+        {activePage === 'grading' && ['ADMIN', 'WALI_KELAS', 'GURU'].includes(user.ROLE) && (
           <GradingPage
             db={db}
             user={user}
@@ -448,7 +453,7 @@ export default function App() {
             onToast={pushToast}
           />
         )}
-        {activePage === 'extracurricular' && (
+        {activePage === 'extracurricular' && ['ADMIN', 'WALI_KELAS', 'GURU'].includes(user.ROLE) && (
           <ExtracurricularNotesPage
             db={db}
             user={user}
@@ -457,7 +462,7 @@ export default function App() {
             onToast={pushToast}
           />
         )}
-        {activePage === 'report-sem1' && (
+        {activePage === 'report-sem1' && ['ADMIN', 'WALI_KELAS', 'KEPALA_SEKOLAH'].includes(user.ROLE) && (
           <ReportCardPage
             db={db}
             user={user}
@@ -467,7 +472,7 @@ export default function App() {
             onToast={pushToast}
           />
         )}
-        {activePage === 'report-sem2' && (
+        {activePage === 'report-sem2' && ['ADMIN', 'WALI_KELAS', 'KEPALA_SEKOLAH'].includes(user.ROLE) && (
           <ReportCardPage
             db={db}
             user={user}
@@ -477,7 +482,7 @@ export default function App() {
             onToast={pushToast}
           />
         )}
-        {activePage === 'recap' && (
+        {activePage === 'recap' && user.ROLE !== 'PUBLIK' && (
           <RecapPage db={db} workingYear={effectiveYear} />
         )}
         {activePage === 'settings' && user.ROLE === 'ADMIN' && (

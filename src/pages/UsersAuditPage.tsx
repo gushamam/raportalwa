@@ -4,6 +4,7 @@ import { ConfirmModal } from '../components/ConfirmModal';
 import { DynamicTabs } from '../components/DynamicTabs';
 import { SortableTh } from '../components/SortableTh';
 import { TabContentReveal } from '../components/TabContentReveal';
+import { PUBLIC_ACCESS_EMAIL } from '../firebase';
 import type { ERaporDatabase, PublicUser, UserRole } from '../types';
 import { apiFetch } from '../utils/api';
 import { formatDateTimeDDMMYYYY } from '../utils/date';
@@ -69,10 +70,14 @@ export const UsersAuditPage: React.FC<UsersAuditPageProps> = ({
   };
 
   const openEdit = (u: PublicUser) => {
+    const isInternalEmail =
+      u.EMAIL === PUBLIC_ACCESS_EMAIL ||
+      u.EMAIL.endsWith('@akses-password.local') ||
+      u.EMAIL.endsWith('@akses-publik.local');
     setForm({
       USER_ID: u.USER_ID,
       NAME: u.NAME,
-      EMAIL: u.EMAIL.endsWith('@akses-password.local') ? '' : u.EMAIL,
+      EMAIL: isInternalEmail ? '' : u.EMAIL,
       USERNAME: u.USERNAME,
       ROLE: u.ROLE,
       SCHOOL_LEVEL: u.SCHOOL_LEVEL,
@@ -174,6 +179,9 @@ export const UsersAuditPage: React.FC<UsersAuditPageProps> = ({
               <code className="rounded bg-[#f6f2e8] px-1.5 py-0.5 font-mono font-bold text-[#064e3b]">gurualwa</code> (Guru) atau{' '}
               <code className="rounded bg-[#f6f2e8] px-1.5 py-0.5 font-mono font-bold text-[#064e3b]">walialwa</code> (Wali Kelas), atau menggunakan Email Google opsional.
             </div>
+            <div className="mt-1">
+              • <strong>PUBLIK</strong> tidak memerlukan input email atau password (cukup klik <strong>Masuk sebagai Publik</strong> di halaman login) dan hanya dapat melihat <strong>Dashboard</strong>, <strong>Data Siswa</strong>, dan <strong>Data Kelas</strong>.
+            </div>
           </div>
 
           <div className="overflow-hidden rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3]">
@@ -216,6 +224,10 @@ export const UsersAuditPage: React.FC<UsersAuditPageProps> = ({
                 <tbody className="divide-y divide-[#e6dcc6]/70">
                   {sortedUsers.map((u) => {
                     const isPasswordOnly = u.EMAIL.endsWith('@akses-password.local');
+                    const isPublikAccess =
+                      u.ROLE === 'PUBLIK' ||
+                      u.EMAIL === PUBLIC_ACCESS_EMAIL ||
+                      u.EMAIL.endsWith('@akses-publik.local');
                     return (
                     <tr key={u.USER_ID} className="hover:bg-[#f6f2e8]/60">
                       <td className="px-4 py-3 font-semibold text-slate-900">
@@ -225,7 +237,11 @@ export const UsersAuditPage: React.FC<UsersAuditPageProps> = ({
                         </div>
                       </td>
                       <td className="px-4 py-3 font-mono text-xs font-bold text-slate-800">
-                        {isPasswordOnly ? (
+                        {isPublikAccess ? (
+                          <span className="font-sans text-xs font-semibold text-teal-800">
+                            Akses Publik (Tanpa Email / Password)
+                          </span>
+                        ) : isPasswordOnly ? (
                           <span className="font-sans text-xs font-semibold text-amber-800">
                             Login Password ({u.ROLE === 'GURU' ? 'gurualwa' : 'walialwa'})
                           </span>
@@ -367,13 +383,25 @@ export const UsersAuditPage: React.FC<UsersAuditPageProps> = ({
                 <label className="mb-1 block text-xs font-semibold text-slate-700">Role</label>
                 <select
                   value={form.ROLE}
-                  onChange={(e) => setForm({ ...form, ROLE: e.target.value as UserRole })}
+                  onChange={(e) => {
+                    const nextRole = e.target.value as UserRole;
+                    setForm((prev) => ({
+                      ...prev,
+                      ROLE: nextRole,
+                      EMAIL: nextRole === 'PUBLIK' ? '' : prev.EMAIL,
+                      NAME:
+                        nextRole === 'PUBLIK' && !prev.NAME.trim()
+                          ? 'Akses Publik'
+                          : prev.NAME,
+                    }));
+                  }}
                   className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm font-semibold text-slate-900"
                 >
                   <option value="ADMIN">ADMIN (Wajib Email Google Aktif)</option>
                   <option value="KEPALA_SEKOLAH">KEPALA_SEKOLAH (Wajib Email Google Aktif)</option>
                   <option value="WALI_KELAS">WALI_KELAS (Bisa Password: walialwa)</option>
                   <option value="GURU">GURU (Bisa Password: gurualwa)</option>
+                  <option value="PUBLIK">PUBLIK (Tanpa Email &amp; Password — Hanya Lihat)</option>
                 </select>
               </div>
               <div>
@@ -384,36 +412,46 @@ export const UsersAuditPage: React.FC<UsersAuditPageProps> = ({
                   required
                   value={form.NAME}
                   onChange={(e) => setForm({ ...form, NAME: e.target.value })}
+                  placeholder={form.ROLE === 'PUBLIK' ? 'Akses Publik' : 'Nama pengguna'}
                   className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900"
                 />
               </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  {form.ROLE === 'ADMIN' || form.ROLE === 'KEPALA_SEKOLAH'
-                    ? 'Email Google Aktif (Wajib untuk Login) *'
-                    : 'Email Google (Opsional — dapat masuk via Password)'}
-                </label>
-                <input
-                  required={form.ROLE === 'ADMIN' || form.ROLE === 'KEPALA_SEKOLAH'}
-                  type="email"
-                  value={form.EMAIL}
-                  onChange={(e) => setForm({ ...form, EMAIL: e.target.value })}
-                  placeholder={
-                    form.ROLE === 'ADMIN' || form.ROLE === 'KEPALA_SEKOLAH'
-                      ? 'nama@gmail.com'
-                      : 'Opsional: nama@gmail.com'
-                  }
-                  className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 font-mono text-sm text-slate-900"
-                />
-                {(form.ROLE === 'GURU' || form.ROLE === 'WALI_KELAS') && (
-                  <p className="mt-1 text-[11px] text-slate-500">
-                    Jika dikosongkan, {form.ROLE === 'GURU' ? 'Guru' : 'Wali Kelas'} tetap dapat masuk di tab <strong>Password Staf</strong> dengan password{' '}
-                    <code className="font-mono font-bold text-[#064e3b]">
-                      {form.ROLE === 'GURU' ? 'gurualwa' : 'walialwa'}
-                    </code>.
+              {form.ROLE === 'PUBLIK' ? (
+                <div className="rounded-xl border border-teal-200 bg-teal-50/70 px-3.5 py-2.5 text-xs leading-relaxed text-teal-950">
+                  <p className="font-bold">Tanpa Input Email atau Password</p>
+                  <p className="mt-0.5 text-teal-900">
+                    Role <strong>PUBLIK</strong> masuk langsung melalui tombol <strong>Masuk sebagai Publik</strong> dan hanya memiliki izin lihat untuk menu <strong>Dashboard</strong>, <strong>Data Siswa</strong>, dan <strong>Data Kelas</strong>.
                   </p>
-                )}
-              </div>
+                </div>
+              ) : (
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    {form.ROLE === 'ADMIN' || form.ROLE === 'KEPALA_SEKOLAH'
+                      ? 'Email Google Aktif (Wajib untuk Login) *'
+                      : 'Email Google (Opsional — dapat masuk via Password)'}
+                  </label>
+                  <input
+                    required={form.ROLE === 'ADMIN' || form.ROLE === 'KEPALA_SEKOLAH'}
+                    type="email"
+                    value={form.EMAIL}
+                    onChange={(e) => setForm({ ...form, EMAIL: e.target.value })}
+                    placeholder={
+                      form.ROLE === 'ADMIN' || form.ROLE === 'KEPALA_SEKOLAH'
+                        ? 'nama@gmail.com'
+                        : 'Opsional: nama@gmail.com'
+                    }
+                    className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 font-mono text-sm text-slate-900"
+                  />
+                  {(form.ROLE === 'GURU' || form.ROLE === 'WALI_KELAS') && (
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      Jika dikosongkan, {form.ROLE === 'GURU' ? 'Guru' : 'Wali Kelas'} tetap dapat masuk di tab <strong>Password Staf</strong> dengan password{' '}
+                      <code className="font-mono font-bold text-[#064e3b]">
+                        {form.ROLE === 'GURU' ? 'gurualwa' : 'walialwa'}
+                      </code>.
+                    </p>
+                  )}
+                </div>
+              )}
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
                   Kode / Nama Panggilan (Opsional)
@@ -421,7 +459,7 @@ export const UsersAuditPage: React.FC<UsersAuditPageProps> = ({
                 <input
                   value={form.USERNAME}
                   onChange={(e) => setForm({ ...form, USERNAME: e.target.value })}
-                  placeholder="ustadz_ahmad"
+                  placeholder={form.ROLE === 'PUBLIK' ? 'publik' : 'ustadz_ahmad'}
                   className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 font-mono text-sm text-slate-900"
                 />
               </div>
@@ -460,7 +498,7 @@ export const UsersAuditPage: React.FC<UsersAuditPageProps> = ({
         open={Boolean(deleteTarget)}
         danger
         title="Hapus Pengguna"
-        message={`Hapus akses akun "${deleteTarget?.EMAIL}" (${deleteTarget?.ROLE})?`}
+        message={`Hapus akses akun "${deleteTarget?.ROLE === 'PUBLIK' ? deleteTarget?.NAME : deleteTarget?.EMAIL}" (${deleteTarget?.ROLE})?`}
         confirmLabel="Hapus"
         onConfirm={handleDelete}
         onCancel={() => setDeleteTarget(null)}

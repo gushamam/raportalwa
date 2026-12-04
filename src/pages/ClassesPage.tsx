@@ -34,6 +34,7 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({
   onToast,
 }) => {
   const isArchiveYear = workingYear !== db.SETTINGS.ACTIVE_YEAR;
+  const isPublik = user.ROLE === 'PUBLIK';
   const canEdit = (user.ROLE === 'ADMIN' || user.ROLE === 'WALI_KELAS') && !isArchiveYear;
 
   const classesInYear = useMemo(
@@ -285,13 +286,13 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({
                   defaultDir="desc"
                   className="px-4 py-3"
                 />
-                <th className="px-4 py-3 text-right">Aksi</th>
+                {!isPublik && <th className="px-4 py-3 text-right">Aksi</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-[#e6dcc6]/70">
               {sortedClasses.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-10 text-center text-sm text-slate-500">
+                  <td colSpan={isPublik ? 6 : 7} className="py-10 text-center text-sm text-slate-500">
                     Belum ada kelas pada tahun ajaran {workingYear}.
                   </td>
                 </tr>
@@ -312,38 +313,40 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({
                         {c.ACTIVE ? 'Aktif' : 'Nonaktif'}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="inline-flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => handleExportClassStudents(c)}
-                          title={`Ekspor data siswa kelas ${c.CLASS_NAME}`}
-                          aria-label={`Ekspor data siswa kelas ${c.CLASS_NAME}`}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1 text-xs font-semibold text-slate-800 hover:bg-[#f6f2e8]"
-                        >
-                          <ExcelIcon className="h-4 w-4" />
-                          <span>Ekspor Siswa</span>
-                        </button>
-                        {canEdit && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => openEdit(c)}
-                              className="rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1 text-xs font-semibold text-[#064e3b] hover:bg-emerald-50"
-                            >
-                              Edit
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setDeleteTarget(c)}
-                              className="rounded-lg border border-red-200 bg-white p-1.5 text-red-700 hover:bg-red-50"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </td>
+                    {!isPublik && (
+                      <td className="px-4 py-3 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleExportClassStudents(c)}
+                            title={`Ekspor data siswa kelas ${c.CLASS_NAME}`}
+                            aria-label={`Ekspor data siswa kelas ${c.CLASS_NAME}`}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1 text-xs font-semibold text-slate-800 hover:bg-[#f6f2e8]"
+                          >
+                            <ExcelIcon className="h-4 w-4" />
+                            <span>Ekspor Siswa</span>
+                          </button>
+                          {canEdit && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => openEdit(c)}
+                                className="rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1 text-xs font-semibold text-[#064e3b] hover:bg-emerald-50"
+                              >
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setDeleteTarget(c)}
+                                className="rounded-lg border border-red-200 bg-white p-1.5 text-red-700 hover:bg-red-50"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 ))
               )}

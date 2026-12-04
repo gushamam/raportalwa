@@ -95,7 +95,7 @@ export const IndonesianReportSheet: React.FC<IndonesianReportSheetProps> = ({
       semester,
       db.CLASSES
     )
-      .filter((s) => s.inWorkingYear && s.STATUS === 'AKTIF' && s.CLASS_ID === schoolClass.CLASS_ID)
+      .filter((s) => s.inWorkingYear && (s.STATUS === 'AKTIF' || s.STATUS === 'SKORS') && s.CLASS_ID === schoolClass.CLASS_ID)
       .map((s) => s.STUDENT_ID)
   );
 

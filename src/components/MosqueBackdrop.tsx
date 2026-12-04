@@ -168,38 +168,38 @@ export const MosqueBackdrop: React.FC = () => {
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none"
       >
-        {/* Deep Space Aurora Gradients */}
+        {/* Deep Amber & Gold Atmospheric Gradients */}
         <div
           className="absolute inset-0"
           style={{
             background:
-              'radial-gradient(ellipse 80% 55% at 75% 12%, rgba(56, 189, 248, 0.22) 0%, rgba(99, 102, 241, 0.14) 42%, rgba(3, 7, 18, 0.98) 100%), radial-gradient(ellipse 65% 45% at 20% 85%, rgba(124, 58, 237, 0.18) 0%, transparent 55%)',
+              'radial-gradient(ellipse 80% 55% at 75% 12%, rgba(245, 158, 11, 0.24) 0%, rgba(180, 83, 9, 0.14) 42%, rgba(17, 11, 4, 0.98) 100%), radial-gradient(ellipse 65% 45% at 20% 85%, rgba(217, 119, 6, 0.16) 0%, transparent 55%)',
           }}
         />
 
-        {/* Astral Starlight Grid */}
+        {/* Amber Geometric Starlight Grid */}
         <svg
-          className="absolute inset-0 h-full w-full opacity-[0.07]"
+          className="absolute inset-0 h-full w-full opacity-[0.075]"
           xmlns="http://www.w3.org/2000/svg"
         >
           <defs>
-            <pattern id="astral-lattice" width="90" height="90" patternUnits="userSpaceOnUse">
+            <pattern id="amber-lattice" width="90" height="90" patternUnits="userSpaceOnUse">
               <path
                 d="M45 0 L55 35 L90 45 L55 55 L45 90 L35 55 L0 45 L35 35 Z"
                 fill="none"
-                stroke="#38bdf8"
+                stroke="#f59e0b"
                 strokeWidth="0.9"
               />
-              <circle cx="45" cy="45" r="16" fill="none" stroke="#818cf8" strokeWidth="0.7" />
-              <circle cx="15" cy="18" r="1.1" fill="#e0f2fe" />
-              <circle cx="74" cy="24" r="0.9" fill="#c7d2fe" />
-              <circle cx="24" cy="76" r="1" fill="#7dd3fc" />
+              <circle cx="45" cy="45" r="16" fill="none" stroke="#fbbf24" strokeWidth="0.7" />
+              <circle cx="15" cy="18" r="1.1" fill="#fef3c7" />
+              <circle cx="74" cy="24" r="0.9" fill="#fde68a" />
+              <circle cx="24" cy="76" r="1" fill="#fcd34d" />
             </pattern>
           </defs>
-          <rect width="100%" height="100%" fill="url(#astral-lattice)" />
+          <rect width="100%" height="100%" fill="url(#amber-lattice)" />
         </svg>
 
-        {/* Deep Space Luminous Mosque Silhouette */}
+        {/* Deep Amber Luminous Mosque Silhouette */}
         <svg
           viewBox="0 0 1440 520"
           preserveAspectRatio="xMidYMax slice"
@@ -207,41 +207,41 @@ export const MosqueBackdrop: React.FC = () => {
           xmlns="http://www.w3.org/2000/svg"
         >
           <defs>
-            <linearGradient id="astral-dome" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.65" />
-              <stop offset="55%" stopColor="#6366f1" stopOpacity="0.48" />
-              <stop offset="100%" stopColor="#0f172a" stopOpacity="0.94" />
+            <linearGradient id="amber-dome" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#fbbf24" stopOpacity="0.68" />
+              <stop offset="55%" stopColor="#d97706" stopOpacity="0.48" />
+              <stop offset="100%" stopColor="#291704" stopOpacity="0.94" />
             </linearGradient>
-            <linearGradient id="astral-facade" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#1e293b" stopOpacity="0.75" />
-              <stop offset="100%" stopColor="#020617" stopOpacity="0.96" />
+            <linearGradient id="amber-facade" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#451a03" stopOpacity="0.78" />
+              <stop offset="100%" stopColor="#140902" stopOpacity="0.96" />
             </linearGradient>
           </defs>
-          <circle cx="1040" cy="180" r="160" fill="#38bdf8" fillOpacity="0.11" />
-          <circle cx="1040" cy="180" r="95" fill="#818cf8" fillOpacity="0.13" />
-          <rect x="640" y="130" width="24" height="390" fill="url(#astral-facade)" />
-          <path d="M634 130 L670 130 L652 74 Z" fill="url(#astral-dome)" />
-          <rect x="632" y="195" width="40" height="8" rx="2" fill="#38bdf8" fillOpacity="0.65" />
-          <rect x="1310" y="110" width="28" height="410" fill="url(#astral-facade)" />
-          <path d="M1303 110 L1345 110 L1324 46 Z" fill="url(#astral-dome)" />
-          <rect x="1302" y="185" width="44" height="9" rx="2" fill="#38bdf8" fillOpacity="0.65" />
-          <path d="M710 310 C710 235, 810 235, 810 310 Z" fill="url(#astral-dome)" />
-          <path d="M1160 310 C1160 235, 1260 235, 1260 310 Z" fill="url(#astral-dome)" />
-          <path d="M845 300 C845 135, 1125 135, 1125 300 Z" fill="url(#astral-dome)" />
-          <circle cx="985" cy="122" r="6" fill="#7dd3fc" />
-          <rect x="670" y="300" width="635" height="220" fill="url(#astral-facade)" />
-          <rect x="670" y="300" width="635" height="4" fill="#38bdf8" fillOpacity="0.7" />
+          <circle cx="1040" cy="180" r="160" fill="#f59e0b" fillOpacity="0.12" />
+          <circle cx="1040" cy="180" r="95" fill="#fbbf24" fillOpacity="0.14" />
+          <rect x="640" y="130" width="24" height="390" fill="url(#amber-facade)" />
+          <path d="M634 130 L670 130 L652 74 Z" fill="url(#amber-dome)" />
+          <rect x="632" y="195" width="40" height="8" rx="2" fill="#f59e0b" fillOpacity="0.65" />
+          <rect x="1310" y="110" width="28" height="410" fill="url(#amber-facade)" />
+          <path d="M1303 110 L1345 110 L1324 46 Z" fill="url(#amber-dome)" />
+          <rect x="1302" y="185" width="44" height="9" rx="2" fill="#f59e0b" fillOpacity="0.65" />
+          <path d="M710 310 C710 235, 810 235, 810 310 Z" fill="url(#amber-dome)" />
+          <path d="M1160 310 C1160 235, 1260 235, 1260 310 Z" fill="url(#amber-dome)" />
+          <path d="M845 300 C845 135, 1125 135, 1125 300 Z" fill="url(#amber-dome)" />
+          <circle cx="985" cy="122" r="6" fill="#fde68a" />
+          <rect x="670" y="300" width="635" height="220" fill="url(#amber-facade)" />
+          <rect x="670" y="300" width="635" height="4" fill="#f59e0b" fillOpacity="0.72" />
           {[715, 795, 875, 965, 1055, 1135, 1215].map((x) => (
             <path
               key={x}
               d={`M${x} 520 L${x} 395 C${x} 355, ${x + 54} 355, ${x + 54} 395 L${x + 54} 520 Z`}
-              fill="#38bdf8"
+              fill="#f59e0b"
               fillOpacity="0.16"
             />
           ))}
         </svg>
 
-        <div className="absolute inset-0 bg-[#030712]/35" />
+        <div className="absolute inset-0 bg-[#110b04]/35" />
       </div>
     );
   }

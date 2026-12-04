@@ -75,9 +75,19 @@ export const ExtracurricularNotesPage: React.FC<ExtracurricularNotesPageProps> =
         semester,
         db.CLASSES
       )
-        .filter((s) => s.inWorkingYear && s.STATUS === 'AKTIF' && s.CLASS_ID === classId)
+        .filter((s) => s.inWorkingYear && (s.STATUS === 'AKTIF' || s.STATUS === 'SKORS') && s.CLASS_ID === classId)
         .sort((a, b) => a.NAME.localeCompare(b.NAME)),
     [db.STUDENTS, db.ENROLLMENTS, db.CLASSES, workingYear, db.SETTINGS.ACTIVE_YEAR, semester, classId]
+  );
+
+  const editableClassStudents = useMemo(
+    () => classStudents.filter((s) => s.STATUS !== 'SKORS'),
+    [classStudents]
+  );
+
+  const classStudentMap = useMemo(
+    () => new Map(classStudents.map((s) => [s.STUDENT_ID, s])),
+    [classStudents]
   );
 
   const studentMap = useMemo(
@@ -128,7 +138,7 @@ export const ExtracurricularNotesPage: React.FC<ExtracurricularNotesPageProps> =
 
   const openAdd = () => {
     setForm({
-      STUDENT_ID: classStudents[0]?.STUDENT_ID || '',
+      STUDENT_ID: editableClassStudents[0]?.STUDENT_ID || '',
       ACTIVITY: '',
       PREDICATE: db.SETTINGS.EXTRA_CATEGORIES[1]?.labelArab || 'جيد جداً',
       DESCRIPTION: '',
@@ -211,7 +221,7 @@ export const ExtracurricularNotesPage: React.FC<ExtracurricularNotesPageProps> =
         {canEditExtra && (
           <button
             type="button"
-            disabled={classStudents.length === 0}
+            disabled={editableClassStudents.length === 0}
             onClick={openAdd}
             className="inline-flex items-center gap-1.5 rounded-lg bg-purple-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-purple-700 disabled:opacity-60"
           >
@@ -272,30 +282,46 @@ export const ExtracurricularNotesPage: React.FC<ExtracurricularNotesPageProps> =
                   </td>
                 </tr>
               ) : (
-                filteredExtras.map((ex) => (
-                  <tr key={ex.EXTRA_ID} className="hover:bg-[#f6f2e8]/60">
-                    <td className="px-4 py-3 font-semibold text-slate-900">
-                      {studentMap.get(ex.STUDENT_ID)?.NAME || '-'}
+                filteredExtras.map((ex) => {
+                  const stu = classStudentMap.get(ex.STUDENT_ID) || studentMap.get(ex.STUDENT_ID);
+                  const isSkors = stu?.STATUS === 'SKORS';
+                  const skorsTextClass = 'text-yellow-600 dark:text-yellow-400';
+                  return (
+                  <tr
+                    key={ex.EXTRA_ID}
+                    className={isSkors ? 'bg-yellow-500/10 hover:bg-yellow-500/15' : 'hover:bg-[#f6f2e8]/60'}
+                  >
+                    <td className={`px-4 py-3 font-semibold ${isSkors ? skorsTextClass : 'text-slate-900'}`}>
+                      <span>{stu?.NAME || '-'}</span>
+                      {isSkors && (
+                        <span className="ml-2 rounded bg-yellow-500/20 px-1.5 py-0.5 text-[10px] font-bold text-yellow-700 dark:text-yellow-400">
+                          SKORS (Dibekukan)
+                        </span>
+                      )}
                     </td>
-                    <td className="px-4 py-3 text-slate-900">{ex.ACTIVITY}</td>
-                    <td className="font-arabic px-4 py-3 text-center text-lg font-bold text-[#064e3b]" dir="rtl">
+                    <td className={`px-4 py-3 ${isSkors ? skorsTextClass : 'text-slate-900'}`}>{ex.ACTIVITY}</td>
+                    <td className={`font-arabic px-4 py-3 text-center text-lg font-bold ${isSkors ? skorsTextClass : 'text-[#064e3b]'}`} dir="rtl">
                       {ex.PREDICATE}
                     </td>
-                    <td className="px-4 py-3 text-xs text-slate-700">{ex.DESCRIPTION || '-'}</td>
+                    <td className={`px-4 py-3 text-xs ${isSkors ? skorsTextClass : 'text-slate-700'}`}>{ex.DESCRIPTION || '-'}</td>
                     {canEditExtra && (
                       <td className="px-4 py-3 text-right">
                         <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"
+                            disabled={isSkors}
+                            title={isSkors ? 'Dibekukan karena siswa berstatus SKORS' : 'Edit'}
                             onClick={() => openEdit(ex)}
-                            className="rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1 text-xs font-semibold text-[#064e3b] hover:bg-emerald-50"
+                            className="rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1 text-xs font-semibold text-[#064e3b] hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-45"
                           >
                             Edit
                           </button>
                           <button
                             type="button"
+                            disabled={isSkors}
+                            title={isSkors ? 'Dibekukan karena siswa berstatus SKORS' : 'Hapus'}
                             onClick={() => setDeleteTarget(ex)}
-                            className="rounded-lg border border-red-200 bg-white p-1.5 text-red-700 hover:bg-red-50"
+                            className="rounded-lg border border-red-200 bg-white p-1.5 text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-45"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -303,7 +329,8 @@ export const ExtracurricularNotesPage: React.FC<ExtracurricularNotesPageProps> =
                       </td>
                     )}
                   </tr>
-                ))
+                  );
+                })
               )}
             </tbody>
           </table>
@@ -372,22 +399,34 @@ export const ExtracurricularNotesPage: React.FC<ExtracurricularNotesPageProps> =
             </thead>
             <tbody className="divide-y divide-[#e6dcc6]/70">
               {summaryRows.map(({ stu, note: n }) => {
+                const isSkors = stu.STATUS === 'SKORS';
+                const skorsTextClass = 'text-yellow-600 dark:text-yellow-400';
                 return (
-                  <tr key={stu.STUDENT_ID} className="hover:bg-[#f6f2e8]/60">
-                    <td className="px-4 py-2.5 font-semibold text-slate-900">{stu.NAME}</td>
-                    <td className="px-3 py-2.5 text-center font-mono text-xs text-slate-800">
+                  <tr
+                    key={stu.STUDENT_ID}
+                    className={isSkors ? 'bg-yellow-500/10 hover:bg-yellow-500/15' : 'hover:bg-[#f6f2e8]/60'}
+                  >
+                    <td className={`px-4 py-2.5 font-semibold ${isSkors ? skorsTextClass : 'text-slate-900'}`}>
+                      <span>{stu.NAME}</span>
+                      {isSkors && (
+                        <span className="ml-2 rounded bg-yellow-500/20 px-1.5 py-0.5 text-[10px] font-bold text-yellow-700 dark:text-yellow-400">
+                          SKORS (Dibekukan)
+                        </span>
+                      )}
+                    </td>
+                    <td className={`px-3 py-2.5 text-center font-mono text-xs ${isSkors ? skorsTextClass : 'text-slate-800'}`}>
                       {n?.SICK ?? 0} / {n?.PERMISSION ?? 0} / {n?.ABSENT ?? 0}
                     </td>
-                    <td className="font-arabic px-3 py-2.5 text-center text-base text-slate-900" dir="rtl">
+                    <td className={`font-arabic px-3 py-2.5 text-center text-base ${isSkors ? skorsTextClass : 'text-slate-900'}`} dir="rtl">
                       {n?.SYAKHSIYAH_SULUK || '-'}
                     </td>
-                    <td className="font-arabic px-3 py-2.5 text-center text-base text-slate-900" dir="rtl">
+                    <td className={`font-arabic px-3 py-2.5 text-center text-base ${isSkors ? skorsTextClass : 'text-slate-900'}`} dir="rtl">
                       {n?.SYAKHSIYAH_NADHAFAH || '-'}
                     </td>
-                    <td className="font-arabic px-3 py-2.5 text-center text-base text-slate-900" dir="rtl">
+                    <td className={`font-arabic px-3 py-2.5 text-center text-base ${isSkors ? skorsTextClass : 'text-slate-900'}`} dir="rtl">
                       {n?.SYAKHSIYAH_MUWAZHABAH || '-'}
                     </td>
-                    <td className="px-4 py-2.5 text-xs text-slate-700" dir="auto">
+                    <td className={`px-4 py-2.5 text-xs ${isSkors ? skorsTextClass : 'text-slate-700'}`} dir="auto">
                       {n?.NOTE || '-'}
                     </td>
                   </tr>
@@ -424,8 +463,8 @@ export const ExtracurricularNotesPage: React.FC<ExtracurricularNotesPageProps> =
                   className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900"
                 >
                   {classStudents.map((s) => (
-                    <option key={s.STUDENT_ID} value={s.STUDENT_ID}>
-                      {s.NAME} ({s.NIS})
+                    <option key={s.STUDENT_ID} value={s.STUDENT_ID} disabled={s.STATUS === 'SKORS'}>
+                      {s.NAME} ({s.NIS}){s.STATUS === 'SKORS' ? ' [SKORS - Dibekukan]' : ''}
                     </option>
                   ))}
                 </select>

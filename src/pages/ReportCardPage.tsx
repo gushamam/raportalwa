@@ -118,7 +118,7 @@ export const ReportCardPage: React.FC<ReportCardPageProps> = ({
         semester,
         db.CLASSES
       )
-        .filter((s) => s.inWorkingYear && s.STATUS === 'AKTIF' && s.CLASS_ID === classId)
+        .filter((s) => s.inWorkingYear && (s.STATUS === 'AKTIF' || s.STATUS === 'SKORS') && s.CLASS_ID === classId)
         .sort((a, b) => a.NAME.localeCompare(b.NAME)),
     [db.STUDENTS, db.ENROLLMENTS, db.CLASSES, workingYear, db.SETTINGS.ACTIVE_YEAR, semester, classId]
   );
@@ -158,11 +158,16 @@ export const ReportCardPage: React.FC<ReportCardPageProps> = ({
     [classStudents, sort, recapMap, reportMap]
   );
 
+  const selectableClassStudents = useMemo(
+    () => sortedClassStudents.filter((s) => s.STATUS !== 'SKORS'),
+    [sortedClassStudents]
+  );
+
   const toggleAll = () => {
-    if (selectedIds.size === sortedClassStudents.length && sortedClassStudents.length > 0) {
+    if (selectedIds.size === selectableClassStudents.length && selectableClassStudents.length > 0) {
       setSelectedIds(new Set());
     } else {
-      setSelectedIds(new Set(sortedClassStudents.map((s) => s.STUDENT_ID)));
+      setSelectedIds(new Set(selectableClassStudents.map((s) => s.STUDENT_ID)));
     }
   };
 
@@ -421,7 +426,7 @@ export const ReportCardPage: React.FC<ReportCardPageProps> = ({
                 <tr className="border-b border-[#042f24] bg-[#064e3b] text-xs font-semibold text-white">
                   <th className="w-10 px-4 py-3">
                     <button type="button" onClick={toggleAll} aria-label="Pilih semua siswa">
-                      {selectedIds.size === sortedClassStudents.length && sortedClassStudents.length > 0 ? (
+                      {selectedIds.size === selectableClassStudents.length && selectableClassStudents.length > 0 ? (
                         <CheckSquare className="h-4 w-4 text-[#fde047]" />
                       ) : (
                         <Square className="h-4 w-4 text-emerald-200/80" />
@@ -487,35 +492,57 @@ export const ReportCardPage: React.FC<ReportCardPageProps> = ({
                   </tr>
                 ) : (
                   sortedClassStudents.map((stu) => {
+                    const isSkors = stu.STATUS === 'SKORS';
+                    const skorsTextClass = 'text-yellow-600 dark:text-yellow-400';
                     const rpt = reportMap.get(stu.STUDENT_ID);
                     const rec = recapMap.get(stu.STUDENT_ID);
                     return (
-                      <tr key={stu.STUDENT_ID} className="hover:bg-[#f6f2e8]/60">
+                      <tr
+                        key={stu.STUDENT_ID}
+                        className={isSkors ? 'bg-yellow-500/10 hover:bg-yellow-500/15' : 'hover:bg-[#f6f2e8]/60'}
+                      >
                         <td className="px-4 py-2.5">
-                          <button type="button" onClick={() => toggleOne(stu.STUDENT_ID)}>
-                            {selectedIds.has(stu.STUDENT_ID) ? (
+                          <button
+                            type="button"
+                            disabled={isSkors}
+                            title={isSkors ? 'Dibekukan karena siswa berstatus SKORS' : undefined}
+                            onClick={() => toggleOne(stu.STUDENT_ID)}
+                            className="disabled:cursor-not-allowed disabled:opacity-45"
+                          >
+                            {!isSkors && selectedIds.has(stu.STUDENT_ID) ? (
                               <CheckSquare className="h-4 w-4 text-[#064e3b]" />
                             ) : (
                               <Square className="h-4 w-4 text-slate-400" />
                             )}
                           </button>
                         </td>
-                        <td className="px-3 py-2.5 font-mono text-xs text-slate-700">
+                        <td className={`px-3 py-2.5 font-mono text-xs ${isSkors ? skorsTextClass : 'text-slate-700'}`}>
                           {stu.NIS} / {stu.NISN}
                         </td>
-                        <td className="px-3 py-2.5 font-semibold text-slate-900">{stu.NAME}</td>
-                        <td className="px-3 py-2.5 text-right font-mono font-bold text-slate-900 tabular-nums">
+                        <td className={`px-3 py-2.5 font-semibold ${isSkors ? skorsTextClass : 'text-slate-900'}`}>
+                          <span>{stu.NAME}</span>
+                          {isSkors && (
+                            <span className="ml-2 rounded bg-yellow-500/20 px-1.5 py-0.5 text-[10px] font-bold text-yellow-700 dark:text-yellow-400">
+                              SKORS
+                            </span>
+                          )}
+                        </td>
+                        <td className={`px-3 py-2.5 text-right font-mono font-bold tabular-nums ${isSkors ? skorsTextClass : 'text-slate-900'}`}>
                           {rec ? formatScoreNumber(rec.avg, db.SETTINGS.SCORE_ROUNDING, true) : '-'}
                         </td>
-                        <td className="px-3 py-2.5 text-center font-mono text-sm font-bold text-[#064e3b]">
+                        <td className={`px-3 py-2.5 text-center font-mono text-sm font-bold ${isSkors ? skorsTextClass : 'text-[#064e3b]'}`}>
                           {rec && rec.rank > 0 ? `#${rec.rank}` : '-'}
                         </td>
                         <td className="px-3 py-2.5 text-xs font-bold">
-                          <span className={rpt?.ready ? 'text-[#064e3b]' : 'text-amber-700'}>
-                            {rpt?.ready ? 'READY' : 'BELUM'}
-                          </span>
+                          {isSkors ? (
+                            <span className={skorsTextClass}>DIBEKUKAN (SKORS)</span>
+                          ) : (
+                            <span className={rpt?.ready ? 'text-[#064e3b]' : 'text-amber-700'}>
+                              {rpt?.ready ? 'READY' : 'BELUM'}
+                            </span>
+                          )}
                         </td>
-                        <td className="px-3 py-2.5 font-mono text-xs text-slate-600 tabular-nums">
+                        <td className={`px-3 py-2.5 font-mono text-xs tabular-nums ${isSkors ? skorsTextClass : 'text-slate-600'}`}>
                           {rpt?.generatedAt ? formatDateTimeDDMMYYYY(rpt.generatedAt) : '-'}
                         </td>
                         <td className="px-4 py-2.5 text-right">
@@ -530,8 +557,10 @@ export const ReportCardPage: React.FC<ReportCardPageProps> = ({
                             </button>
                             <button
                               type="button"
+                              disabled={isSkors}
+                              title={isSkors ? 'Cetak PDF dibekukan karena siswa berstatus SKORS' : undefined}
                               onClick={() => triggerPrint([stu])}
-                              className="inline-flex items-center gap-1 rounded-lg bg-[#064e3b] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#042f24]"
+                              className="inline-flex items-center gap-1 rounded-lg bg-[#064e3b] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#042f24] disabled:cursor-not-allowed disabled:opacity-45"
                             >
                               <Printer className="h-3.5 w-3.5" />
                               <span>PDF</span>

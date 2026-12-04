@@ -1,3 +1,5 @@
+import type { StudentStatus } from '../types';
+
 /**
  * Formats ISO YYYY-MM-DD or common date strings into dd/mm/yyyy
  */
@@ -103,12 +105,12 @@ export function normalizeDateToISO(input: unknown): string {
 
 /**
  * Calculates study duration (Masa Belajar) from startDate (Tanggal Masuk) until:
- * - today if status === 'AKTIF'
+ * - today if status === 'AKTIF' or 'SKORS'
  * - statusDate (Tanggal Nonaktif: Lulus/Pindah) if status === 'NONAKTIF'
  */
 export function calculateStudyDuration(
   startDateInput: string | null | undefined,
-  status: 'AKTIF' | 'NONAKTIF',
+  status: StudentStatus,
   statusDateInput?: string | null
 ): { label: string; endDateFormatted: string; valid: boolean } {
   const startISO = normalizeDateToISO(startDateInput);

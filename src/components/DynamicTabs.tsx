@@ -130,9 +130,9 @@ export function DynamicTabs<T extends string>({
     }
     if (theme === 'midnight-astral') {
       return {
-        background: 'linear-gradient(135deg, #38bdf8 0%, #6366f1 100%)',
+        background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
         boxShadow:
-          '0 0 22px rgba(56, 189, 248, 0.62), 0 0 8px rgba(129, 140, 248, 0.55), inset 0 1px 1px rgba(255,255,255,0.55)',
+          '0 0 22px rgba(245, 158, 11, 0.62), 0 0 8px rgba(251, 191, 36, 0.55), inset 0 1px 1px rgba(255,255,255,0.55)',
       };
     }
     return {
@@ -148,8 +148,8 @@ export function DynamicTabs<T extends string>({
     }
     if (theme === 'midnight-astral') {
       return trail?.dir === 'right'
-        ? 'linear-gradient(90deg, rgba(99,102,241,0.10) 0%, rgba(56,189,248,0.68) 70%, rgba(125,211,252,0.92) 100%)'
-        : 'linear-gradient(270deg, rgba(99,102,241,0.10) 0%, rgba(56,189,248,0.68) 70%, rgba(125,211,252,0.92) 100%)';
+        ? 'linear-gradient(90deg, rgba(180,83,9,0.12) 0%, rgba(245,158,11,0.68) 70%, rgba(253,224,71,0.92) 100%)'
+        : 'linear-gradient(270deg, rgba(180,83,9,0.12) 0%, rgba(245,158,11,0.68) 70%, rgba(253,224,71,0.92) 100%)';
     }
     return trail?.dir === 'right'
       ? 'linear-gradient(90deg, rgba(16,185,129,0.10) 0%, rgba(52,211,153,0.68) 70%, rgba(153,246,228,0.92) 100%)'

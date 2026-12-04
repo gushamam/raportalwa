@@ -128,7 +128,7 @@ export const RecapPage: React.FC<RecapPageProps> = ({ db, workingYear }) => {
         semester,
         db.CLASSES
       )
-        .filter((s) => s.inWorkingYear && s.STATUS === 'AKTIF' && s.CLASS_ID === classId)
+        .filter((s) => s.inWorkingYear && (s.STATUS === 'AKTIF' || s.STATUS === 'SKORS') && s.CLASS_ID === classId)
         .sort((a, b) => a.NAME.localeCompare(b.NAME)),
     [db.STUDENTS, db.ENROLLMENTS, db.CLASSES, workingYear, db.SETTINGS.ACTIVE_YEAR, semester, classId]
   );
@@ -215,6 +215,7 @@ export const RecapPage: React.FC<RecapPageProps> = ({ db, workingYear }) => {
       rank: rankMap.get(r.student.STUDENT_ID) || idx + 1,
       predicate: r.predicate,
       promotion: r.promotion,
+      status: r.student.STATUS,
     }));
   }, [
     classStudents,
@@ -388,7 +389,7 @@ export const RecapPage: React.FC<RecapPageProps> = ({ db, workingYear }) => {
         }
         if (promo === 'TINGGAL') return 'Tinggal Kelas';
         if (promo === 'PINDAH') return 'Pindah Sekolah';
-        return status === 'NONAKTIF' ? 'Nonaktif' : 'Aktif';
+        return status === 'NONAKTIF' ? 'Nonaktif' : status === 'SKORS' ? 'Skors' : 'Aktif';
       };
 
       // 1. Primary source: ENROLLMENTS (forward-only from entryYear)
@@ -415,9 +416,12 @@ export const RecapPage: React.FC<RecapPageProps> = ({ db, workingYear }) => {
         byYear.set(year, {
           academicYear: year,
           classId: cId,
-          statusLabel: year === db.SETTINGS.ACTIVE_YEAR && transcriptStudent.STATUS === 'NONAKTIF'
-            ? 'Nonaktif'
-            : 'Aktif',
+          statusLabel:
+            year === db.SETTINGS.ACTIVE_YEAR && transcriptStudent.STATUS === 'NONAKTIF'
+              ? 'Nonaktif'
+              : year === db.SETTINGS.ACTIVE_YEAR && transcriptStudent.STATUS === 'SKORS'
+              ? 'Skors'
+              : 'Aktif',
         });
       };
 
@@ -442,7 +446,12 @@ export const RecapPage: React.FC<RecapPageProps> = ({ db, workingYear }) => {
         byYear.set(db.SETTINGS.ACTIVE_YEAR, {
           academicYear: db.SETTINGS.ACTIVE_YEAR,
           classId: transcriptStudent.CLASS_ID,
-          statusLabel: transcriptStudent.STATUS === 'NONAKTIF' ? 'Nonaktif' : 'Aktif',
+          statusLabel:
+            transcriptStudent.STATUS === 'NONAKTIF'
+              ? 'Nonaktif'
+              : transcriptStudent.STATUS === 'SKORS'
+              ? 'Skors'
+              : 'Aktif',
         });
       }
 
@@ -724,11 +733,16 @@ export const RecapPage: React.FC<RecapPageProps> = ({ db, workingYear }) => {
                       <span className="w-6 shrink-0 font-mono text-xs font-semibold text-slate-600 tabular-nums">
                         {idx + 1}.
                       </span>
-                      <span className="truncate font-semibold text-slate-900">
+                      <span className={`truncate font-semibold ${s.STATUS === 'SKORS' ? 'text-yellow-600 dark:text-yellow-400' : 'text-slate-900'}`}>
                         {toProperCase(s.NAME)}
+                        {s.STATUS === 'SKORS' && (
+                          <span className="ml-1.5 rounded bg-yellow-500/20 px-1 py-0.5 text-[10px] font-bold text-yellow-700 dark:text-yellow-400">
+                            SKORS
+                          </span>
+                        )}
                       </span>
                     </span>
-                    <span className="shrink-0 text-right font-mono text-xs text-slate-600">
+                    <span className={`shrink-0 text-right font-mono text-xs ${s.STATUS === 'SKORS' ? 'text-yellow-600 dark:text-yellow-400' : 'text-slate-600'}`}>
                       {s.NIS ? `${s.NIS} · ` : ''}
                       {s.REGENCY ? toProperCase(s.REGENCY) : '-'}
                     </span>
@@ -1162,34 +1176,50 @@ export const RecapPage: React.FC<RecapPageProps> = ({ db, workingYear }) => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#e6dcc6]/70">
-                    {sortedRecapRows.map((r) => (
-                      <tr key={r.studentId} className="hover:bg-[#f6f2e8]/60">
-                        <td className="px-2.5 py-2 text-center font-mono">{r.no}</td>
-                        <td className="px-2.5 py-2 font-mono text-slate-700">{r.nis}</td>
-                        <td className="px-2.5 py-2 font-semibold text-slate-900">{r.name}</td>
+                    {sortedRecapRows.map((r) => {
+                      const isSkors = r.status === 'SKORS';
+                      const skorsTextClass = 'text-yellow-600 dark:text-yellow-400';
+                      return (
+                      <tr
+                        key={r.studentId}
+                        className={isSkors ? 'bg-yellow-500/10 hover:bg-yellow-500/15' : 'hover:bg-[#f6f2e8]/60'}
+                      >
+                        <td className={`px-2.5 py-2 text-center font-mono ${isSkors ? skorsTextClass : ''}`}>{r.no}</td>
+                        <td className={`px-2.5 py-2 font-mono ${isSkors ? skorsTextClass : 'text-slate-700'}`}>{r.nis}</td>
+                        <td className={`px-2.5 py-2 font-semibold ${isSkors ? skorsTextClass : 'text-slate-900'}`}>
+                          <span>{r.name}</span>
+                          {isSkors && (
+                            <span className="ml-1.5 rounded bg-yellow-500/20 px-1 py-0.5 text-[10px] font-bold text-yellow-700 dark:text-yellow-400">
+                              SKORS
+                            </span>
+                          )}
+                        </td>
                         {classSubjects.map((sub) => (
-                          <td key={sub.SUBJECT_ID} className="px-2 py-2 text-center font-mono tabular-nums">
+                          <td key={sub.SUBJECT_ID} className={`px-2 py-2 text-center font-mono tabular-nums ${isSkors ? skorsTextClass : ''}`}>
                             {formatScoreNumber(r.subjectScores[sub.SUBJECT_ID], roundingMode)}
                           </td>
                         ))}
-                        <td className="px-2 py-2 text-center font-mono tabular-nums">
+                        <td className={`px-2 py-2 text-center font-mono tabular-nums ${isSkors ? skorsTextClass : ''}`}>
                           {formatScoreNumber(r.tahfidzScore, roundingMode)}
                         </td>
-                        <td className="px-2.5 py-2 text-right font-mono font-bold text-slate-900 tabular-nums">
+                        <td className={`px-2.5 py-2 text-right font-mono font-bold tabular-nums ${isSkors ? skorsTextClass : 'text-slate-900'}`}>
                           {formatScoreNumber(r.total, roundingMode)}
                         </td>
-                        <td className="px-2.5 py-2 text-right font-mono font-bold text-[#064e3b] tabular-nums">
+                        <td className={`px-2.5 py-2 text-right font-mono font-bold tabular-nums ${isSkors ? skorsTextClass : 'text-[#064e3b]'}`}>
                           {formatScoreNumber(r.average, roundingMode, true)}
                         </td>
-                        <td className="px-2.5 py-2 text-center font-mono font-bold text-[#064e3b]">
+                        <td className={`px-2.5 py-2 text-center font-mono font-bold ${isSkors ? skorsTextClass : 'text-[#064e3b]'}`}>
                           {r.rank}
                         </td>
-                        <td className="font-arabic px-2.5 py-2 text-center text-sm font-bold text-slate-900" dir="rtl">
+                        <td className={`font-arabic px-2.5 py-2 text-center text-sm font-bold ${isSkors ? skorsTextClass : 'text-slate-900'}`} dir="rtl">
                           {r.predicate}
                         </td>
-                        <td className="px-2.5 py-2 text-xs text-slate-700">{r.promotion}</td>
+                        <td className={`px-2.5 py-2 text-xs ${isSkors ? skorsTextClass : 'text-slate-700'}`}>
+                          {isSkors ? 'SKORS (Dibekukan)' : r.promotion}
+                        </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

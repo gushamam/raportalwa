@@ -648,6 +648,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
     setDecisions((prev) => {
       const next = { ...prev };
       displayedStudentRows.forEach(({ student: s, sourceClassName }) => {
+        if (s.STATUS === 'SKORS') return;
         const cur = next[s.STUDENT_ID];
         if (cur && (cur.result === 'NAIK' || cur.result === 'TINGGAL')) {
           next[s.STUDENT_ID] = {
@@ -688,6 +689,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
     setDecisions((prev) => {
       const next = { ...prev };
       displayedStudentRows.forEach(({ student: s }) => {
+        if (s.STATUS === 'SKORS') return;
         const cur = next[s.STUDENT_ID];
         if (cur && (cur.result === 'LULUS' || cur.result === 'PINDAH')) {
           next[s.STUDENT_ID] = { ...cur, statusDate: iso };
@@ -708,6 +710,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
     setDecisions((prev) => {
       const next = { ...prev };
       displayedStudentRows.forEach(({ student: s }) => {
+        if (s.STATUS === 'SKORS') return;
         const cur = next[s.STUDENT_ID];
         if (cur && cur.result === 'LULUS') {
           next[s.STUDENT_ID] = {
@@ -785,9 +788,13 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
       onToast('error', `Tahun ajaran ${workingYear} berstatus arsip (hanya lihat).`);
       return;
     }
-    if (displayedStudentRows.length === 0) return;
+    const processableStudentRows = displayedStudentRows.filter(({ student: s }) => s.STATUS !== 'SKORS');
+    if (processableStudentRows.length === 0) {
+      onToast('info', 'Tidak ada siswa aktif yang dapat diproses (siswa SKORS dibekukan).');
+      return;
+    }
 
-    const needsHigherTarget = displayedStudentRows.some(({ student: s }) => {
+    const needsHigherTarget = processableStudentRows.some(({ student: s }) => {
       const dec = decisions[s.STUDENT_ID];
       return (
         dec?.result === 'NAIK' ||
@@ -804,7 +811,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
       return;
     }
 
-    for (const { student: s, sourceClassLevel, sourceClassGrade } of displayedStudentRows) {
+    for (const { student: s, sourceClassLevel, sourceClassGrade } of processableStudentRows) {
       const dec = decisions[s.STUDENT_ID];
       if (!dec) continue;
       if (dec.result === 'NAIK' || dec.result === 'TINGGAL') {
@@ -852,7 +859,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
 
     setProcessing(true);
     try {
-      const items = displayedStudentRows.map(({ student: s, sourceClassId: rowClassId }) => {
+      const items = processableStudentRows.map(({ student: s, sourceClassId: rowClassId }) => {
         const dec = decisions[s.STUDENT_ID] || {
           result: 'NAIK' as PromotionResult,
           graduationPath: '' as GraduationPath,
@@ -1449,13 +1456,14 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
       onToast('error', `Tahun ajaran ${workingYear} berstatus arsip (hanya lihat).`);
       return;
     }
-    if (ijazahCandidates.length === 0) {
-      onToast('info', 'Tidak ada siswa pada daftar untuk disimpan.');
+    const editableCandidates = ijazahCandidates.filter((c) => c.student.STATUS !== 'SKORS');
+    if (editableCandidates.length === 0) {
+      onToast('info', 'Tidak ada siswa aktif pada daftar untuk disimpan (siswa SKORS dibekukan).');
       return;
     }
     setSavingDiplomas(true);
     try {
-      const items = ijazahCandidates.map((c) => ({
+      const items = editableCandidates.map((c) => ({
         studentId: c.student.STUDENT_ID,
         classId: c.student.CLASS_ID,
         diplomaNumber: (diplomaEdits[c.student.STUDENT_ID] ?? '').trim(),
@@ -1518,15 +1526,20 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
     return () => window.removeEventListener('afterprint', onAfterPrint);
   }, []);
 
+  const selectableIjazahCandidates = useMemo(
+    () => ijazahCandidates.filter((c) => c.student.STATUS !== 'SKORS'),
+    [ijazahCandidates]
+  );
+
   const allSelectedChecked =
-    ijazahCandidates.length > 0 &&
-    ijazahCandidates.every((c) => selectedPrintIds.has(c.student.STUDENT_ID));
+    selectableIjazahCandidates.length > 0 &&
+    selectableIjazahCandidates.every((c) => selectedPrintIds.has(c.student.STUDENT_ID));
 
   const toggleSelectAllIjazah = () => {
     if (allSelectedChecked) {
       setSelectedPrintIds(new Set());
     } else {
-      setSelectedPrintIds(new Set(ijazahCandidates.map((c) => c.student.STUDENT_ID)));
+      setSelectedPrintIds(new Set(selectableIjazahCandidates.map((c) => c.student.STUDENT_ID)));
     }
   };
 
@@ -2614,27 +2627,33 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                       const isAutoNonaktif =
                         dec.result === 'PINDAH' ||
                         (dec.result === 'LULUS' && dec.graduationPath === 'PINDAH');
-                      const effectiveRowStatus =
-                        isAutoNonaktif || (dec.result === 'BELUM' && s.STATUS === 'NONAKTIF')
-                          ? 'NONAKTIF'
-                          : 'AKTIF';
+                      const isSkors = s.STATUS === 'SKORS';
+                      const skorsTextClass = 'text-yellow-600 dark:text-yellow-400';
+                      const effectiveRowStatus = isSkors
+                        ? 'SKORS'
+                        : isAutoNonaktif || (dec.result === 'BELUM' && s.STATUS === 'NONAKTIF')
+                        ? 'NONAKTIF'
+                        : 'AKTIF';
                       const classesInSelectedTargetGrade = dec.targetGrade
                         ? targetClasses.filter(
                             (tc) => ((tc.GRADE || '').trim() || '-') === dec.targetGrade
                           )
                         : [];
                       return (
-                        <tr key={s.STUDENT_ID} className="hover:bg-[#f6f2e8]/60">
-                          <td className="px-3 py-2.5 text-center font-mono text-xs text-slate-500">
+                        <tr
+                          key={s.STUDENT_ID}
+                          className={isSkors ? 'bg-yellow-500/10 hover:bg-yellow-500/15' : 'hover:bg-[#f6f2e8]/60'}
+                        >
+                          <td className={`px-3 py-2.5 text-center font-mono text-xs ${isSkors ? skorsTextClass : 'text-slate-500'}`}>
                             {idx + 1}
                           </td>
-                          <td className="px-3 py-2.5 font-semibold text-slate-900">
+                          <td className={`px-3 py-2.5 font-semibold ${isSkors ? skorsTextClass : 'text-slate-900'}`}>
                             {toProperCase(s.NAME)}
                           </td>
-                          <td className="px-3 py-2.5 text-xs font-medium text-slate-700 whitespace-nowrap">
+                          <td className={`px-3 py-2.5 text-xs font-medium whitespace-nowrap ${isSkors ? skorsTextClass : 'text-slate-700'}`}>
                             {sourceClassName}
                           </td>
-                          <td className="px-3 py-2.5 text-right font-mono text-slate-900 tabular-nums">
+                          <td className={`px-3 py-2.5 text-right font-mono tabular-nums ${isSkors ? skorsTextClass : 'text-slate-900'}`}>
                             {sem1?.avg !== null && sem1?.avg !== undefined
                               ? formatScoreNumber(sem1.avg, db.SETTINGS.SCORE_ROUNDING, true)
                               : '-'}
@@ -2642,18 +2661,18 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                           <td className="px-3 py-2.5 text-center whitespace-nowrap">
                             {sem1?.predArab ? (
                               <div>
-                                <div className="font-arabic text-sm font-bold text-slate-900" dir="rtl">
+                                <div className={`font-arabic text-sm font-bold ${isSkors ? skorsTextClass : 'text-slate-900'}`} dir="rtl">
                                   {sem1.predArab}
                                 </div>
                                 {sem1.predIndo && (
-                                  <div className="text-[10px] text-slate-500">{sem1.predIndo}</div>
+                                  <div className={`text-[10px] ${isSkors ? skorsTextClass : 'text-slate-500'}`}>{sem1.predIndo}</div>
                                 )}
                               </div>
                             ) : (
                               <span className="text-xs text-slate-400">-</span>
                             )}
                           </td>
-                          <td className="px-3 py-2.5 text-right font-mono text-slate-900 tabular-nums">
+                          <td className={`px-3 py-2.5 text-right font-mono tabular-nums ${isSkors ? skorsTextClass : 'text-slate-900'}`}>
                             {sem2?.avg !== null && sem2?.avg !== undefined
                               ? formatScoreNumber(sem2.avg, db.SETTINGS.SCORE_ROUNDING, true)
                               : '-'}
@@ -2661,11 +2680,11 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                           <td className="px-3 py-2.5 text-center whitespace-nowrap">
                             {sem2?.predArab ? (
                               <div>
-                                <div className="font-arabic text-sm font-bold text-slate-900" dir="rtl">
+                                <div className={`font-arabic text-sm font-bold ${isSkors ? skorsTextClass : 'text-slate-900'}`} dir="rtl">
                                   {sem2.predArab}
                                 </div>
                                 {sem2.predIndo && (
-                                  <div className="text-[10px] text-slate-500">{sem2.predIndo}</div>
+                                  <div className={`text-[10px] ${isSkors ? skorsTextClass : 'text-slate-500'}`}>{sem2.predIndo}</div>
                                 )}
                               </div>
                             ) : (
@@ -2674,6 +2693,8 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                           </td>
                           <td className="px-3 py-2.5">
                             <select
+                              disabled={isSkors}
+                              title={isSkors ? 'Dibekukan karena siswa berstatus SKORS' : undefined}
                               value={dec.result}
                               onChange={(e) => {
                                 const nextRes = e.target.value as PromotionResult;
@@ -2708,7 +2729,11 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                                   },
                                 }));
                               }}
-                              className="rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900"
+                              className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold ${
+                                isSkors
+                                  ? 'cursor-not-allowed border-yellow-400/60 bg-yellow-500/10 text-yellow-600 dark:text-yellow-400'
+                                  : 'border-[#d9ceb4] bg-white text-slate-900'
+                              }`}
                             >
                               <option value="NAIK">NAIK KELAS</option>
                               <option value="TINGGAL">TINGGAL KELAS</option>
@@ -2722,12 +2747,22 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                               className={`inline-flex rounded px-2 py-0.5 text-[11px] font-bold ${
                                 effectiveRowStatus === 'NONAKTIF'
                                   ? 'bg-red-100 text-red-700'
+                                  : effectiveRowStatus === 'SKORS'
+                                  ? 'bg-yellow-500/20 text-yellow-700 dark:text-yellow-400'
                                   : 'bg-emerald-100 text-[#064e3b]'
                               }`}
                             >
-                              {effectiveRowStatus === 'NONAKTIF' ? 'NON AKTIF' : 'AKTIF'}
+                              {effectiveRowStatus === 'NONAKTIF'
+                                ? 'NON AKTIF'
+                                : effectiveRowStatus === 'SKORS'
+                                ? 'SKORS'
+                                : 'AKTIF'}
                             </span>
-                            {isAutoNonaktif ? (
+                            {isSkors ? (
+                              <div className="mt-0.5 text-[10px] font-semibold text-yellow-600 dark:text-yellow-400">
+                                Input &amp; proses dibekukan
+                              </div>
+                            ) : isAutoNonaktif ? (
                               <div className="mt-0.5 text-[10px] font-semibold text-red-700">
                                 Otomatis ({dec.result === 'LULUS' ? 'Lulus · Pindah' : 'Pindah'})
                               </div>
@@ -2742,7 +2777,11 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                             ) : null}
                           </td>
                           <td className="px-3 py-2.5">
-                            {dec.result === 'NAIK' || dec.result === 'TINGGAL' ? (
+                            {isSkors ? (
+                              <span className="text-xs font-semibold text-yellow-600 dark:text-yellow-400">
+                                Dibekukan (SKORS)
+                              </span>
+                            ) : dec.result === 'NAIK' || dec.result === 'TINGGAL' ? (
                               <div className="flex flex-wrap items-center gap-2">
                                 <select
                                   value={dec.targetGrade}
@@ -2889,6 +2928,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                               {dec.result === 'LULUS' ? (
                                 <input
                                   type="text"
+                                  disabled={isSkors}
                                   value={dec.diplomaNumber}
                                   onChange={(e) =>
                                     setDecisions((prev) => ({
@@ -2897,7 +2937,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                                     }))
                                   }
                                   placeholder="Contoh: SPM-2026-001"
-                                  className="w-44 rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                                  className="w-44 rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-[#064e3b] focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                                 />
                               ) : (
                                 <span className="text-xs text-slate-400">-</span>
@@ -3050,16 +3090,27 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                   ) : (
                     ijazahCandidates.map(({ student: s, className, enrollment }) => {
                       const isPreviewed = s.STUDENT_ID === previewStudentId;
+                      const isSkors = s.STATUS === 'SKORS';
+                      const skorsTextClass = 'text-yellow-600 dark:text-yellow-400';
                       return (
                         <tr
                           key={s.STUDENT_ID}
-                          className={isPreviewed ? 'bg-emerald-50/70' : 'hover:bg-[#f6f2e8]/40'}
+                          className={
+                            isSkors
+                              ? 'bg-yellow-500/10 hover:bg-yellow-500/15'
+                              : isPreviewed
+                              ? 'bg-emerald-50/70'
+                              : 'hover:bg-[#f6f2e8]/40'
+                          }
                         >
                           <td className="px-3 py-2 text-center">
                             <input
                               type="checkbox"
-                              checked={selectedPrintIds.has(s.STUDENT_ID)}
+                              disabled={isSkors}
+                              title={isSkors ? 'Dibekukan karena siswa berstatus SKORS' : undefined}
+                              checked={!isSkors && selectedPrintIds.has(s.STUDENT_ID)}
                               onChange={(e) => {
+                                if (isSkors) return;
                                 setSelectedPrintIds((prev) => {
                                   const next = new Set(prev);
                                   if (e.target.checked) next.add(s.STUDENT_ID);
@@ -3067,27 +3118,34 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                                   return next;
                                 });
                               }}
-                              className="h-3.5 w-3.5 accent-[#064e3b]"
+                              className="h-3.5 w-3.5 accent-[#064e3b] disabled:cursor-not-allowed disabled:opacity-45"
                             />
                           </td>
-                          <td className="px-3 py-2 font-mono text-slate-700">
+                          <td className={`px-3 py-2 font-mono ${isSkors ? skorsTextClass : 'text-slate-700'}`}>
                             {s.NIS || '-'} / {s.NISN || '-'}
                           </td>
-                          <td className="px-3 py-2 font-semibold text-slate-900">
+                          <td className={`px-3 py-2 font-semibold ${isSkors ? skorsTextClass : 'text-slate-900'}`}>
                             {s.NAME}
-                            {enrollment?.PROMOTION_RESULT === 'LULUS' && (
+                            {isSkors && (
+                              <span className="ml-2 rounded bg-yellow-500/20 px-1.5 py-0.5 text-[10px] font-bold text-yellow-700 dark:text-yellow-400">
+                                SKORS (Dibekukan)
+                              </span>
+                            )}
+                            {!isSkors && enrollment?.PROMOTION_RESULT === 'LULUS' && (
                               <span className="ml-2 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-[#064e3b]">
                                 LULUS
                               </span>
                             )}
                           </td>
-                          <td className="px-3 py-2 text-slate-700">{className}</td>
-                          <td className="px-3 py-2 font-mono text-slate-600">
+                          <td className={`px-3 py-2 ${isSkors ? skorsTextClass : 'text-slate-700'}`}>{className}</td>
+                          <td className={`px-3 py-2 font-mono ${isSkors ? skorsTextClass : 'text-slate-600'}`}>
                             {ijazahDateOverride || s.STATUS_DATE || '-'}
                           </td>
                           <td className="px-3 py-2">
                             <input
                               type="text"
+                              disabled={isSkors}
+                              title={isSkors ? 'Input dibekukan karena siswa berstatus SKORS' : undefined}
                               value={diplomaEdits[s.STUDENT_ID] ?? ''}
                               onChange={(e) =>
                                 setDiplomaEdits((prev) => ({
@@ -3095,8 +3153,12 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                                   [s.STUDENT_ID]: e.target.value,
                                 }))
                               }
-                              placeholder="Isi No. Ijazah..."
-                              className="w-44 rounded border border-[#d9ceb4] bg-white px-2 py-1 font-mono text-xs text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                              placeholder={isSkors ? 'Dibekukan (SKORS)' : 'Isi No. Ijazah...'}
+                              className={`w-44 rounded border px-2 py-1 font-mono text-xs focus:outline-none ${
+                                isSkors
+                                  ? 'cursor-not-allowed border-yellow-400/60 bg-yellow-500/10 text-yellow-600 placeholder:text-yellow-600/70 dark:text-yellow-400 dark:placeholder:text-yellow-400/70'
+                                  : 'border-[#d9ceb4] bg-white text-slate-900 focus:border-[#064e3b]'
+                              }`}
                             />
                           </td>
                           <td className="px-3 py-2 text-right">

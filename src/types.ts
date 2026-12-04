@@ -1,7 +1,7 @@
-export type UserRole = 'ADMIN' | 'WALI_KELAS' | 'GURU' | 'KEPALA_SEKOLAH';
+export type UserRole = 'ADMIN' | 'WALI_KELAS' | 'GURU' | 'KEPALA_SEKOLAH' | 'PUBLIK';
 export type SchoolLevel = 'WUSTHA' | 'ULYA' | "'ALY";
 export type Gender = 'L' | 'P';
-export type StudentStatus = 'AKTIF' | 'NONAKTIF';
+export type StudentStatus = 'AKTIF' | 'NONAKTIF' | 'SKORS';
 export type WaliMode = 'AYAH' | 'IBU' | 'ORANG_TUA_LAIN' | 'ORANG_TUA' | 'MANUAL';
 export type RankBasis = 'TOTAL' | 'AVERAGE';
 export type ScoreRoundingMode = 'ROUND' | 'DECIMAL';
@@ -71,6 +71,13 @@ export interface IjazahTemplateConfig {
   fields: Record<string, IjazahFieldConfig>;
 }
 
+export interface SupportLink {
+  id: string;
+  label: string;
+  url: string;
+  description?: string;
+}
+
 export interface SchoolSettings {
   SCHOOL_NAME: string;
   SCHOOL_LEVEL: SchoolLevel;
@@ -101,6 +108,7 @@ export interface SchoolSettings {
   GRADE_CATEGORIES: GradeCategory[];
   SYAKHSIYAH_CATEGORIES: PredicateOption[];
   EXTRA_CATEGORIES: PredicateOption[];
+  SUPPORT_LINKS?: SupportLink[];
   APPS_SCRIPT_WEBHOOK_URL: string;
   APPS_SCRIPT_SYNC_KEY: string;
   GOOGLE_SHEET_NAME: string;

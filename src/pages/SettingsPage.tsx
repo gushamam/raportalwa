@@ -1,10 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowDown,
+  ArrowUp,
   CloudDownload,
   CloudUpload,
   Copy,
   Download,
+  ExternalLink,
+  Globe,
+  Link2,
   Lock,
   Plus,
   Save,
@@ -26,6 +31,7 @@ import type {
   SchoolSettings,
   ScoreRoundingMode,
   ScoreScaleMode,
+  SupportLink,
 } from '../types';
 import { apiFetch, clearSheetsSyncBackup } from '../utils/api';
 import {
@@ -35,6 +41,7 @@ import {
 } from '../utils/appsScriptTemplates';
 import { formatDateTimeDDMMYYYY } from '../utils/date';
 import { exportFullDatabaseWorkbook, parseFullDatabaseWorkbook } from '../utils/excel';
+import { normalizeSupportLinkUrl } from '../utils/links';
 import {
   convertGradeCategoriesForScale,
   convertScore,
@@ -76,10 +83,11 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   onRefresh,
   onToast,
 }) => {
-  const [tab, setTab] = useState<'school' | 'grading' | 'sync' | 'cleanup'>('school');
+  const [tab, setTab] = useState<'school' | 'grading' | 'links' | 'sync' | 'cleanup'>('school');
   const [form, setForm] = useState<SchoolSettings>(() => ({
     ...db.SETTINGS,
     ASSESSMENT_CATEGORIES: normalizeAssessmentCategories(db.SETTINGS),
+    SUPPORT_LINKS: Array.isArray(db.SETTINGS.SUPPORT_LINKS) ? db.SETTINGS.SUPPORT_LINKS : [],
   }));
   const [saving, setSaving] = useState(false);
   const [syncing, setSyncing] = useState(false);
@@ -405,6 +413,33 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       onToast('error', 'Nilai Asli Max harus lebih besar dari Nilai Asli Min.');
       return;
     }
+    const supportLinks = Array.isArray(form.SUPPORT_LINKS) ? form.SUPPORT_LINKS : [];
+    const validatedSupportLinks: SupportLink[] = [];
+    const seenLinkIds = new Set<string>();
+    for (let i = 0; i < supportLinks.length; i++) {
+      const item = supportLinks[i];
+      const label = String(item?.label || '').trim();
+      const rawUrl = String(item?.url || '').trim();
+      const description = String(item?.description || '').trim();
+      if (!label && !rawUrl && !description) continue;
+      if (!label) {
+        onToast('error', `Nama website/aplikasi pada Link Pendukung baris ke-${i + 1} wajib diisi.`);
+        return;
+      }
+      const safeUrl = normalizeSupportLinkUrl(rawUrl);
+      if (!safeUrl) {
+        onToast(
+          'error',
+          `URL pada link "${label}" tidak valid. Masukkan alamat website http:// atau https:// yang benar.`
+        );
+        return;
+      }
+      const baseId = String(item?.id || `LNK_${i + 1}`).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 32) || `LNK_${i + 1}`;
+      const id = seenLinkIds.has(baseId) ? `${baseId.slice(0, 26)}_${i + 1}` : baseId;
+      seenLinkIds.add(id);
+      validatedSupportLinks.push({ id, label, url: safeUrl, description });
+    }
+
     setSaving(true);
     try {
       const cleanPredicates = (list: typeof form.SYAKHSIYAH_CATEGORIES) => {
@@ -425,6 +460,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           db.SETTINGS.REPORT_SIGNATURE_OPTION || form.REPORT_SIGNATURE_OPTION || 'WALI_KELAS',
         SYAKHSIYAH_CATEGORIES: cleanPredicates(form.SYAKHSIYAH_CATEGORIES),
         EXTRA_CATEGORIES: cleanPredicates(form.EXTRA_CATEGORIES),
+        SUPPORT_LINKS: validatedSupportLinks,
         ASSESSMENT_CATEGORIES: assessmentCategories.map((c) => ({
           ...c,
           name: c.id === 'PAS' ? 'PAS' : c.name.trim(),
@@ -438,6 +474,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         method: 'PUT',
         body: JSON.stringify(payloadToSave),
       });
+      setForm((prev) => ({ ...prev, SUPPORT_LINKS: validatedSupportLinks }));
       await onRefresh();
       onToast('success', 'Pengaturan berhasil disimpan.');
     } catch (err) {
@@ -445,6 +482,52 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
     } finally {
       setSaving(false);
     }
+  };
+
+  const supportLinksList = Array.isArray(form.SUPPORT_LINKS) ? form.SUPPORT_LINKS : [];
+
+  const handleAddSupportLink = () => {
+    if (supportLinksList.length >= 50) {
+      onToast('error', 'Maksimal 50 link pendukung dapat ditambahkan.');
+      return;
+    }
+    const newId = `LNK_${Date.now().toString(36).toUpperCase()}_${supportLinksList.length + 1}`;
+    setForm((prev) => ({
+      ...prev,
+      SUPPORT_LINKS: [
+        ...(Array.isArray(prev.SUPPORT_LINKS) ? prev.SUPPORT_LINKS : []),
+        { id: newId, label: '', url: '', description: '' },
+      ],
+    }));
+  };
+
+  const handleUpdateSupportLink = (idx: number, patch: Partial<SupportLink>) => {
+    setForm((prev) => {
+      const current = Array.isArray(prev.SUPPORT_LINKS) ? [...prev.SUPPORT_LINKS] : [];
+      if (!current[idx]) return prev;
+      current[idx] = { ...current[idx], ...patch };
+      return { ...prev, SUPPORT_LINKS: current };
+    });
+  };
+
+  const handleMoveSupportLink = (idx: number, direction: -1 | 1) => {
+    setForm((prev) => {
+      const current = Array.isArray(prev.SUPPORT_LINKS) ? [...prev.SUPPORT_LINKS] : [];
+      const target = idx + direction;
+      if (target < 0 || target >= current.length) return prev;
+      const [moved] = current.splice(idx, 1);
+      current.splice(target, 0, moved);
+      return { ...prev, SUPPORT_LINKS: current };
+    });
+  };
+
+  const handleDeleteSupportLink = (idx: number) => {
+    setForm((prev) => ({
+      ...prev,
+      SUPPORT_LINKS: (Array.isArray(prev.SUPPORT_LINKS) ? prev.SUPPORT_LINKS : []).filter(
+        (_, i) => i !== idx
+      ),
+    }));
   };
 
   const handlePush = async () => {
@@ -577,8 +660,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           tabs={[
             { id: 'school', label: '1. Pengaturan Sekolah' },
             { id: 'grading', label: '2. Pengaturan Nilai' },
-            { id: 'sync', label: '3. Google Drive & Script' },
-            { id: 'cleanup', label: '4. Hapus Data per Tahun Ajaran', danger: true },
+            { id: 'links', label: '3. Link Pendukung' },
+            { id: 'sync', label: '4. Google Drive & Script' },
+            { id: 'cleanup', label: '5. Hapus Data per Tahun Ajaran', danger: true },
           ]}
         />
 
@@ -1336,7 +1420,175 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         </div>
       )}
 
-      {/* TAB 3: Google Drive & Script (Gratis Tanpa Billing) */}
+      {/* TAB 3: Link Pendukung */}
+      {tab === 'links' && (
+        <div className="space-y-4 rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#d4af37]/50 bg-amber-50 text-[#064e3b]">
+                <Link2 className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  Link Pendukung (Website &amp; Aplikasi Terkait)
+                </h3>
+                <p className="mt-0.5 text-xs text-slate-600">
+                  Tambahkan alamat website resmi pesantren, portal pendaftaran, media belajar, atau aplikasi pendukung lainnya. Daftar ini tampil langsung pada tombol dropdown <strong>&ldquo;Link&rdquo;</strong> di Dashboard.
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleAddSupportLink}
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-purple-600 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-purple-700"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Tambah Link</span>
+            </button>
+          </div>
+
+          {supportLinksList.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-[#d9ceb4] bg-white/80 px-6 py-10 text-center">
+              <Globe className="mx-auto h-8 w-8 text-slate-400" />
+              <p className="mt-2 text-sm font-semibold text-slate-800">
+                Belum ada link pendukung yang ditambahkan
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                Klik tombol <strong>Tambah Link</strong> untuk menambahkan website atau aplikasi pendukung sekolah.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {supportLinksList.map((link, idx) => {
+                const rawUrl = String(link.url || '').trim();
+                const previewSafeUrl = normalizeSupportLinkUrl(rawUrl);
+                const hasUrlError = Boolean(rawUrl) && !previewSafeUrl;
+                return (
+                  <div
+                    key={link.id || idx}
+                    className="rounded-xl border border-[#e6dcc6] bg-white p-4 shadow-xs"
+                  >
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+                      <span className="font-mono text-xs font-bold text-[#064e3b]">
+                        Link #{idx + 1}
+                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {previewSafeUrl && (
+                          <a
+                            href={previewSafeUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-[#d9ceb4] bg-[#f6f2e8] px-2.5 py-1 text-[11px] font-semibold text-[#064e3b] hover:bg-amber-50"
+                          >
+                            <ExternalLink className="h-3 w-3" />
+                            <span>Uji Buka</span>
+                          </a>
+                        )}
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() => handleMoveSupportLink(idx, -1)}
+                          title="Pindah ke atas"
+                          className="rounded-lg border border-[#d9ceb4] bg-white p-1 text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+                        >
+                          <ArrowUp className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === supportLinksList.length - 1}
+                          onClick={() => handleMoveSupportLink(idx, 1)}
+                          title="Pindah ke bawah"
+                          className="rounded-lg border border-[#d9ceb4] bg-white p-1 text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+                        >
+                          <ArrowDown className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteSupportLink(idx)}
+                          title="Hapus link"
+                          className="rounded-lg border border-red-200 bg-white p-1 text-red-600 hover:bg-red-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
+                      <div className="md:col-span-4">
+                        <label className="mb-1 block text-xs font-semibold text-slate-700">
+                          Nama Website / Aplikasi *
+                        </label>
+                        <input
+                          value={link.label}
+                          maxLength={80}
+                          onChange={(e) =>
+                            handleUpdateSupportLink(idx, { label: e.target.value })
+                          }
+                          placeholder="Contoh: Portal Resmi Pesantren"
+                          className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900"
+                        />
+                      </div>
+                      <div className="md:col-span-5">
+                        <label className="mb-1 block text-xs font-semibold text-slate-700">
+                          Alamat URL (http / https) *
+                        </label>
+                        <input
+                          value={link.url}
+                          maxLength={500}
+                          onChange={(e) =>
+                            handleUpdateSupportLink(idx, { url: e.target.value })
+                          }
+                          placeholder="https://contoh.sch.id"
+                          className={`w-full rounded-lg border bg-white px-3 py-2 font-mono text-xs text-slate-900 ${
+                            hasUrlError ? 'border-red-400 focus:border-red-500' : 'border-[#d9ceb4]'
+                          }`}
+                        />
+                        {hasUrlError && (
+                          <p className="mt-1 text-[11px] font-medium text-red-600">
+                            URL tidak valid. Gunakan domain lengkap seperti https://domain.id
+                          </p>
+                        )}
+                      </div>
+                      <div className="md:col-span-3">
+                        <label className="mb-1 block text-xs font-semibold text-slate-700">
+                          Keterangan (Opsional)
+                        </label>
+                        <input
+                          value={link.description || ''}
+                          maxLength={160}
+                          onChange={(e) =>
+                            handleUpdateSupportLink(idx, { description: e.target.value })
+                          }
+                          placeholder="PPDB / Perpustakaan"
+                          className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-xs text-slate-900"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e6dcc6] pt-4">
+            <span className="text-xs text-slate-600">
+              Total tersusun: <strong className="font-mono">{supportLinksList.length}</strong> / 50 link pendukung
+            </span>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => handleSaveSettings()}
+              className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-blue-700 disabled:opacity-60"
+            >
+              <Save className="h-4 w-4" />
+              <span>{saving ? 'Menyimpan...' : 'Simpan Link Pendukung'}</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: Google Drive & Script (Gratis Tanpa Billing) */}
       {tab === 'sync' && (
         <div className="space-y-6">
           {/* Webhook Sync Panel */}

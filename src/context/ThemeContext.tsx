@@ -38,11 +38,11 @@ export const THEME_OPTIONS: ThemeOptionMeta[] = [
   },
   {
     id: 'midnight-astral',
-    name: 'Midnight Astral',
-    shortName: 'Midnight Astral',
+    name: 'Midnight Amber',
+    shortName: 'Amber',
     subtitle: '',
-    badge: 'Deep Space',
-    swatches: ['#04091a', '#4338ca', '#38bdf8'],
+    badge: 'Dark Amber',
+    swatches: ['#140d04', '#b45309', '#f59e0b'],
   },
 ];
 

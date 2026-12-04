@@ -53,15 +53,15 @@ export const TabContentReveal: React.FC<TabContentRevealProps> = ({
   const beamDuration = Math.max(0.16, Number((0.44 / safeSpeed).toFixed(3)));
 
   const beamGradient = isAstral
-    ? 'linear-gradient(180deg, transparent 0%, rgba(99, 102, 241, 0.12) 38%, rgba(56, 189, 248, 0.38) 84%, rgba(125, 211, 252, 0.65) 100%)'
+    ? 'linear-gradient(180deg, transparent 0%, rgba(217, 119, 6, 0.14) 38%, rgba(245, 158, 11, 0.40) 84%, rgba(253, 224, 71, 0.65) 100%)'
     : 'linear-gradient(180deg, transparent 0%, rgba(16, 185, 129, 0.12) 38%, rgba(52, 211, 153, 0.38) 84%, rgba(94, 234, 212, 0.65) 100%)';
 
   const scanlineGradient = isAstral
-    ? 'linear-gradient(90deg, transparent 0%, rgba(129, 140, 248, 0.85) 18%, rgba(56, 189, 248, 1) 50%, rgba(129, 140, 248, 0.85) 82%, transparent 100%)'
+    ? 'linear-gradient(90deg, transparent 0%, rgba(245, 158, 11, 0.85) 18%, rgba(252, 211, 77, 1) 50%, rgba(245, 158, 11, 0.85) 82%, transparent 100%)'
     : 'linear-gradient(90deg, transparent 0%, rgba(52, 211, 153, 0.85) 18%, rgba(94, 234, 212, 1) 50%, rgba(52, 211, 153, 0.85) 82%, transparent 100%)';
 
   const scanlineGlow = isAstral
-    ? '0 0 14px 2px rgba(56, 189, 248, 0.75), 0 0 28px 4px rgba(129, 140, 248, 0.38)'
+    ? '0 0 14px 2px rgba(245, 158, 11, 0.78), 0 0 28px 4px rgba(251, 191, 36, 0.38)'
     : '0 0 14px 2px rgba(52, 211, 153, 0.75), 0 0 28px 4px rgba(94, 234, 212, 0.38)';
 
   const beamKey = isPageRoot ? `beam-${activeKey}-${scanlineReplayNonce}` : `beam-${activeKey}`;

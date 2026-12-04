@@ -5,12 +5,14 @@ import {
   Cloud,
   Eye,
   EyeOff,
+  Globe,
   KeyRound,
   LogIn,
   LogOut,
 } from 'lucide-react';
 import {
   FIREBASE_PROJECT_ID,
+  signInPublicAccess,
   signInWithGoogle,
   signInWithStaffPassword,
   signOutGoogle,
@@ -96,6 +98,27 @@ export const LoginPage: React.FC<LoginPageProps> = ({
     }
   };
 
+  const handlePublicSignIn = async () => {
+    setLoading(true);
+    setPasswordConfigNotice(false);
+    try {
+      await signInPublicAccess();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal masuk ke mode Publik';
+      if (msg.includes('operation-not-allowed')) {
+        setPasswordConfigNotice(true);
+        onToast(
+          'error',
+          'Akses Publik memerlukan metode Anonymous atau Email/Password diaktifkan di Firebase Console.'
+        );
+      } else {
+        onToast('error', msg);
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleSwitchAccount = async () => {
     setLoading(true);
     try {
@@ -113,7 +136,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
   const headerGradient =
     theme === 'midnight-astral'
-      ? 'linear-gradient(145deg, #0b1636 0%, #172554 55%, #091229 100%)'
+      ? 'linear-gradient(145deg, #451a03 0%, #78350f 55%, #271203 100%)'
       : theme === 'emerald-cyber'
       ? 'linear-gradient(145deg, #064e3b 0%, #043226 55%, #021a14 100%)'
       : theme === 'emerald-lumina'
@@ -122,7 +145,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
   const ambientBg =
     theme === 'midnight-astral'
-      ? 'radial-gradient(circle at 22% 18%, rgba(56,189,248,0.28), transparent 48%), radial-gradient(circle at 80% 80%, rgba(99,102,241,0.30), transparent 55%)'
+      ? 'radial-gradient(circle at 22% 18%, rgba(245,158,11,0.28), transparent 48%), radial-gradient(circle at 80% 80%, rgba(217,119,6,0.28), transparent 55%)'
       : theme === 'emerald-cyber'
       ? 'radial-gradient(circle at 22% 18%, rgba(52,211,153,0.26), transparent 48%), radial-gradient(circle at 80% 80%, rgba(45,212,191,0.20), transparent 55%)'
       : theme === 'emerald-lumina'
@@ -302,11 +325,34 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   </form>
                 )}
               </TabContentReveal>
+
+              <div className="relative pt-1">
+                <div className="flex items-center gap-3 pb-3">
+                  <div className="h-px flex-1 bg-[#e6dcc6]" />
+                  <span className="text-[11px] font-medium text-slate-500">
+                    atau akses tanpa email &amp; password
+                  </span>
+                  <div className="h-px flex-1 bg-[#e6dcc6]" />
+                </div>
+
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={handlePublicSignIn}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#d4af37]/60 bg-amber-50/70 py-2.5 text-xs font-bold text-[#064e3b] transition-colors hover:bg-amber-100/80 disabled:opacity-60"
+                >
+                  <Globe className="h-4 w-4 shrink-0" />
+                  <span>{loading ? 'Membuka Akses Publik...' : 'Masuk sebagai Publik (Tanpa Email/Password)'}</span>
+                </button>
+                <p className="mt-1.5 text-center text-[11px] text-slate-500">
+                  Hanya dapat melihat Dashboard, Data Siswa, dan Data Kelas.
+                </p>
+              </div>
             </>
           )}
 
           <p className="text-center text-xs text-slate-500">
-            Mendukung Multi-Role: Admin, Wali Kelas, Guru, Kepala Sekolah
+            Mendukung Multi-Role: Admin, Wali Kelas, Guru, Kepala Sekolah, Publik
           </p>
         </div>
       </SpotlightCard>

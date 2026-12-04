@@ -47,7 +47,7 @@ export const ScanlineSpeedButton: React.FC<ScanlineSpeedButtonProps> = ({
     return null;
   }
 
-  const iconColorClass = isAstral ? 'text-sky-400' : 'text-emerald-400';
+  const iconColorClass = isAstral ? 'text-amber-400' : 'text-emerald-400';
 
   const durationMs = Math.round((0.44 / Math.max(0.3, scanlineSpeed)) * 1000);
   const previewDuration = Math.max(0.16, Number((0.44 / Math.max(0.3, scanlineSpeed)).toFixed(3)));
@@ -64,10 +64,10 @@ export const ScanlineSpeedButton: React.FC<ScanlineSpeedButtonProps> = ({
   };
 
   const previewBeamGradient = isAstral
-    ? 'linear-gradient(180deg, transparent 0%, rgba(99, 102, 241, 0.16) 40%, rgba(56, 189, 248, 0.52) 90%, rgba(125, 211, 252, 0.85) 100%)'
+    ? 'linear-gradient(180deg, transparent 0%, rgba(217, 119, 6, 0.16) 40%, rgba(245, 158, 11, 0.52) 90%, rgba(253, 224, 71, 0.85) 100%)'
     : 'linear-gradient(180deg, transparent 0%, rgba(16, 185, 129, 0.16) 40%, rgba(52, 211, 153, 0.52) 90%, rgba(94, 234, 212, 0.85) 100%)';
 
-  const previewLineColor = isAstral ? '#38bdf8' : '#34d399';
+  const previewLineColor = isAstral ? '#f59e0b' : '#34d399';
 
   return (
     <div ref={containerRef} className={`relative ${className}`}>
@@ -124,7 +124,7 @@ export const ScanlineSpeedButton: React.FC<ScanlineSpeedButtonProps> = ({
                   className={`flex flex-col items-center justify-center rounded-xl border px-1.5 py-2 text-center transition-all ${
                     active
                       ? isAstral
-                        ? 'border-sky-400/70 bg-sky-500/25 text-sky-100 shadow-sm'
+                        ? 'border-amber-400/70 bg-amber-500/25 text-amber-100 shadow-sm'
                         : 'border-emerald-400/70 bg-emerald-500/25 text-emerald-50 shadow-sm'
                       : 'border-[#e6dcc6] bg-white/80 text-slate-700 hover:border-[#064e3b]/50 hover:bg-white'
                   }`}
@@ -164,7 +164,7 @@ export const ScanlineSpeedButton: React.FC<ScanlineSpeedButtonProps> = ({
               onKeyUp={handleReplay}
               aria-label="Slider kecepatan sapuan scanline"
               className={`h-2 w-full cursor-pointer !border-0 !bg-transparent !p-0 ${
-                isAstral ? 'accent-sky-400' : 'accent-emerald-400'
+                isAstral ? 'accent-amber-400' : 'accent-emerald-400'
               }`}
             />
 

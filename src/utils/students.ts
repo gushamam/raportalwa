@@ -398,12 +398,26 @@ export function resolveStudentsForYear(
         ? ''
         : getInactiveReasonLabel(enr) || enr.PROMOTION_RESULT || effectiveReason;
 
+      const isSkors =
+        !effectiveInactive &&
+        (enr.STATUS === 'SKORS' || (workingYear === activeYear && s.STATUS === 'SKORS'));
+      const resolvedStatus: StudentStatus = effectiveInactive
+        ? 'NONAKTIF'
+        : isSkors
+        ? 'SKORS'
+        : 'AKTIF';
+      const resolvedStatusDate = effectiveInactive
+        ? effectiveStatusDate || s.STATUS_DATE || ''
+        : isSkors
+        ? enr.STATUS_DATE || (workingYear === activeYear ? s.STATUS_DATE : '') || ''
+        : '';
+
       return {
         ...s,
         ENTRY_YEAR: entryYear || s.ENTRY_YEAR || '',
         CLASS_ID: normalizeClassId(enr.CLASS_ID),
-        STATUS: effectiveInactive ? ('NONAKTIF' as StudentStatus) : ('AKTIF' as StudentStatus),
-        STATUS_DATE: effectiveInactive ? (effectiveStatusDate || s.STATUS_DATE || '') : '',
+        STATUS: resolvedStatus,
+        STATUS_DATE: resolvedStatusDate,
         inWorkingYear: true,
         promotionResult: promoLabel,
       };
@@ -419,13 +433,22 @@ export function resolveStudentsForYear(
       compareAcademicYears(workingYear, activeYear) >= 0 &&
       s.STATUS === 'NONAKTIF';
     const isInactive = effectiveInactive || legacyGlobalInactive;
+    const isLegacySkors = !isInactive && isLegacyUnenrolled && inWorkingYear && s.STATUS === 'SKORS';
 
     return {
       ...s,
       ENTRY_YEAR: entryYear || s.ENTRY_YEAR || '',
       CLASS_ID: inWorkingYear ? normalizeClassId(s.CLASS_ID) : '',
-      STATUS: isInactive ? ('NONAKTIF' as StudentStatus) : ('AKTIF' as StudentStatus),
-      STATUS_DATE: isInactive ? (effectiveStatusDate || s.STATUS_DATE || '') : '',
+      STATUS: isInactive
+        ? ('NONAKTIF' as StudentStatus)
+        : isLegacySkors
+        ? ('SKORS' as StudentStatus)
+        : ('AKTIF' as StudentStatus),
+      STATUS_DATE: isInactive
+        ? effectiveStatusDate || s.STATUS_DATE || ''
+        : isLegacySkors
+        ? s.STATUS_DATE || ''
+        : '',
       inWorkingYear,
       promotionResult: effectiveReason,
     };

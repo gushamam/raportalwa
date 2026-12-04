@@ -39,21 +39,21 @@ export const NAV_ITEMS: NavItem[] = [
     id: 'dashboard',
     label: 'Dashboard',
     icon: LayoutDashboard,
-    roles: ['ADMIN', 'WALI_KELAS', 'GURU', 'KEPALA_SEKOLAH'],
+    roles: ['ADMIN', 'WALI_KELAS', 'GURU', 'KEPALA_SEKOLAH', 'PUBLIK'],
     group: 'Utama',
   },
   {
     id: 'students',
     label: 'Data Siswa',
     icon: Users,
-    roles: ['ADMIN', 'WALI_KELAS', 'GURU', 'KEPALA_SEKOLAH'],
+    roles: ['ADMIN', 'WALI_KELAS', 'GURU', 'KEPALA_SEKOLAH', 'PUBLIK'],
     group: 'Utama',
   },
   {
     id: 'classes',
     label: 'Data Kelas',
     icon: School,
-    roles: ['ADMIN', 'WALI_KELAS', 'GURU', 'KEPALA_SEKOLAH'],
+    roles: ['ADMIN', 'WALI_KELAS', 'GURU', 'KEPALA_SEKOLAH', 'PUBLIK'],
     group: 'Utama',
   },
   {
@@ -179,6 +179,7 @@ export const Layout: React.FC<LayoutProps> = ({
     WALI_KELAS: 'Wali Kelas',
     GURU: 'Guru Mapel',
     KEPALA_SEKOLAH: 'Kepala Sekolah',
+    PUBLIK: 'Publik (Hanya Lihat)',
   };
 
   // Theme-specific sidebar & header tokens
@@ -186,7 +187,7 @@ export const Layout: React.FC<LayoutProps> = ({
 
   const sidebarShellClass =
     theme === 'midnight-astral'
-      ? 'border-r border-sky-400/30 bg-gradient-to-b from-[#070f26]/95 via-[#091536]/92 to-[#040917]/96 shadow-[4px_0_32px_rgba(56,189,248,0.12)] backdrop-blur-2xl'
+      ? 'border-r border-amber-400/30 bg-gradient-to-b from-[#1f1306]/95 via-[#180f04]/92 to-[#100902]/96 shadow-[4px_0_32px_rgba(245,158,11,0.12)] backdrop-blur-2xl'
       : theme === 'emerald-cyber'
       ? 'border-r border-emerald-400/30 bg-gradient-to-b from-[#04241b]/90 via-[#031c15]/88 to-[#02120e]/94 shadow-[4px_0_30px_rgba(16,185,129,0.16)] backdrop-blur-2xl'
       : isLumina
@@ -195,7 +196,7 @@ export const Layout: React.FC<LayoutProps> = ({
 
   const navDividerBorder =
     theme === 'midnight-astral'
-      ? 'border-sky-400/25'
+      ? 'border-amber-400/25'
       : theme === 'emerald-cyber'
       ? 'border-emerald-400/25'
       : isLumina
@@ -204,7 +205,7 @@ export const Layout: React.FC<LayoutProps> = ({
 
   const navButtonActive =
     theme === 'midnight-astral'
-      ? 'border-sky-300/75 bg-gradient-to-r from-sky-400/95 to-indigo-400/95 font-bold text-[#030712] shadow-[0_6px_22px_rgba(56,189,248,0.32)]'
+      ? 'border-amber-300/80 bg-gradient-to-r from-amber-400/95 to-yellow-400/90 font-bold text-[#1c1003] shadow-[0_6px_22px_rgba(245,158,11,0.34)]'
       : theme === 'emerald-cyber'
       ? 'border-emerald-300/80 bg-gradient-to-r from-emerald-400/95 to-teal-300/90 font-bold text-[#022c22] shadow-[0_6px_22px_rgba(52,211,153,0.30)]'
       : isLumina
@@ -213,7 +214,7 @@ export const Layout: React.FC<LayoutProps> = ({
 
   const navButtonIdle =
     theme === 'midnight-astral'
-      ? 'border-sky-400/20 bg-white/[0.04] text-slate-200 hover:translate-x-1 hover:bg-sky-400/10 hover:text-white hover:shadow-[0_4px_16px_rgba(56,189,248,0.18)]'
+      ? 'border-amber-400/20 bg-white/[0.04] text-amber-50/90 hover:translate-x-1 hover:bg-amber-400/10 hover:text-white hover:shadow-[0_4px_16px_rgba(245,158,11,0.18)]'
       : theme === 'emerald-cyber'
       ? 'border-emerald-400/20 bg-white/[0.04] text-emerald-50/90 hover:translate-x-1 hover:bg-emerald-400/10 hover:text-white hover:shadow-[0_4px_16px_rgba(52,211,153,0.18)]'
       : isLumina
@@ -222,7 +223,7 @@ export const Layout: React.FC<LayoutProps> = ({
 
   const headerShellClass =
     theme === 'midnight-astral'
-      ? 'border-b border-sky-400/35 bg-[#060d22]/85 backdrop-blur-xl shadow-[0_4px_24px_rgba(3,7,18,0.45)]'
+      ? 'border-b border-amber-400/35 bg-[#160d04]/85 backdrop-blur-xl shadow-[0_4px_24px_rgba(17,11,4,0.50)]'
       : theme === 'emerald-cyber'
       ? 'border-b border-emerald-400/35 bg-[#031914]/82 backdrop-blur-xl shadow-[0_4px_24px_rgba(2,18,14,0.42)]'
       : isLumina
@@ -236,7 +237,7 @@ export const Layout: React.FC<LayoutProps> = ({
         aria-hidden="true"
         className={`pointer-events-none absolute -top-20 -left-16 h-56 w-56 rounded-full blur-3xl ${
           theme === 'midnight-astral'
-            ? 'bg-sky-400/15'
+            ? 'bg-amber-400/15'
             : theme === 'emerald-cyber'
             ? 'bg-emerald-400/20'
             : isLumina
@@ -248,7 +249,7 @@ export const Layout: React.FC<LayoutProps> = ({
         aria-hidden="true"
         className={`pointer-events-none absolute bottom-10 -right-16 h-48 w-48 rounded-full blur-3xl ${
           theme === 'midnight-astral'
-            ? 'bg-indigo-500/20'
+            ? 'bg-amber-600/20'
             : theme === 'emerald-cyber'
             ? 'bg-teal-300/15'
             : isLumina
@@ -275,7 +276,7 @@ export const Layout: React.FC<LayoutProps> = ({
             <p
               className={`truncate text-[11px] font-semibold ${
                 theme === 'midnight-astral'
-                  ? 'text-sky-300'
+                  ? 'text-amber-300'
                   : theme === 'emerald-cyber'
                   ? 'text-emerald-300'
                   : isLumina
@@ -293,7 +294,7 @@ export const Layout: React.FC<LayoutProps> = ({
             onClick={() => setCollapsed((c) => !c)}
             className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border backdrop-blur-sm transition-all duration-200 ease-out hover:scale-105 active:scale-95 ${
               theme === 'midnight-astral'
-                ? 'border-sky-400/45 bg-white/[0.08] text-white hover:border-sky-300 hover:bg-white/[0.18]'
+                ? 'border-amber-400/45 bg-white/[0.08] text-white hover:border-amber-300 hover:bg-white/[0.18]'
                 : theme === 'emerald-cyber'
                 ? 'border-emerald-400/45 bg-white/[0.08] text-white hover:border-emerald-300 hover:bg-white/[0.18]'
                 : isLumina
@@ -330,7 +331,7 @@ export const Layout: React.FC<LayoutProps> = ({
                 <p
                   className={`mb-1.5 px-2.5 text-[10px] font-bold tracking-wider uppercase ${
                     theme === 'midnight-astral'
-                      ? 'text-sky-200/70'
+                      ? 'text-amber-200/75'
                       : theme === 'emerald-cyber'
                       ? 'text-emerald-200/70'
                       : isLumina
@@ -362,14 +363,14 @@ export const Layout: React.FC<LayoutProps> = ({
                         className={`h-4 w-4 shrink-0 transition-transform duration-200 ease-out ${
                           active
                             ? theme === 'midnight-astral'
-                              ? 'scale-105 text-[#030712]'
+                              ? 'scale-105 text-[#1c1003]'
                               : theme === 'emerald-cyber'
                               ? 'scale-105 text-[#022c22]'
                               : isLumina
                               ? 'scale-105 text-white'
                               : 'scale-105 text-[#042f24]'
                             : theme === 'midnight-astral'
-                            ? 'text-sky-200/85 group-hover:scale-110 group-hover:text-sky-300'
+                            ? 'text-amber-200/85 group-hover:scale-110 group-hover:text-amber-300'
                             : theme === 'emerald-cyber'
                             ? 'text-emerald-200/85 group-hover:scale-110 group-hover:text-emerald-300'
                             : isLumina
@@ -401,7 +402,7 @@ export const Layout: React.FC<LayoutProps> = ({
           title={collapsed && !isMobile ? 'Keluar' : undefined}
           className={`group flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-[13px] font-semibold backdrop-blur-md transition-all duration-200 ease-out hover:translate-x-1 ${
             theme === 'midnight-astral'
-              ? 'border-sky-400/25 bg-white/[0.06] text-emerald-50/90 hover:border-red-300/80 hover:bg-red-500/25 hover:text-white'
+              ? 'border-amber-400/25 bg-white/[0.06] text-amber-50/90 hover:border-red-300/80 hover:bg-red-500/25 hover:text-white'
               : theme === 'emerald-cyber'
               ? 'border-emerald-400/25 bg-white/[0.06] text-emerald-50/90 hover:border-red-300/80 hover:bg-red-500/25 hover:text-white'
               : isLumina
@@ -430,7 +431,7 @@ export const Layout: React.FC<LayoutProps> = ({
           style={{
             background:
               theme === 'midnight-astral'
-                ? 'radial-gradient(ellipse 75% 45% at 85% 5%, rgba(56, 189, 248, 0.14), transparent 58%), radial-gradient(ellipse 60% 45% at 15% 92%, rgba(99, 102, 241, 0.14), transparent 55%)'
+                ? 'radial-gradient(ellipse 75% 45% at 85% 5%, rgba(245, 158, 11, 0.16), transparent 58%), radial-gradient(ellipse 60% 45% at 15% 92%, rgba(217, 119, 6, 0.14), transparent 55%)'
                 : theme === 'emerald-cyber'
                 ? 'radial-gradient(ellipse 75% 45% at 85% 5%, rgba(52, 211, 153, 0.14), transparent 58%), radial-gradient(ellipse 60% 45% at 15% 92%, rgba(45, 212, 191, 0.10), transparent 55%)'
                 : 'radial-gradient(ellipse 72% 52% at 85% 8%, rgba(94, 234, 212, 0.34), transparent 62%), radial-gradient(ellipse 62% 50% at 14% 90%, rgba(212, 175, 55, 0.20), transparent 58%), linear-gradient(135deg, #0D9488 0%, #14B8A6 46%, #0F766E 100%)',

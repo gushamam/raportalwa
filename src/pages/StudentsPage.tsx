@@ -7,6 +7,7 @@ import {
   ChevronDown,
   Code2,
   Copy,
+  Eye,
   FileText,
   HeartHandshake,
   Loader2,
@@ -404,6 +405,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
   onToast,
 }) => {
   const isArchiveYear = workingYear !== db.SETTINGS.ACTIVE_YEAR;
+  const isPublik = user.ROLE === 'PUBLIK';
   const canEdit = (user.ROLE === 'ADMIN' || user.ROLE === 'WALI_KELAS') && !isArchiveYear;
   const workingSemester = workingYear === db.SETTINGS.ACTIVE_YEAR ? db.SETTINGS.ACTIVE_SEMESTER : 2;
 
@@ -413,7 +415,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
   );
 
   const [classFilter, setClassFilter] = useState<string>('ALL');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | StudentStatus>('AKTIF');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'AKTIF_SKORS' | StudentStatus>('AKTIF_SKORS');
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<SortState<StudentSortKey>>({
     key: 'name',
@@ -516,7 +518,11 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
     return yearResolvedStudents
       .filter((s) => {
         if (classFilter !== 'ALL' && s.CLASS_ID !== classFilter) return false;
-        if (statusFilter !== 'ALL' && s.STATUS !== statusFilter) return false;
+        if (statusFilter === 'AKTIF_SKORS') {
+          if (s.STATUS !== 'AKTIF' && s.STATUS !== 'SKORS') return false;
+        } else if (statusFilter !== 'ALL' && s.STATUS !== statusFilter) {
+          return false;
+        }
         if (search.trim()) {
           const q = search.trim().toLowerCase();
           const hay =
@@ -563,7 +569,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
       birthDate: (s) => normalizeDateToISO(s.BIRTH_DATE) || s.BIRTH_PLACE,
       region: (s) => `${s.REGENCY || ''} ${s.PROVINCE || ''}`.trim(),
       studyDays: getStudyDays,
-      status: (s) => (s.STATUS === 'AKTIF' ? 1 : 0),
+      status: (s) => (s.STATUS === 'AKTIF' ? 2 : s.STATUS === 'SKORS' ? 1 : 0),
     });
   }, [yearStudents, sort, classMap]);
 
@@ -1298,7 +1304,11 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
     const transition = yearEnr ? getEnrollmentInactiveTransition(yearEnr) : null;
     const inactiveInYearAndSem = Boolean(transition && transition.semester <= workingSemester);
     const effectiveStatus: StudentStatus =
-      stu.STATUS === 'NONAKTIF' || inactiveInYearAndSem ? 'NONAKTIF' : 'AKTIF';
+      stu.STATUS === 'NONAKTIF' || inactiveInYearAndSem
+        ? 'NONAKTIF'
+        : stu.STATUS === 'SKORS'
+        ? 'SKORS'
+        : 'AKTIF';
 
     setEditInactiveReason(
       inactiveInYearAndSem && yearEnr && isInactivePromotion(yearEnr)
@@ -2096,17 +2106,19 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
 
             <select
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value as 'ALL' | StudentStatus)}
+              onChange={(e) => setStatusFilter(e.target.value as 'ALL' | 'AKTIF_SKORS' | StudentStatus)}
               className="rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
             >
+              <option value="AKTIF_SKORS">Status: Aktif &amp; Skors</option>
               <option value="AKTIF">Status: Aktif</option>
+              <option value="SKORS">Status: Skors</option>
               <option value="NONAKTIF">Status: Nonaktif</option>
               <option value="ALL">Semua Status</option>
             </select>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {selectedVisibleStudents.length > 0 && (
+            {!isPublik && selectedVisibleStudents.length > 0 && (
               <>
                 <button
                   type="button"
@@ -2137,7 +2149,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
             <button
               type="button"
               onClick={() => {
-                setStatScope(statusFilter === 'NONAKTIF' ? 'ALL' : 'AKTIF');
+                setStatScope(statusFilter === 'NONAKTIF' || statusFilter === 'SKORS' || statusFilter === 'ALL' ? 'ALL' : 'AKTIF');
                 setSelectedStatTab(null);
                 setOrphanSubFilter('ALL');
                 setStatsModalOpen(true);
@@ -2148,27 +2160,31 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
               <span>Statistik</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => downloadStudentTemplate(yearClasses)}
-              title="Unduh Template Excel"
-              aria-label="Unduh Template Excel"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-            >
-              <ExcelIcon className="h-4 w-4" />
-              <span>Template</span>
-            </button>
+            {!isPublik && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => downloadStudentTemplate(yearClasses)}
+                  title="Unduh Template Excel"
+                  aria-label="Unduh Template Excel"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  <ExcelIcon className="h-4 w-4" />
+                  <span>Template</span>
+                </button>
 
-            <button
-              type="button"
-              onClick={() => exportStudentsToExcel(sortedYearStudents, db.CLASSES)}
-              title="Ekspor Data Siswa ke Excel"
-              aria-label="Ekspor Data Siswa ke Excel"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-            >
-              <ExcelIcon className="h-4 w-4" />
-              <span>Ekspor</span>
-            </button>
+                <button
+                  type="button"
+                  onClick={() => exportStudentsToExcel(sortedYearStudents, db.CLASSES)}
+                  title="Ekspor Data Siswa ke Excel"
+                  aria-label="Ekspor Data Siswa ke Excel"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  <ExcelIcon className="h-4 w-4" />
+                  <span>Ekspor</span>
+                </button>
+              </>
+            )}
 
             {canEdit && (
               <>
@@ -2209,15 +2225,17 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
             <table className="w-full text-left text-sm">
               <thead className="sticky top-0 z-20 bg-[#064e3b] text-white">
                 <tr className="border-b border-[#042f24] bg-[#064e3b] text-xs font-semibold text-white">
-                  <th className="w-10 px-4 py-3">
-                    <button type="button" onClick={toggleAll} aria-label="Pilih semua">
-                      {selectedVisibleStudents.length === sortedYearStudents.length && sortedYearStudents.length > 0 ? (
-                        <CheckSquare className="h-4 w-4 text-[#fde047]" />
-                      ) : (
-                        <Square className="h-4 w-4 text-emerald-200/80" />
-                      )}
-                    </button>
-                  </th>
+                  {!isPublik && (
+                    <th className="w-10 px-4 py-3">
+                      <button type="button" onClick={toggleAll} aria-label="Pilih semua">
+                        {selectedVisibleStudents.length === sortedYearStudents.length && sortedYearStudents.length > 0 ? (
+                          <CheckSquare className="h-4 w-4 text-[#fde047]" />
+                        ) : (
+                          <Square className="h-4 w-4 text-emerald-200/80" />
+                        )}
+                      </button>
+                    </th>
+                  )}
                   <th className="w-12 px-3 py-3 text-center">No</th>
                   <SortableTh
                     label="NIS / NISN"
@@ -2290,7 +2308,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
               <tbody className="divide-y divide-[#e6dcc6]/70">
                 {sortedYearStudents.length === 0 ? (
                   <tr>
-                    <td colSpan={12} className="py-10 text-center text-sm text-slate-500">
+                    <td colSpan={isPublik ? 11 : 12} className="py-10 text-center text-sm text-slate-500">
                       Tidak ada data siswa yang sesuai filter.
                     </td>
                   </tr>
@@ -2307,40 +2325,49 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                       normParentName(s.WALI_NAME) !== normParentName(s.FATHER_NAME) &&
                       normParentName(s.WALI_NAME) !== normParentName(s.MOTHER_NAME);
 
+                    const isSkors = s.STATUS === 'SKORS';
+                    const skorsTextClass = 'text-yellow-600 dark:text-yellow-400';
+                    const skorsMutedTextClass = 'text-yellow-600/80 dark:text-yellow-400/80';
+
                     return (
-                    <tr key={s.STUDENT_ID} className="hover:bg-[#f6f2e8]/60">
-                      <td className="px-4 py-2.5">
-                        <button type="button" onClick={() => toggleOne(s.STUDENT_ID)}>
-                          {selectedIds.has(s.STUDENT_ID) ? (
-                            <CheckSquare className="h-4 w-4 text-[#064e3b]" />
-                          ) : (
-                            <Square className="h-4 w-4 text-slate-400" />
-                          )}
-                        </button>
-                      </td>
-                      <td className="px-3 py-2.5 text-center font-mono text-xs text-slate-600 tabular-nums">
+                    <tr
+                      key={s.STUDENT_ID}
+                      className={isSkors ? 'bg-yellow-500/10 hover:bg-yellow-500/15' : 'hover:bg-[#f6f2e8]/60'}
+                    >
+                      {!isPublik && (
+                        <td className="px-4 py-2.5">
+                          <button type="button" onClick={() => toggleOne(s.STUDENT_ID)}>
+                            {selectedIds.has(s.STUDENT_ID) ? (
+                              <CheckSquare className="h-4 w-4 text-[#064e3b]" />
+                            ) : (
+                              <Square className="h-4 w-4 text-slate-400" />
+                            )}
+                          </button>
+                        </td>
+                      )}
+                      <td className={`px-3 py-2.5 text-center font-mono text-xs tabular-nums ${isSkors ? skorsTextClass : 'text-slate-600'}`}>
                         {idx + 1}
                       </td>
-                      <td className="px-3 py-2.5 font-mono text-xs text-slate-700 tabular-nums">
+                      <td className={`px-3 py-2.5 font-mono text-xs tabular-nums ${isSkors ? skorsTextClass : 'text-slate-700'}`}>
                         <div>{s.NIS || '-'}</div>
-                        <div className="text-slate-500">{s.NISN || '-'}</div>
+                        <div className={isSkors ? skorsMutedTextClass : 'text-slate-500'}>{s.NISN || '-'}</div>
                       </td>
-                      <td className="px-3 py-2.5 font-semibold text-slate-900">
+                      <td className={`px-3 py-2.5 font-semibold ${isSkors ? skorsTextClass : 'text-slate-900'}`}>
                         <div>{toProperCase(s.NAME)}</div>
                       </td>
-                      <td className="px-3 py-2.5 text-xs text-slate-800">
+                      <td className={`px-3 py-2.5 text-xs ${isSkors ? skorsTextClass : 'text-slate-800'}`}>
                         <div>
-                          <span className="text-slate-500">Ayah:</span>{' '}
-                          <span className="font-medium text-slate-900">{s.FATHER_NAME || '-'}</span>
+                          <span className={isSkors ? skorsMutedTextClass : 'text-slate-500'}>Ayah:</span>{' '}
+                          <span className={`font-medium ${isSkors ? skorsTextClass : 'text-slate-900'}`}>{s.FATHER_NAME || '-'}</span>
                         </div>
                         <div>
-                          <span className="text-slate-500">Ibu:</span>{' '}
-                          <span className="font-medium text-slate-900">{s.MOTHER_NAME || '-'}</span>
+                          <span className={isSkors ? skorsMutedTextClass : 'text-slate-500'}>Ibu:</span>{' '}
+                          <span className={`font-medium ${isSkors ? skorsTextClass : 'text-slate-900'}`}>{s.MOTHER_NAME || '-'}</span>
                         </div>
                         {waliDiffers && (
                           <div>
-                            <span className="text-slate-500">Wali:</span>{' '}
-                            <span className="font-medium text-slate-900">{s.WALI_NAME}</span>
+                            <span className={isSkors ? skorsMutedTextClass : 'text-slate-500'}>Wali:</span>{' '}
+                            <span className={`font-medium ${isSkors ? skorsTextClass : 'text-slate-900'}`}>{s.WALI_NAME}</span>
                           </div>
                         )}
                         {relatedList.length > 0 && (
@@ -2361,39 +2388,47 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                           </button>
                         )}
                       </td>
-                      <td className="px-3 py-2.5 font-mono text-xs font-semibold text-slate-800">
+                      <td className={`px-3 py-2.5 font-mono text-xs font-semibold ${isSkors ? skorsTextClass : 'text-slate-800'}`}>
                         {s.GENDER}
                       </td>
-                      <td className="px-3 py-2.5 text-xs font-medium text-slate-800">
+                      <td className={`px-3 py-2.5 text-xs font-medium ${isSkors ? skorsTextClass : 'text-slate-800'}`}>
                         {classMap.get(s.CLASS_ID)?.CLASS_NAME || '-'}
                       </td>
-                      <td className="px-3 py-2.5 text-xs text-slate-700">
+                      <td className={`px-3 py-2.5 text-xs ${isSkors ? skorsTextClass : 'text-slate-700'}`}>
                         {s.BIRTH_PLACE || '-'},{' '}
                         <span className="font-mono">{formatDateDDMMYYYY(s.BIRTH_DATE) || '-'}</span>
                       </td>
-                      <td className="px-3 py-2.5 text-xs text-slate-700">
+                      <td className={`px-3 py-2.5 text-xs ${isSkors ? skorsTextClass : 'text-slate-700'}`}>
                         <div>{s.REGENCY || '-'}</div>
-                        <div className="text-slate-500">{s.PROVINCE || '-'}</div>
+                        <div className={isSkors ? skorsMutedTextClass : 'text-slate-500'}>{s.PROVINCE || '-'}</div>
                       </td>
-                      <td className="px-3 py-2.5 text-xs text-slate-800 whitespace-nowrap">
-                        <div className="font-mono font-semibold text-[#064e3b] tabular-nums">
+                      <td className={`px-3 py-2.5 text-xs whitespace-nowrap ${isSkors ? skorsTextClass : 'text-slate-800'}`}>
+                        <div className={`font-mono font-semibold tabular-nums ${isSkors ? skorsTextClass : 'text-[#064e3b]'}`}>
                           {study.label}
                         </div>
                         {study.valid && (
-                          <div className="text-[11px] text-slate-500">
-                            {s.STATUS === 'AKTIF'
+                          <div className={`text-[11px] ${isSkors ? skorsMutedTextClass : 'text-slate-500'}`}>
+                            {s.STATUS === 'AKTIF' || s.STATUS === 'SKORS'
                               ? 's.d. hari ini'
                               : `s.d. ${study.endDateFormatted || '-'}`}
                           </div>
                         )}
                       </td>
                       <td className="px-3 py-2.5 text-xs font-semibold">
-                        <div className={s.STATUS === 'AKTIF' ? 'text-[#064e3b]' : 'font-bold text-red-700'}>
-                          {s.STATUS === 'NONAKTIF' ? 'NON AKTIF' : 'AKTIF'}
+                        <div
+                          className={
+                            s.STATUS === 'AKTIF'
+                              ? 'text-[#064e3b]'
+                              : s.STATUS === 'SKORS'
+                              ? 'font-bold text-yellow-600 dark:text-yellow-400'
+                              : 'font-bold text-red-700'
+                          }
+                        >
+                          {s.STATUS === 'NONAKTIF' ? 'NON AKTIF' : s.STATUS === 'SKORS' ? 'SKORS' : 'AKTIF'}
                         </div>
-                        {s.STATUS === 'NONAKTIF' && (
-                          <div className="font-mono text-[11px] font-normal text-slate-500">
-                            {s._promotionResult === 'PINDAH' || s._promotionResult === 'LULUS (Pindah)'
+                        {(s.STATUS === 'NONAKTIF' || s.STATUS === 'SKORS') && (
+                          <div className={`font-mono text-[11px] font-normal ${isSkors ? skorsMutedTextClass : 'text-slate-500'}`}>
+                            {s.STATUS === 'NONAKTIF' && (s._promotionResult === 'PINDAH' || s._promotionResult === 'LULUS (Pindah)')
                               ? `${s._promotionResult} · `
                               : ''}
                             {formatDateDDMMYYYY(s.STATUS_DATE) || '-'}
@@ -2406,10 +2441,10 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                             type="button"
                             onClick={() => setPreviewBio(s)}
                             className="rounded-lg border border-[#d9ceb4] bg-white p-1.5 text-[#064e3b] transition-colors hover:bg-emerald-50"
-                            title="Lihat & Cetak Biodata"
+                            title={isPublik ? 'Lihat Biodata Siswa' : 'Lihat & Cetak Biodata'}
                             aria-label="Biodata"
                           >
-                            <Printer className="h-3.5 w-3.5" />
+                            {isPublik ? <Eye className="h-3.5 w-3.5" /> : <Printer className="h-3.5 w-3.5" />}
                           </button>
                           {canEdit && (
                             <>
@@ -3352,16 +3387,26 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                       className={`w-full rounded-lg border px-3 py-2 text-sm focus:border-[#064e3b] focus:outline-none ${
                         form.STATUS === 'NONAKTIF'
                           ? 'border-red-300 bg-red-50/40 font-bold text-red-700'
+                          : form.STATUS === 'SKORS'
+                          ? 'border-yellow-400 bg-yellow-50/50 font-bold text-yellow-600 dark:border-yellow-500/50 dark:bg-yellow-950/30 dark:text-yellow-400'
                           : 'border-[#d9ceb4] bg-white font-semibold text-[#064e3b]'
                       }`}
                     >
                       <option value="AKTIF" className="font-semibold text-[#064e3b]">
                         AKTIF
                       </option>
+                      <option value="SKORS" className="font-bold text-yellow-600 dark:text-yellow-400">
+                        SKORS
+                      </option>
                       <option value="NONAKTIF" className="font-bold text-red-700">
                         NON AKTIF
                       </option>
                     </select>
+                    {form.STATUS === 'SKORS' && (
+                      <p className="mt-1 text-[11px] font-semibold text-yellow-600 dark:text-yellow-400">
+                        Siswa ditandai kuning dan input nilai, catatan, ekskul, rapor, serta kenaikan kelas dibekukan.
+                      </p>
+                    )}
                     {form.STATUS === 'NONAKTIF' && editInactiveReason && (
                       <p className="mt-1 text-[11px] font-semibold text-red-700">
                         Otomatis NON AKTIF (Keputusan kenaikan: {editInactiveReason})
@@ -3373,6 +3418,8 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                     <label className="mb-1 block text-xs font-semibold text-slate-700">
                       {form.STATUS === 'NONAKTIF'
                         ? 'Tanggal Nonaktif / Lulus / Pindah (dd/mm/yyyy)'
+                        : form.STATUS === 'SKORS'
+                        ? 'Tanggal Skors (dd/mm/yyyy)'
                         : 'Tanggal Status (dd/mm/yyyy)'}
                     </label>
                     <DateInputDDMMYYYY
@@ -4345,14 +4392,16 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                     Pratinjau Biodata A4 — {previewBio.NAME}
                   </span>
                   <div className="flex shrink-0 items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => triggerPrintBiodata([previewBio])}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#064e3b] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#042f24]"
-                    >
-                      <Printer className="h-3.5 w-3.5" />
-                      <span>Cetak PDF</span>
-                    </button>
+                    {!isPublik && (
+                      <button
+                        type="button"
+                        onClick={() => triggerPrintBiodata([previewBio])}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#064e3b] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#042f24]"
+                      >
+                        <Printer className="h-3.5 w-3.5" />
+                        <span>Cetak PDF</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => setPreviewBio(null)}
@@ -4424,11 +4473,21 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                         >
                           <div>
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-semibold text-slate-900">{item.NAME}</span>
+                              <span
+                                className={`font-semibold ${
+                                  item.STATUS === 'SKORS'
+                                    ? 'text-yellow-600 dark:text-yellow-400'
+                                    : 'text-slate-900'
+                                }`}
+                              >
+                                {item.NAME}
+                              </span>
                               <span
                                 className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${
                                   item.STATUS === 'AKTIF'
                                     ? 'bg-emerald-100 text-[#064e3b]'
+                                    : item.STATUS === 'SKORS'
+                                    ? 'bg-yellow-500/20 text-yellow-700 dark:text-yellow-400'
                                     : 'bg-red-100 text-red-700'
                                 }`}
                               >
@@ -4690,7 +4749,15 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                   className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#fdfaf3] px-3 py-2 text-xs"
                                 >
                                   <div>
-                                    <span className="font-semibold text-slate-900">{child.NAME}</span>
+                                    <span
+                                      className={`font-semibold ${
+                                        child.STATUS === 'SKORS'
+                                          ? 'text-yellow-600 dark:text-yellow-400'
+                                          : 'text-slate-900'
+                                      }`}
+                                    >
+                                      {child.NAME}
+                                    </span>
                                     <span className="ml-2 font-mono text-slate-500">
                                       ({child.NIS || '-'} / {child.NISN || '-'})
                                     </span>
@@ -4701,6 +4768,8 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                       className={`ml-2 rounded px-1.5 py-0.5 text-[10px] font-semibold ${
                                         child.STATUS === 'AKTIF'
                                           ? 'bg-emerald-100 text-[#064e3b]'
+                                          : child.STATUS === 'SKORS'
+                                          ? 'bg-yellow-500/20 text-yellow-700 dark:text-yellow-400'
                                           : 'bg-red-100 text-red-700'
                                       }`}
                                     >
@@ -4796,7 +4865,15 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                   className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#fdfaf3] px-3 py-2 text-xs"
                                 >
                                   <div>
-                                    <span className="font-semibold text-slate-900">{ward.NAME}</span>
+                                    <span
+                                      className={`font-semibold ${
+                                        ward.STATUS === 'SKORS'
+                                          ? 'text-yellow-600 dark:text-yellow-400'
+                                          : 'text-slate-900'
+                                      }`}
+                                    >
+                                      {ward.NAME}
+                                    </span>
                                     <span className="ml-2 font-mono text-slate-500">
                                       ({ward.NIS || '-'} / {ward.NISN || '-'})
                                     </span>
@@ -4902,7 +4979,13 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                               >
                                 <div>
                                   <div className="flex flex-wrap items-center gap-2">
-                                    <span className="text-sm font-semibold text-slate-900">
+                                    <span
+                                      className={`text-sm font-semibold ${
+                                        item.STATUS === 'SKORS'
+                                          ? 'text-yellow-600 dark:text-yellow-400'
+                                          : 'text-slate-900'
+                                      }`}
+                                    >
                                       {item.NAME}
                                     </span>
                                     <span

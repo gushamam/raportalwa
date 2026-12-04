@@ -61,6 +61,15 @@ export function normalizeOptionalGender(val: unknown): Gender | '' {
 export function normalizeStatus(val: unknown): StudentStatus {
   const s = cleanExcelString(val).toUpperCase();
   if (
+    s === 'SKORS' ||
+    s === 'SKORSING' ||
+    s === 'DIBEKUKAN' ||
+    s === 'SUSPEND' ||
+    s === 'SUSPENDED'
+  ) {
+    return 'SKORS';
+  }
+  if (
     s === 'NONAKTIF' ||
     s === 'NON AKTIF' ||
     s === 'NON-AKTIF' ||

@@ -105,8 +105,8 @@ export const DateInputDDMMYYYY: React.FC<DateInputDDMMYYYYProps> = ({
     const el = containerRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
-    const popWidth = 276;
-    const popHeight = 310;
+    const popWidth = 340;
+    const popHeight = 360;
     const spaceBelow = window.innerHeight - rect.bottom;
     const top =
       spaceBelow >= popHeight || spaceBelow >= rect.top
@@ -247,8 +247,8 @@ export const DateInputDDMMYYYY: React.FC<DateInputDDMMYYYYProps> = ({
         createPortal(
           <div
             ref={popoverRef}
-            style={{ top: popoverPos.top, left: popoverPos.left, width: 276 }}
-            className="no-print fixed z-[120] rounded-xl border border-[#d9ceb4] bg-[#fdfaf3] p-3 shadow-2xl"
+            style={{ top: popoverPos.top, left: popoverPos.left, width: 340 }}
+            className="no-print fixed z-[120] rounded-xl border border-[#d9ceb4] bg-[#fdfaf3] p-3.5 shadow-2xl"
           >
             <div className="mb-2.5 flex items-center justify-between gap-1.5">
               <button
@@ -275,7 +275,7 @@ export const DateInputDDMMYYYY: React.FC<DateInputDDMMYYYYProps> = ({
                 <select
                   value={viewYear}
                   onChange={(e) => setViewYear(Number(e.target.value))}
-                  className="w-20 rounded-lg border border-[#d9ceb4] bg-white px-1.5 py-1 font-mono text-xs font-semibold text-slate-900"
+                  className="w-24 rounded-lg border border-[#d9ceb4] bg-white px-2 py-1 font-mono text-xs font-semibold text-slate-900"
                 >
                   {years.map((yr) => (
                     <option key={yr} value={yr}>
@@ -306,7 +306,7 @@ export const DateInputDDMMYYYY: React.FC<DateInputDDMMYYYYProps> = ({
             <div className="grid grid-cols-7 gap-0.5 text-center">
               {calendarDays.map((day, idx) => {
                 if (day === null) {
-                  return <div key={`blank-${idx}`} className="h-8" />;
+                  return <div key={`blank-${idx}`} className="h-9" />;
                 }
                 const iso = toIsoDate(viewYear, viewMonth, day);
                 const isSelected = iso === normalizedValue;
@@ -316,7 +316,7 @@ export const DateInputDDMMYYYY: React.FC<DateInputDDMMYYYYProps> = ({
                     key={iso}
                     type="button"
                     onClick={() => selectDay(day)}
-                    className={`h-8 rounded-lg font-mono text-xs transition-colors ${
+                    className={`h-9 rounded-lg font-mono text-xs transition-colors ${
                       isSelected
                         ? 'bg-[#064e3b] font-bold text-white'
                         : isToday

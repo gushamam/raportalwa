@@ -240,7 +240,7 @@ export const ReportCardPage: React.FC<ReportCardPageProps> = ({
       await onRefresh();
       onToast(
         'success',
-        `${ids.length} rapor Semester ${semester} (Arab & Indonesia Konversi) siap dicetak.`
+        `${ids.length} rapor Semester ${semester} (Hal. 1 Arab, Hal. 2 Indonesia Konversi & Hal. 3 Arab Konversi) siap dicetak.`
       );
     } catch (err) {
       onToast('error', err instanceof Error ? err.message : 'Gagal generate rapor');
@@ -376,7 +376,7 @@ export const ReportCardPage: React.FC<ReportCardPageProps> = ({
                 value={reportDate}
                 onChange={handleReportDateChange}
                 disabled={!canEditReportDate || savingReportDate}
-                className="w-[138px]"
+                className="w-[172px]"
                 inputClassName="py-1 text-xs"
               />
             </div>
@@ -590,7 +590,7 @@ export const ReportCardPage: React.FC<ReportCardPageProps> = ({
               >
                 <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-3">
                   <span className="truncate text-sm font-bold text-slate-900">
-                    Pratinjau Rapor A4 — {previewStudent.NAME} (Semester {semester} · Hal. 1 Arab &amp; Hal. 2 Indonesia Konversi)
+                    Pratinjau Rapor A4 — {previewStudent.NAME} (Semester {semester} · Hal. 1 Arab, Hal. 2 Indonesia Konversi &amp; Hal. 3 Arab Konversi)
                   </span>
                   <div className="flex shrink-0 flex-wrap items-center gap-2">
                     <button
@@ -667,6 +667,22 @@ export const ReportCardPage: React.FC<ReportCardPageProps> = ({
                         thirdSignatureMode={thirdSignatureMode}
                       />
                     </div>
+                    <div>
+                      <div className="mx-auto mb-1.5 flex max-w-[210mm] items-center justify-between text-xs font-semibold text-slate-600">
+                        <span>Halaman 3 — Rapor Bahasa Arab (Nilai Hasil Konversi)</span>
+                      </div>
+                      <ArabicReportSheet
+                        db={effectiveDb}
+                        student={previewStudent}
+                        schoolClass={activeClass}
+                        semester={semester}
+                        academicYear={workingYear}
+                        classSize={classStudents.length}
+                        hideEmptySubjects={hideEmptySubjects}
+                        thirdSignatureMode={thirdSignatureMode}
+                        converted
+                      />
+                    </div>
                   </div>
                 </div>
               </div>
@@ -685,7 +701,7 @@ export const ReportCardPage: React.FC<ReportCardPageProps> = ({
         />
       </div>
 
-      {/* Print-Only Bulk Container: Page 1 Arabic + Page 2 Indonesian Converted per student */}
+      {/* Print-Only Bulk Container: Page 1 Arabic + Page 2 Indonesian Converted + Page 3 Arabic Converted per student */}
       {printList.length > 0 && activeClass && (
         <div className="print-only hidden">
           {printList.map((stu) => (
@@ -709,6 +725,17 @@ export const ReportCardPage: React.FC<ReportCardPageProps> = ({
                 classSize={classStudents.length}
                 hideEmptySubjects={hideEmptySubjects}
                 thirdSignatureMode={thirdSignatureMode}
+              />
+              <ArabicReportSheet
+                db={effectiveDb}
+                student={stu}
+                schoolClass={activeClass}
+                semester={semester}
+                academicYear={workingYear}
+                classSize={classStudents.length}
+                hideEmptySubjects={hideEmptySubjects}
+                thirdSignatureMode={thirdSignatureMode}
+                converted
               />
             </React.Fragment>
           ))}

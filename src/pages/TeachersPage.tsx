@@ -1,0 +1,2319 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  Briefcase,
+  CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  GraduationCap,
+  Loader2,
+  Pencil,
+  Plus,
+  Printer,
+  RotateCcw,
+  Search,
+  Sparkles,
+  Trash2,
+  Upload,
+  User,
+  X,
+} from 'lucide-react';
+import { ConfirmModal } from '../components/ConfirmModal';
+import { DateInputDDMMYYYY } from '../components/DateInputDDMMYYYY';
+import { DynamicTabs } from '../components/DynamicTabs';
+import { ExcelIcon } from '../components/ExcelIcon';
+import { SortableTh } from '../components/SortableTh';
+import { TabContentReveal } from '../components/TabContentReveal';
+import type {
+  ERaporDatabase,
+  Gender,
+  PublicUser,
+  Teacher,
+  TeacherDomicile,
+  TeacherEmploymentStatus,
+  TeacherProgramStatus,
+  TeacherStatus,
+} from '../types';
+import { apiFetch, extractReadableErrorMessage } from '../utils/api';
+import { formatDateDDMMYYYY, normalizeDateToISO } from '../utils/date';
+import {
+  downloadTeacherTemplate,
+  exportTeachersToExcel,
+  parseTeachersExcelFile,
+} from '../utils/excel';
+import { SortState, sortRows, toggleSort } from '../utils/sort';
+
+type TeacherSortKey = 'nip' | 'name';
+type TeacherFormTab = 'identitas' | 'kepegawaian';
+
+interface TeachersPageProps {
+  db: Omit<ERaporDatabase, 'initialized'>;
+  user: PublicUser;
+  onRefresh: () => Promise<void>;
+  onToast: (type: 'success' | 'error' | 'info', msg: string) => void;
+}
+
+interface VillageOption {
+  code: string;
+  name: string;
+  type: string;
+}
+
+interface NikParsedResponse {
+  valid: boolean;
+  gender?: Gender;
+  birthDate?: string;
+  province?: string;
+  regency?: string;
+  district?: string;
+  villages?: VillageOption[];
+}
+
+const EMPLOYMENT_OPTIONS: TeacherEmploymentStatus[] = [
+  'PNS',
+  'PPPK',
+  'GTY',
+  'GTT',
+  'Honorer',
+];
+
+const EDUCATION_OPTIONS = [
+  'SMA / MA / Sederajat',
+  'D1 / D2 / D3',
+  'D4 / S1',
+  'S2',
+  'S3',
+  "Ma'had Aly",
+  'Pesantren / Salafiyah',
+  'Lainnya',
+];
+
+const POSITION_SUGGESTIONS = [
+  'Kepala Madrasah / Muadalah',
+  'Wakil Kepala Kurikulum',
+  'Wakil Kepala Kesiswaan',
+  'Wali Kelas',
+  'Guru Mata Pelajaran',
+  'Guru Tahfidz',
+  'Pembina Asrama',
+  'Tata Usaha / Operator',
+  'Bendahara',
+];
+
+function emptyTeacherForm(): Omit<Teacher, 'TEACHER_ID'> & { TEACHER_ID?: string } {
+  return {
+    NIP: '',
+    NIK: '',
+    NUPTK: '',
+    NAME: '',
+    FRONT_TITLE: '',
+    BACK_TITLE: '',
+    GENDER: 'L',
+    BIRTH_PLACE: '',
+    BIRTH_DATE: '',
+    ADDRESS: '',
+    PHONE: '',
+    EMAIL: '',
+    SOCIAL_MEDIA: '',
+    PHOTO: '',
+    EMPLOYMENT_STATUS: 'GTY',
+    RANK_GRADE: '',
+    STRUCTURAL_POSITION: '',
+    PROGRAM_STATUS: 'M',
+    DOMICILE: 'MUKIM',
+    LAST_EDUCATION: '',
+    INSTITUTION: '',
+    STUDY_PROGRAM: '',
+    OTHER_EDUCATION: '',
+    START_YEAR: '',
+    STATUS: 'AKTIF',
+  };
+}
+
+export function formatTeacherDisplayName(teacher: {
+  FRONT_TITLE?: string;
+  NAME: string;
+  BACK_TITLE?: string;
+}): string {
+  const front = (teacher.FRONT_TITLE || '').trim();
+  const base = (teacher.NAME || '').trim();
+  const back = (teacher.BACK_TITLE || '').trim();
+  const left = [front, base].filter(Boolean).join(' ');
+  return back ? `${left}, ${back}` : left;
+}
+
+function normIdVal(v?: string): string {
+  return String(v || '')
+    .trim()
+    .replace(/\s+/g, '')
+    .toUpperCase();
+}
+
+function normDigits(v?: string): string {
+  return String(v || '').replace(/\D/g, '');
+}
+
+function formatProgramLabel(status: TeacherProgramStatus): string {
+  if (status === 'M') return 'M (Muadalah)';
+  if (status === 'T') return 'T (Tahfidz)';
+  if (status === 'MT') return 'MT (Muadalah & Tahfidz)';
+  return '-';
+}
+
+function formatDomicileLabel(dom: TeacherDomicile): string {
+  return dom === 'NONMUKIM' ? 'Nonmukim' : 'Mukim';
+}
+
+async function compressPhotoToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxW = 300;
+        const maxH = 400;
+        let w = img.width;
+        let h = img.height;
+        const scale = Math.min(maxW / w, maxH / h, 1);
+        w = Math.max(1, Math.round(w * scale));
+        h = Math.max(1, Math.round(h * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(String(reader.result));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, w, h);
+        let dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+        if (dataUrl.length > 650000) {
+          dataUrl = canvas.toDataURL('image/jpeg', 0.58);
+        }
+        resolve(dataUrl);
+      };
+      img.onerror = () => reject(new Error('Gagal membaca gambar'));
+      img.src = String(reader.result);
+    };
+    reader.onerror = () => reject(new Error('Gagal membaca file'));
+    reader.readAsDataURL(file);
+  });
+}
+
+export const TeachersPage: React.FC<TeachersPageProps> = ({
+  db,
+  user,
+  onRefresh,
+  onToast,
+}) => {
+  const isAdmin = user.ROLE === 'ADMIN';
+  const isPublik = user.ROLE === 'PUBLIK';
+  const teachers = useMemo(() => db.TEACHERS || [], [db.TEACHERS]);
+
+  const [search, setSearch] = useState('');
+  const [empFilter, setEmpFilter] = useState<string>('ALL');
+  const [teacherStatusFilter, setTeacherStatusFilter] = useState<string>('ALL');
+  const [genderFilter, setGenderFilter] = useState<string>('ALL');
+  const [domicileFilter, setDomicileFilter] = useState<string>('ALL');
+  const [programFilter, setProgramFilter] = useState<string>('ALL');
+  const [sort, setSort] = useState<SortState<TeacherSortKey> | null>(null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
+  const [modalOpen, setModalOpen] = useState(false);
+  const [formTab, setFormTab] = useState<TeacherFormTab>('identitas');
+  const [form, setForm] = useState(emptyTeacherForm);
+  const [saving, setSaving] = useState(false);
+  const [nikLoading, setNikLoading] = useState(false);
+  const [nikRegionText, setNikRegionText] = useState('');
+  const [nikVillages, setNikVillages] = useState<VillageOption[]>([]);
+  const [selectedVillage, setSelectedVillage] = useState('');
+
+  const [detailTarget, setDetailTarget] = useState<Teacher | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Teacher | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [dataMenuOpen, setDataMenuOpen] = useState(false);
+
+  const [printMode, setPrintMode] = useState<'none' | 'single' | 'list'>('none');
+  const [printTeacher, setPrintTeacher] = useState<Teacher | null>(null);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  const dataMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!dataMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (dataMenuRef.current && !dataMenuRef.current.contains(e.target as Node)) {
+        setDataMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setDataMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [dataMenuOpen]);
+
+  // Base filtered teachers (search + toggle aktif/tidak aktif) before 4-step cascade
+  const baseTeachers = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return teachers.filter((t) => {
+      if (teacherStatusFilter !== 'ALL' && t.STATUS !== teacherStatusFilter) return false;
+      if (q) {
+        const displayName = formatTeacherDisplayName(t).toLowerCase();
+        const hit =
+          displayName.includes(q) ||
+          (t.NAME || '').toLowerCase().includes(q) ||
+          (t.NIK || '').toLowerCase().includes(q) ||
+          (t.NIP || '').toLowerCase().includes(q) ||
+          (t.NUPTK || '').toLowerCase().includes(q);
+        if (!hit) return false;
+      }
+      return true;
+    });
+  }, [teachers, search, teacherStatusFilter]);
+
+  // Step 1: L/P (Gender)
+  const genderCounts = useMemo(() => {
+    let l = 0;
+    let p = 0;
+    for (const t of baseTeachers) {
+      if (t.GENDER === 'P') p++;
+      else l++;
+    }
+    return { total: baseTeachers.length, L: l, P: p };
+  }, [baseTeachers]);
+
+  const afterGenderTeachers = useMemo(() => {
+    if (genderFilter === 'ALL') return baseTeachers;
+    return baseTeachers.filter((t) => t.GENDER === genderFilter);
+  }, [baseTeachers, genderFilter]);
+
+  // Step 2: Domisili (cascaded from L/P)
+  const domicileCounts = useMemo(() => {
+    let mukim = 0;
+    let nonmukim = 0;
+    for (const t of afterGenderTeachers) {
+      if (t.DOMICILE === 'NONMUKIM') nonmukim++;
+      else mukim++;
+    }
+    return { total: afterGenderTeachers.length, MUKIM: mukim, NONMUKIM: nonmukim };
+  }, [afterGenderTeachers]);
+
+  const afterDomicileTeachers = useMemo(() => {
+    if (domicileFilter === 'ALL') return afterGenderTeachers;
+    return afterGenderTeachers.filter((t) => {
+      const dom = t.DOMICILE === 'NONMUKIM' ? 'NONMUKIM' : 'MUKIM';
+      return dom === domicileFilter;
+    });
+  }, [afterGenderTeachers, domicileFilter]);
+
+  // Step 3: Status Program (cascaded from L/P -> Domisili)
+  const programCounts = useMemo(() => {
+    let m = 0;
+    let tCount = 0;
+    let mt = 0;
+    let other = 0;
+    for (const t of afterDomicileTeachers) {
+      const prog = (t.PROGRAM_STATUS || '').trim().toUpperCase();
+      if (prog === 'M') m++;
+      else if (prog === 'T') tCount++;
+      else if (prog === 'MT') mt++;
+      else other++;
+    }
+    return { total: afterDomicileTeachers.length, M: m, T: tCount, MT: mt, OTHER: other };
+  }, [afterDomicileTeachers]);
+
+  const afterProgramTeachers = useMemo(() => {
+    if (programFilter === 'ALL') return afterDomicileTeachers;
+    return afterDomicileTeachers.filter((t) => {
+      const prog = (t.PROGRAM_STATUS || '').trim().toUpperCase();
+      if (programFilter === 'M') return prog === 'M';
+      if (programFilter === 'T') return prog === 'T';
+      if (programFilter === 'MT') return prog === 'MT';
+      if (programFilter === 'OTHER') return prog !== 'M' && prog !== 'T' && prog !== 'MT';
+      return true;
+    });
+  }, [afterDomicileTeachers, programFilter]);
+
+  // Step 4: Kepegawaian (cascaded from L/P -> Domisili -> Status Program)
+  const employmentCounts = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const opt of EMPLOYMENT_OPTIONS) map[opt] = 0;
+    for (const t of afterProgramTeachers) {
+      const emp = t.EMPLOYMENT_STATUS || '';
+      if (emp in map) map[emp]++;
+    }
+    return { total: afterProgramTeachers.length, byOption: map };
+  }, [afterProgramTeachers]);
+
+  const filteredTeachers = useMemo(() => {
+    if (empFilter === 'ALL') return afterProgramTeachers;
+    return afterProgramTeachers.filter((t) => t.EMPLOYMENT_STATUS === empFilter);
+  }, [afterProgramTeachers, empFilter]);
+
+  const handleGenderFilterChange = (value: string) => {
+    setGenderFilter(value);
+    setDomicileFilter('ALL');
+    setProgramFilter('ALL');
+    setEmpFilter('ALL');
+  };
+
+  const handleDomicileFilterChange = (value: string) => {
+    setDomicileFilter(value);
+    setProgramFilter('ALL');
+    setEmpFilter('ALL');
+  };
+
+  const handleProgramFilterChange = (value: string) => {
+    setProgramFilter(value);
+    setEmpFilter('ALL');
+  };
+
+  const sortedTeachers = useMemo(
+    () =>
+      sortRows(filteredTeachers, sort, {
+        nip: (t) => t.NIP || '',
+        name: (t) => t.NAME || '',
+      }),
+    [filteredTeachers, sort]
+  );
+
+  const totalPages = Math.max(1, Math.ceil(sortedTeachers.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+
+  useEffect(() => {
+    setPage(1);
+  }, [search, empFilter, teacherStatusFilter, genderFilter, domicileFilter, programFilter, pageSize]);
+
+  const pagedTeachers = useMemo(() => {
+    const start = (safePage - 1) * pageSize;
+    return sortedTeachers.slice(start, start + pageSize);
+  }, [sortedTeachers, safePage, pageSize]);
+
+  const duplicateWarnings = useMemo(() => {
+    const excludeId = form.TEACHER_ID || '';
+    const nipKey = normIdVal(form.NIP);
+    const nikDigits = normDigits(form.NIK) || normIdVal(form.NIK);
+    const nuptkKey = normIdVal(form.NUPTK);
+
+    const dupNip = nipKey
+      ? teachers.find((t) => t.TEACHER_ID !== excludeId && normIdVal(t.NIP) === nipKey)
+      : undefined;
+    const dupNik = nikDigits
+      ? teachers.find(
+          (t) =>
+            t.TEACHER_ID !== excludeId &&
+            (normDigits(t.NIK) || normIdVal(t.NIK)) === nikDigits
+        )
+      : undefined;
+    const dupNuptk = nuptkKey
+      ? teachers.find((t) => t.TEACHER_ID !== excludeId && normIdVal(t.NUPTK) === nuptkKey)
+      : undefined;
+
+    return { dupNip, dupNik, dupNuptk };
+  }, [form.TEACHER_ID, form.NIP, form.NIK, form.NUPTK, teachers]);
+
+  const resetFilters = () => {
+    setSearch('');
+    setEmpFilter('ALL');
+    setTeacherStatusFilter('ALL');
+    setGenderFilter('ALL');
+    setDomicileFilter('ALL');
+    setProgramFilter('ALL');
+  };
+
+  const hasActiveFilter =
+    Boolean(search.trim()) ||
+    empFilter !== 'ALL' ||
+    teacherStatusFilter !== 'ALL' ||
+    genderFilter !== 'ALL' ||
+    domicileFilter !== 'ALL' ||
+    programFilter !== 'ALL';
+
+  const lookupNikInfo = async (nikRaw: string, forceOverwriteAddress = false) => {
+    const clean = nikRaw.replace(/\D/g, '');
+    if (clean.length !== 16) {
+      setNikVillages([]);
+      setNikRegionText('');
+      return;
+    }
+    setNikLoading(true);
+    try {
+      const res = await apiFetch<NikParsedResponse>(
+        `/api/wilayah/parse-nik?nik=${encodeURIComponent(clean)}`
+      );
+      const sortedVillages = [...(res.villages || [])].sort((a, b) =>
+        a.name.localeCompare(b.name, 'id')
+      );
+      setNikVillages(sortedVillages);
+      const regionParts = [
+        res.district ? `Kec. ${res.district}` : '',
+        res.regency || '',
+        res.province || '',
+      ].filter(Boolean);
+      const regionSummary = regionParts.join(', ');
+      setNikRegionText(regionSummary);
+
+      setForm((prev) => {
+        const shouldFillAddress = forceOverwriteAddress || !prev.ADDRESS.trim();
+        return {
+          ...prev,
+          GENDER: res.gender || prev.GENDER,
+          BIRTH_DATE: res.birthDate || prev.BIRTH_DATE,
+          ADDRESS: shouldFillAddress && regionSummary ? regionSummary : prev.ADDRESS,
+        };
+      });
+
+      if (res.valid) {
+        onToast(
+          'info',
+          regionSummary
+            ? `Data NIK terbaca (${res.gender === 'P' ? 'Perempuan' : 'Laki-laki'}, ${regionSummary}).`
+            : `Tanggal lahir & jenis kelamin berhasil dideteksi dari NIK.`
+        );
+      } else if (forceOverwriteAddress) {
+        onToast('error', 'Format 16 digit NIK tidak valid atau kode wilayah tidak ditemukan.');
+      }
+    } catch {
+      if (forceOverwriteAddress) {
+        onToast('error', 'Gagal memproses wilayah dari NIK.');
+      }
+    } finally {
+      setNikLoading(false);
+    }
+  };
+
+  const openAdd = () => {
+    setForm(emptyTeacherForm());
+    setFormTab('identitas');
+    setNikVillages([]);
+    setNikRegionText('');
+    setSelectedVillage('');
+    setModalOpen(true);
+  };
+
+  const openEdit = (t: Teacher) => {
+    setForm({
+      TEACHER_ID: t.TEACHER_ID,
+      NIP: t.NIP || '',
+      NIK: t.NIK || '',
+      NUPTK: t.NUPTK || '',
+      NAME: t.NAME || '',
+      FRONT_TITLE: t.FRONT_TITLE || '',
+      BACK_TITLE: t.BACK_TITLE || '',
+      GENDER: t.GENDER === 'P' ? 'P' : 'L',
+      BIRTH_PLACE: t.BIRTH_PLACE || '',
+      BIRTH_DATE: normalizeDateToISO(t.BIRTH_DATE) || t.BIRTH_DATE || '',
+      ADDRESS: t.ADDRESS || '',
+      PHONE: t.PHONE || '',
+      EMAIL: t.EMAIL || '',
+      SOCIAL_MEDIA: t.SOCIAL_MEDIA || '',
+      PHOTO: t.PHOTO || '',
+      EMPLOYMENT_STATUS: t.EMPLOYMENT_STATUS || 'GTY',
+      RANK_GRADE: t.RANK_GRADE || '',
+      STRUCTURAL_POSITION: t.STRUCTURAL_POSITION || '',
+      PROGRAM_STATUS: t.PROGRAM_STATUS || '',
+      DOMICILE: t.DOMICILE || 'MUKIM',
+      LAST_EDUCATION: t.LAST_EDUCATION || '',
+      INSTITUTION: t.INSTITUTION || '',
+      STUDY_PROGRAM: t.STUDY_PROGRAM || '',
+      OTHER_EDUCATION: t.OTHER_EDUCATION || '',
+      START_YEAR: t.START_YEAR || '',
+      STATUS: t.STATUS || 'AKTIF',
+    });
+    setFormTab('identitas');
+    setNikVillages([]);
+    setNikRegionText('');
+    setSelectedVillage('');
+    setModalOpen(true);
+  };
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      onToast('error', 'Pilih file foto berformat JPG atau PNG.');
+      return;
+    }
+    try {
+      const base64 = await compressPhotoToBase64(file);
+      setForm((prev) => ({ ...prev, PHOTO: base64 }));
+      onToast('success', 'Foto guru siap disimpan.');
+    } catch (err) {
+      onToast('error', extractReadableErrorMessage(err, 'Gagal memproses foto'));
+    }
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isAdmin) return;
+
+    if (!form.NIP.trim()) {
+      setFormTab('identitas');
+      onToast('error', 'NIP./NIY wajib diisi.');
+      return;
+    }
+    if (!form.NIK.trim()) {
+      setFormTab('identitas');
+      onToast('error', 'NIK wajib diisi.');
+      return;
+    }
+    if (!form.NAME.trim()) {
+      setFormTab('identitas');
+      onToast('error', 'Nama guru wajib diisi.');
+      return;
+    }
+    if (duplicateWarnings.dupNip) {
+      setFormTab('identitas');
+      onToast('error', `NIP./NIY sudah digunakan oleh ${duplicateWarnings.dupNip.NAME}.`);
+      return;
+    }
+    if (duplicateWarnings.dupNik) {
+      setFormTab('identitas');
+      onToast('error', `NIK sudah terdaftar atas nama ${duplicateWarnings.dupNik.NAME}.`);
+      return;
+    }
+    if (duplicateWarnings.dupNuptk) {
+      setFormTab('identitas');
+      onToast('error', `NUPTK sudah digunakan oleh ${duplicateWarnings.dupNuptk.NAME}.`);
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await apiFetch('/api/teachers', {
+        method: 'POST',
+        body: JSON.stringify(form),
+      });
+      await onRefresh();
+      setModalOpen(false);
+      onToast(
+        'success',
+        form.TEACHER_ID ? 'Data guru berhasil diperbarui.' : 'Data guru baru berhasil ditambahkan.'
+      );
+    } catch (err) {
+      onToast('error', extractReadableErrorMessage(err, 'Gagal menyimpan data guru.'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!deleteTarget || !isAdmin) return;
+    try {
+      await apiFetch(`/api/teachers/${encodeURIComponent(deleteTarget.TEACHER_ID)}`, {
+        method: 'DELETE',
+      });
+      await onRefresh();
+      onToast('success', `Data guru "${deleteTarget.NAME}" berhasil dihapus.`);
+    } catch (err) {
+      onToast('error', extractReadableErrorMessage(err, 'Gagal menghapus data guru.'));
+    } finally {
+      setDeleteTarget(null);
+    }
+  };
+
+  const handleImportExcel = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !isAdmin) return;
+    setImporting(true);
+    try {
+      const rows = await parseTeachersExcelFile(file);
+      if (rows.length === 0) {
+        onToast('error', 'File Excel kosong atau format kolom tidak sesuai template.');
+        return;
+      }
+      const res = await apiFetch<{
+        created: number;
+        updated: number;
+        skipped: number;
+        duplicates: number;
+        skippedDetails?: string[];
+      }>('/api/teachers/import', {
+        method: 'POST',
+        body: JSON.stringify({ rows }),
+      });
+      if (res.created > 0 || res.updated > 0) {
+        await onRefresh();
+      }
+      const parts = [
+        res.created > 0 ? `${res.created} guru baru` : '',
+        res.updated > 0 ? `${res.updated} diperbarui` : '',
+        res.duplicates > 0 ? `${res.duplicates} duplikat dilewati` : '',
+        res.skipped > 0 ? `${res.skipped} baris tidak lengkap` : '',
+      ].filter(Boolean);
+      const firstDetail = res.skippedDetails?.[0] ? ` (${res.skippedDetails[0]})` : '';
+      if (res.created === 0 && res.updated === 0) {
+        onToast(
+          res.duplicates > 0 || res.skipped > 0 ? 'info' : 'error',
+          `Tidak ada data guru baru yang diimpor: ${parts.join(', ') || 'periksa isi file Excel'}${firstDetail}.`
+        );
+      } else {
+        onToast('success', `Impor selesai: ${parts.join(', ') || 'selesai'}${firstDetail}.`);
+      }
+    } catch (err) {
+      onToast('error', extractReadableErrorMessage(err, 'Gagal mengimpor file Excel guru.'));
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const handleExportExcel = () => {
+    if (sortedTeachers.length === 0) {
+      onToast('info', 'Tidak ada data guru untuk diekspor.');
+      return;
+    }
+    exportTeachersToExcel(sortedTeachers, 'Data_Guru_eRapor.xlsx');
+    onToast('success', `Berhasil mengekspor ${sortedTeachers.length} data guru ke Excel.`);
+  };
+
+  const triggerPrintSingle = (t: Teacher) => {
+    setPrintTeacher(t);
+    setPrintMode('single');
+    const prevTitle = document.title;
+    document.title = `Profil-Guru-${t.NAME}`;
+    setTimeout(() => {
+      window.print();
+      setTimeout(() => {
+        document.title = prevTitle;
+        setPrintMode('none');
+        setPrintTeacher(null);
+      }, 400);
+    }, 150);
+  };
+
+  const triggerPrintAll = () => {
+    if (sortedTeachers.length === 0) {
+      onToast('info', 'Tidak ada data guru untuk dicetak.');
+      return;
+    }
+    setPrintTeacher(null);
+    setPrintMode('list');
+    const prevTitle = document.title;
+    document.title = `Daftar-Data-Guru-${db.SETTINGS.ACTIVE_YEAR}`;
+    setTimeout(() => {
+      window.print();
+      setTimeout(() => {
+        document.title = prevTitle;
+        setPrintMode('none');
+      }, 400);
+    }, 150);
+  };
+
+  const hasLogo = Boolean(db.SETTINGS.LOGO_FILE_ID);
+
+  return (
+    <>
+      <div className="no-print space-y-5">
+        {/* Page Header + Compact Excel/PDF Dropdown */}
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] p-5 shadow-xs">
+          <div>
+            <h2 className="text-2xl font-bold text-slate-900">Data Guru</h2>
+            <p className="mt-1 text-base text-slate-600">
+              {isPublik
+                ? 'Lihat data induk guru dan tenaga pendidik (mode hanya lihat).'
+                : 'Kelola data induk guru dan tenaga pendidik.'}
+            </p>
+          </div>
+
+          {(isAdmin || !isPublik) && (
+            <div className="relative" ref={dataMenuRef}>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                className="hidden"
+                onChange={handleImportExcel}
+              />
+              <button
+                type="button"
+                disabled={importing}
+                onClick={() => setDataMenuOpen((prev) => !prev)}
+                aria-expanded={dataMenuOpen}
+                aria-haspopup="menu"
+                className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#d9ceb4] bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-2xs transition-colors hover:bg-slate-50 disabled:opacity-60"
+              >
+                {importing ? (
+                  <Loader2 className="h-4 w-4 animate-spin text-[#064e3b]" />
+                ) : (
+                  <ExcelIcon className="h-4 w-4" />
+                )}
+                <span>{importing ? 'Mengimpor...' : 'Excel & PDF'}</span>
+                <ChevronDown
+                  className={`h-4 w-4 text-slate-500 transition-transform ${
+                    dataMenuOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+
+              {dataMenuOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 z-40 mt-2 w-52 overflow-hidden rounded-xl border border-[#d9ceb4] bg-white py-1.5 shadow-xl"
+                >
+                  {isAdmin && (
+                    <>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setDataMenuOpen(false);
+                          downloadTeacherTemplate();
+                        }}
+                        className="flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2 text-left text-sm font-medium text-slate-800 hover:bg-[#f6f2e8]"
+                      >
+                        <ExcelIcon className="h-4 w-4 shrink-0" />
+                        <span>Template Excel</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setDataMenuOpen(false);
+                          fileInputRef.current?.click();
+                        }}
+                        className="flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2 text-left text-sm font-medium text-slate-800 hover:bg-[#f6f2e8]"
+                      >
+                        <Upload className="h-4 w-4 shrink-0 text-[#064e3b]" />
+                        <span>Import Excel</span>
+                      </button>
+                    </>
+                  )}
+                  {!isPublik && (
+                    <>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setDataMenuOpen(false);
+                          handleExportExcel();
+                        }}
+                        className="flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2 text-left text-sm font-medium text-slate-800 hover:bg-[#f6f2e8]"
+                      >
+                        <ExcelIcon className="h-4 w-4 shrink-0" />
+                        <span>Export Excel</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setDataMenuOpen(false);
+                          triggerPrintAll();
+                        }}
+                        className="flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2 text-left text-sm font-medium text-slate-800 hover:bg-[#f6f2e8]"
+                      >
+                        <Printer className="h-4 w-4 shrink-0 text-[#064e3b]" />
+                        <span>Cetak PDF</span>
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* 4-Step Cascade Filter (L/P -> Domisili -> Status Program -> Kepegawaian) + Tambah Guru */}
+        <div className="rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] p-4 shadow-xs">
+          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+            <span className="font-semibold text-slate-700">
+              Filter Cascade: L/P → Domisili → Status Program → Kepegawaian
+            </span>
+            <div className="flex items-center gap-3">
+              <span className="font-mono tabular-nums">
+                Menampilkan <strong className="text-[#064e3b]">{filteredTeachers.length}</strong> dari{' '}
+                {teachers.length} guru
+              </span>
+              {hasActiveFilter && (
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  title="Reset semua filter"
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#d9ceb4] bg-white px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span>Reset</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-2.5 lg:flex-row lg:items-end">
+            <div className="flex min-w-0 flex-1 flex-col gap-2 md:flex-row md:items-center">
+              {/* Step 1: L/P */}
+              <div className="min-w-0 flex-1">
+                <label
+                  htmlFor="teacher-cascade-gender"
+                  className="mb-1 block text-[11px] font-semibold text-slate-500"
+                >
+                  1. L/P
+                </label>
+                <select
+                  id="teacher-cascade-gender"
+                  aria-label="Filter Cascade L/P"
+                  value={genderFilter}
+                  onChange={(e) => handleGenderFilterChange(e.target.value)}
+                  className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                >
+                  <option value="ALL">Semua L/P ({genderCounts.total})</option>
+                  <option value="L" disabled={genderCounts.L === 0}>
+                    L — Laki-laki ({genderCounts.L})
+                  </option>
+                  <option value="P" disabled={genderCounts.P === 0}>
+                    P — Perempuan ({genderCounts.P})
+                  </option>
+                </select>
+              </div>
+
+              <ChevronRight
+                aria-hidden="true"
+                className="mt-5 hidden h-4 w-4 shrink-0 text-slate-400 md:block"
+              />
+
+              {/* Step 2: Domisili */}
+              <div className="min-w-0 flex-1">
+                <label
+                  htmlFor="teacher-cascade-domicile"
+                  className="mb-1 block text-[11px] font-semibold text-slate-500"
+                >
+                  2. Domisili
+                </label>
+                <select
+                  id="teacher-cascade-domicile"
+                  aria-label="Filter Cascade Domisili"
+                  value={domicileFilter}
+                  onChange={(e) => handleDomicileFilterChange(e.target.value)}
+                  className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                >
+                  <option value="ALL">Semua Domisili ({domicileCounts.total})</option>
+                  <option value="MUKIM" disabled={domicileCounts.MUKIM === 0}>
+                    Mukim ({domicileCounts.MUKIM})
+                  </option>
+                  <option value="NONMUKIM" disabled={domicileCounts.NONMUKIM === 0}>
+                    Nonmukim ({domicileCounts.NONMUKIM})
+                  </option>
+                </select>
+              </div>
+
+              <ChevronRight
+                aria-hidden="true"
+                className="mt-5 hidden h-4 w-4 shrink-0 text-slate-400 md:block"
+              />
+
+              {/* Step 3: Status Program */}
+              <div className="min-w-0 flex-1">
+                <label
+                  htmlFor="teacher-cascade-program"
+                  className="mb-1 block text-[11px] font-semibold text-slate-500"
+                >
+                  3. Status Program
+                </label>
+                <select
+                  id="teacher-cascade-program"
+                  aria-label="Filter Cascade Status Program"
+                  value={programFilter}
+                  onChange={(e) => handleProgramFilterChange(e.target.value)}
+                  className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                >
+                  <option value="ALL">Semua Program ({programCounts.total})</option>
+                  <option value="M" disabled={programCounts.M === 0}>
+                    M — Muadalah ({programCounts.M})
+                  </option>
+                  <option value="T" disabled={programCounts.T === 0}>
+                    T — Tahfidz ({programCounts.T})
+                  </option>
+                  <option value="MT" disabled={programCounts.MT === 0}>
+                    MT — Muadalah &amp; Tahfidz ({programCounts.MT})
+                  </option>
+                  <option value="OTHER" disabled={programCounts.OTHER === 0}>
+                    Umum / Lainnya ({programCounts.OTHER})
+                  </option>
+                </select>
+              </div>
+
+              <ChevronRight
+                aria-hidden="true"
+                className="mt-5 hidden h-4 w-4 shrink-0 text-slate-400 md:block"
+              />
+
+              {/* Step 4: Kepegawaian */}
+              <div className="min-w-0 flex-1">
+                <label
+                  htmlFor="teacher-cascade-emp"
+                  className="mb-1 block text-[11px] font-semibold text-slate-500"
+                >
+                  4. Kepegawaian
+                </label>
+                <select
+                  id="teacher-cascade-emp"
+                  aria-label="Filter Cascade Kepegawaian"
+                  value={empFilter}
+                  onChange={(e) => setEmpFilter(e.target.value)}
+                  className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                >
+                  <option value="ALL">Semua Kepegawaian ({employmentCounts.total})</option>
+                  {EMPLOYMENT_OPTIONS.map((opt) => {
+                    const count = employmentCounts.byOption[opt] ?? 0;
+                    return (
+                      <option key={opt} value={opt} disabled={count === 0}>
+                        {opt} ({count})
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+            </div>
+
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={openAdd}
+                className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#064e3b] px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#042f24]"
+              >
+                <Plus className="h-4 w-4 shrink-0" />
+                <span>Tambah Guru</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Table (Exact 11 Columns) */}
+        <div className="overflow-hidden rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] shadow-xs">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left">
+              <thead className="bg-[#064e3b] text-white">
+                <tr className="border-b border-[#042f24]">
+                  <th className="w-14 px-3 py-3.5 text-center">No.</th>
+                  <th className="w-16 px-3 py-3.5 text-center">Foto</th>
+                  <SortableTh
+                    label="NIP."
+                    sortKey="nip"
+                    sort={sort}
+                    onSort={(k, d) => setSort((p) => toggleSort(p, k, d))}
+                    className="px-3 py-3.5"
+                  />
+                  <th className="px-3 py-3.5">NIK</th>
+                  <th className="px-3 py-3.5">NUPTK</th>
+                  <th
+                    aria-sort={
+                      sort?.key === 'name'
+                        ? sort.direction === 'asc'
+                          ? 'ascending'
+                          : 'descending'
+                        : 'none'
+                    }
+                    className="min-w-[270px] px-3 py-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setSort((p) => toggleSort(p, 'name'))}
+                        title="Klik untuk mengurutkan Nama Guru"
+                        className={`inline-flex shrink-0 cursor-pointer items-center gap-1 transition-colors hover:text-[#fde047] ${
+                          sort?.key === 'name' ? 'font-bold text-[#fde047]' : 'text-white'
+                        }`}
+                      >
+                        <span>Nama Guru</span>
+                        {sort?.key === 'name' ? (
+                          sort.direction === 'asc' ? (
+                            <ArrowUp className="h-4 w-4" />
+                          ) : (
+                            <ArrowDown className="h-4 w-4" />
+                          )
+                        ) : (
+                          <ArrowUpDown className="h-4 w-4 text-emerald-200/85" />
+                        )}
+                      </button>
+
+                      <div className="relative min-w-[130px] flex-1 max-w-[190px]">
+                        <Search className="pointer-events-none absolute top-1/2 left-2 h-3.5 w-3.5 -translate-y-1/2 text-emerald-100/80" />
+                        <input
+                          type="text"
+                          value={search}
+                          onChange={(e) => setSearch(e.target.value)}
+                          placeholder="Cari nama/NIP..."
+                          aria-label="Cari nama guru, NIK, NIP, atau NUPTK"
+                          className="w-full rounded-lg border border-white/25 bg-white/15 py-1 pr-6 pl-7 text-xs font-normal text-white placeholder:text-emerald-100/75 focus:border-amber-300 focus:bg-white/20 focus:outline-none"
+                        />
+                        {search && (
+                          <button
+                            type="button"
+                            onClick={() => setSearch('')}
+                            aria-label="Hapus pencarian"
+                            className="absolute top-1/2 right-1.5 -translate-y-1/2 text-emerald-100/80 hover:text-white"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </th>
+                  <th className="px-3 py-3.5 text-center">Jenis Kelamin</th>
+                  <th className="px-3 py-3.5">Jabatan</th>
+                  <th className="px-3 py-3.5">Status Kepegawaian</th>
+                  <th className="px-2.5 py-2.5 text-center">
+                    <div
+                      role="group"
+                      aria-label="Toggle filter guru aktif atau tidak aktif"
+                      className="inline-flex items-center rounded-lg border border-white/20 bg-black/25 p-0.5 text-xs font-semibold"
+                    >
+                      <button
+                        type="button"
+                        aria-pressed={teacherStatusFilter === 'AKTIF'}
+                        onClick={() =>
+                          setTeacherStatusFilter((prev) => (prev === 'AKTIF' ? 'ALL' : 'AKTIF'))
+                        }
+                        title="Filter guru Aktif (klik lagi untuk tampilkan semua)"
+                        className={`cursor-pointer rounded-md px-2 py-1 whitespace-nowrap transition-colors ${
+                          teacherStatusFilter === 'AKTIF'
+                            ? 'bg-emerald-400 text-[#042f24] shadow-2xs'
+                            : 'text-emerald-100/90 hover:text-white'
+                        }`}
+                      >
+                        Aktif
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={teacherStatusFilter === 'NONAKTIF'}
+                        onClick={() =>
+                          setTeacherStatusFilter((prev) =>
+                            prev === 'NONAKTIF' ? 'ALL' : 'NONAKTIF'
+                          )
+                        }
+                        title="Filter guru Tidak Aktif (klik lagi untuk tampilkan semua)"
+                        className={`cursor-pointer rounded-md px-2 py-1 whitespace-nowrap transition-colors ${
+                          teacherStatusFilter === 'NONAKTIF'
+                            ? 'bg-amber-300 text-slate-900 shadow-2xs'
+                            : 'text-emerald-100/90 hover:text-white'
+                        }`}
+                      >
+                        Tidak
+                      </button>
+                    </div>
+                  </th>
+                  <th className="w-40 px-3 py-3.5 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#e6dcc6]/80">
+                {pagedTeachers.length === 0 ? (
+                  <tr>
+                    <td colSpan={11} className="px-4 py-12 text-center text-base text-slate-500">
+                      {teachers.length === 0
+                        ? 'Belum ada data guru. Klik "Tambah Guru" atau "Import Excel" untuk memulai.'
+                        : 'Tidak ada data guru yang sesuai dengan pencarian atau filter.'}
+                    </td>
+                  </tr>
+                ) : (
+                  pagedTeachers.map((t, idx) => {
+                    const rowNo = (safePage - 1) * pageSize + idx + 1;
+                    const displayName = formatTeacherDisplayName(t);
+                    return (
+                      <tr key={t.TEACHER_ID} className="hover:bg-[#f6f2e8]/70">
+                        <td className="px-3 py-3 text-center font-mono text-slate-600 tabular-nums">
+                          {rowNo}
+                        </td>
+                        <td className="px-3 py-3">
+                          <div className="mx-auto flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border border-[#d9ceb4] bg-white">
+                            {t.PHOTO ? (
+                              <img
+                                src={t.PHOTO}
+                                alt={t.NAME}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <span className="text-sm font-bold text-[#064e3b]">
+                                {(t.NAME || 'G').slice(0, 2).toUpperCase()}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-3 py-3 font-mono text-slate-800 whitespace-nowrap">
+                          {t.NIP || '-'}
+                        </td>
+                        <td className="px-3 py-3 font-mono text-slate-800 whitespace-nowrap">
+                          {t.NIK || '-'}
+                        </td>
+                        <td className="px-3 py-3 font-mono text-slate-700 whitespace-nowrap">
+                          {t.NUPTK || '-'}
+                        </td>
+                        <td className="px-3 py-3">
+                          <div className="font-semibold text-slate-900">{displayName}</div>
+                          <div className="mt-0.5 text-sm text-slate-600">
+                            {t.PROGRAM_STATUS ? `${t.PROGRAM_STATUS} · ` : ''}
+                            {formatDomicileLabel(t.DOMICILE)}
+                          </div>
+                        </td>
+                        <td className="px-3 py-3 text-center text-slate-800 whitespace-nowrap">
+                          {t.GENDER === 'P' ? 'Perempuan' : 'Laki-laki'}
+                        </td>
+                        <td className="px-3 py-3 text-slate-800">
+                          {t.STRUCTURAL_POSITION || '-'}
+                        </td>
+                        <td className="px-3 py-3 text-slate-800">
+                          <div className="font-semibold">{t.EMPLOYMENT_STATUS || '-'}</div>
+                          {t.RANK_GRADE && (
+                            <div className="text-sm text-slate-600">{t.RANK_GRADE}</div>
+                          )}
+                        </td>
+                        <td className="px-3 py-3 text-center">
+                          <span
+                            className={`inline-block rounded-lg px-2.5 py-1 text-sm font-semibold ${
+                              t.STATUS === 'AKTIF'
+                                ? 'bg-emerald-100 text-[#064e3b]'
+                                : 'bg-slate-200 text-slate-700'
+                            }`}
+                          >
+                            {t.STATUS === 'AKTIF' ? 'Aktif' : 'Nonaktif'}
+                          </span>
+                        </td>
+                        <td className="px-3 py-3 text-right">
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setDetailTarget(t)}
+                              title={`Detail profil ${t.NAME}`}
+                              aria-label={`Detail profil ${t.NAME}`}
+                              className="rounded-lg border border-[#d9ceb4] bg-white p-2 text-slate-700 hover:bg-slate-50"
+                            >
+                              <Eye className="h-4 w-4" />
+                            </button>
+                            {!isPublik && (
+                              <button
+                                type="button"
+                                onClick={() => triggerPrintSingle(t)}
+                                title={`Cetak profil ${t.NAME}`}
+                                aria-label={`Cetak profil ${t.NAME}`}
+                                className="rounded-lg border border-[#d9ceb4] bg-white p-2 text-slate-700 hover:bg-slate-50"
+                              >
+                                <Printer className="h-4 w-4" />
+                              </button>
+                            )}
+                            {isAdmin && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => openEdit(t)}
+                                  title={`Edit ${t.NAME}`}
+                                  aria-label={`Edit ${t.NAME}`}
+                                  className="rounded-lg border border-[#d9ceb4] bg-white p-2 text-[#064e3b] hover:bg-emerald-50"
+                                >
+                                  <Pencil className="h-4 w-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setDeleteTarget(t)}
+                                  title={`Hapus ${t.NAME}`}
+                                  aria-label={`Hapus ${t.NAME}`}
+                                  className="rounded-lg border border-red-200 bg-white p-2 text-red-700 hover:bg-red-50"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Pagination Footer */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e6dcc6] bg-[#f8f3e6] px-4 py-3">
+            <div className="flex flex-wrap items-center gap-3 text-sm text-slate-700">
+              <span>
+                Menampilkan{' '}
+                <strong className="font-mono text-slate-900">
+                  {sortedTeachers.length === 0 ? 0 : (safePage - 1) * pageSize + 1}
+                </strong>
+                {' – '}
+                <strong className="font-mono text-slate-900">
+                  {Math.min(safePage * pageSize, sortedTeachers.length)}
+                </strong>{' '}
+                dari <strong className="font-mono text-slate-900">{sortedTeachers.length}</strong> guru
+              </span>
+              <select
+                aria-label="Jumlah baris per halaman"
+                value={pageSize}
+                onChange={(e) => setPageSize(Number(e.target.value))}
+                className="rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1 text-sm font-medium text-slate-800"
+              >
+                {[10, 25, 50, 100].map((sz) => (
+                  <option key={sz} value={sz}>
+                    {sz} / halaman
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={safePage <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="inline-flex items-center gap-1 rounded-lg border border-[#d9ceb4] bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-45"
+              >
+                <ChevronLeft className="h-4 w-4" />
+                <span>Sebelumnya</span>
+              </button>
+              <span className="px-2.5 font-mono text-sm font-semibold text-slate-800">
+                Hal {safePage} / {totalPages}
+              </span>
+              <button
+                type="button"
+                disabled={safePage >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                className="inline-flex items-center gap-1 rounded-lg border border-[#d9ceb4] bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-45"
+              >
+                <span>Berikutnya</span>
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Add / Edit Teacher Modal */}
+      {modalOpen &&
+        createPortal(
+          <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs">
+            <div className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] shadow-2xl">
+              {/* Modal Header */}
+              <div className="flex items-center justify-between border-b border-[#e6dcc6] bg-[#064e3b] px-6 py-4 text-white">
+                <div>
+                  <h3 className="text-xl font-bold">
+                    {form.TEACHER_ID ? 'Edit Data Guru' : 'Tambah Data Guru'}
+                  </h3>
+                  <p className="text-sm text-emerald-100">
+                    Lengkapi identitas guru dan data kepegawaian dengan benar.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(false)}
+                  className="rounded-lg p-1.5 text-emerald-100 hover:bg-white/15 hover:text-white"
+                  aria-label="Tutup form guru"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              {/* Tabs */}
+              <div className="border-b border-[#e6dcc6] bg-[#f8f3e6] px-6 py-3">
+                <DynamicTabs
+                  layoutId="teacher-form-tabs"
+                  value={formTab}
+                  onChange={setFormTab}
+                  tabs={[
+                    {
+                      id: 'identitas',
+                      label: 'A. Identitas Guru',
+                      icon: <User className="h-4 w-4" />,
+                    },
+                    {
+                      id: 'kepegawaian',
+                      label: 'B. Data Kepegawaian',
+                      icon: <Briefcase className="h-4 w-4" />,
+                    },
+                  ]}
+                />
+              </div>
+
+              {/* Form Body */}
+              <form onSubmit={handleSave} className="flex flex-1 flex-col overflow-hidden">
+                <div className="flex-1 overflow-y-auto px-6 py-5">
+                  {(duplicateWarnings.dupNip ||
+                    duplicateWarnings.dupNik ||
+                    duplicateWarnings.dupNuptk) && (
+                    <div className="mb-4 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm font-medium text-red-800">
+                      {duplicateWarnings.dupNip && (
+                        <div>• NIP./NIY sudah digunakan oleh {duplicateWarnings.dupNip.NAME}.</div>
+                      )}
+                      {duplicateWarnings.dupNik && (
+                        <div>• NIK sudah digunakan oleh {duplicateWarnings.dupNik.NAME}.</div>
+                      )}
+                      {duplicateWarnings.dupNuptk && (
+                        <div>• NUPTK sudah digunakan oleh {duplicateWarnings.dupNuptk.NAME}.</div>
+                      )}
+                    </div>
+                  )}
+
+                  <TabContentReveal activeKey={formTab}>
+                    {formTab === 'identitas' ? (
+                      <div className="space-y-5">
+                        {/* Photo Upload + Core IDs */}
+                        <div className="flex flex-col gap-5 sm:flex-row">
+                          <div className="flex shrink-0 flex-col items-center gap-2.5 rounded-2xl border border-[#e6dcc6] bg-white p-4 sm:w-48">
+                            <div className="flex h-36 w-28 items-center justify-center overflow-hidden rounded-xl border border-dashed border-[#d9ceb4] bg-[#fdfaf3]">
+                              {form.PHOTO ? (
+                                <img
+                                  src={form.PHOTO}
+                                  alt="Foto Guru"
+                                  className="h-full w-full object-cover"
+                                />
+                              ) : (
+                                <div className="px-2 text-center text-sm text-slate-400">
+                                  Belum ada foto
+                                </div>
+                              )}
+                            </div>
+                            <input
+                              ref={photoInputRef}
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={handlePhotoUpload}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => photoInputRef.current?.click()}
+                              className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#d9ceb4] bg-[#fdfaf3] px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-100"
+                            >
+                              <Upload className="h-4 w-4 text-[#064e3b]" />
+                              <span>Upload Foto</span>
+                            </button>
+                            {form.PHOTO && (
+                              <button
+                                type="button"
+                                onClick={() => setForm((p) => ({ ...p, PHOTO: '' }))}
+                                className="text-sm font-medium text-red-600 hover:underline"
+                              >
+                                Hapus Foto
+                              </button>
+                            )}
+                          </div>
+
+                          <div className="grid flex-1 grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div>
+                              <label className="mb-1.5 block font-semibold text-slate-800">
+                                NIP. / NIY <span className="text-red-600">*</span>
+                              </label>
+                              <input
+                                required
+                                value={form.NIP}
+                                onChange={(e) => setForm({ ...form, NIP: e.target.value })}
+                                placeholder="Wajib diisi"
+                                className={`w-full rounded-xl border bg-white px-3.5 py-2.5 font-mono text-slate-900 focus:outline-none ${
+                                  duplicateWarnings.dupNip
+                                    ? 'border-red-500 focus:border-red-600'
+                                    : 'border-[#d9ceb4] focus:border-[#064e3b]'
+                                }`}
+                              />
+                            </div>
+
+                            <div>
+                              <label className="mb-1.5 block font-semibold text-slate-800">
+                                NUPTK
+                              </label>
+                              <input
+                                value={form.NUPTK}
+                                onChange={(e) => setForm({ ...form, NUPTK: e.target.value })}
+                                placeholder="Opsional (16 digit)"
+                                className={`w-full rounded-xl border bg-white px-3.5 py-2.5 font-mono text-slate-900 focus:outline-none ${
+                                  duplicateWarnings.dupNuptk
+                                    ? 'border-red-500 focus:border-red-600'
+                                    : 'border-[#d9ceb4] focus:border-[#064e3b]'
+                                }`}
+                              />
+                            </div>
+
+                            <div className="sm:col-span-2">
+                              <label className="mb-1.5 block font-semibold text-slate-800">
+                                NIK <span className="text-red-600">*</span>{' '}
+                                <span className="text-sm font-normal text-slate-500">
+                                  (16 digit — otomatis mendeteksi JK, Tgl Lahir, dan Alamat Wilayah)
+                                </span>
+                              </label>
+                              <div className="flex gap-2">
+                                <input
+                                  required
+                                  maxLength={20}
+                                  value={form.NIK}
+                                  onChange={(e) => {
+                                    const nextNik = e.target.value;
+                                    setForm((prev) => ({ ...prev, NIK: nextNik }));
+                                    const digits = nextNik.replace(/\D/g, '');
+                                    if (digits.length === 16) {
+                                      void lookupNikInfo(digits, false);
+                                    }
+                                  }}
+                                  placeholder="Masukkan 16 digit NIK"
+                                  className={`min-w-0 flex-1 rounded-xl border bg-white px-3.5 py-2.5 font-mono text-slate-900 focus:outline-none ${
+                                    duplicateWarnings.dupNik
+                                      ? 'border-red-500 focus:border-red-600'
+                                      : 'border-[#d9ceb4] focus:border-[#064e3b]'
+                                  }`}
+                                />
+                                <button
+                                  type="button"
+                                  disabled={nikLoading || form.NIK.replace(/\D/g, '').length !== 16}
+                                  onClick={() => void lookupNikInfo(form.NIK, true)}
+                                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-sm font-semibold text-[#064e3b] hover:bg-emerald-50 disabled:opacity-50"
+                                >
+                                  {nikLoading ? (
+                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                  ) : (
+                                    <Sparkles className="h-4 w-4" />
+                                  )}
+                                  <span>Deteksi NIK</span>
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Nama & Gelar */}
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
+                          <div className="sm:col-span-3">
+                            <label className="mb-1.5 block font-semibold text-slate-800">
+                              Gelar Depan
+                            </label>
+                            <input
+                              value={form.FRONT_TITLE}
+                              onChange={(e) => setForm({ ...form, FRONT_TITLE: e.target.value })}
+                              placeholder="Ust. / H. / Dr."
+                              className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                            />
+                          </div>
+                          <div className="sm:col-span-6">
+                            <label className="mb-1.5 block font-semibold text-slate-800">
+                              Nama Lengkap <span className="text-red-600">*</span>
+                            </label>
+                            <input
+                              required
+                              value={form.NAME}
+                              onChange={(e) => setForm({ ...form, NAME: e.target.value })}
+                              placeholder="Nama lengkap tanpa gelar"
+                              className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                            />
+                          </div>
+                          <div className="sm:col-span-3">
+                            <label className="mb-1.5 block font-semibold text-slate-800">
+                              Gelar Belakang
+                            </label>
+                            <input
+                              value={form.BACK_TITLE}
+                              onChange={(e) => setForm({ ...form, BACK_TITLE: e.target.value })}
+                              placeholder="S.Pd.I / M.Ag."
+                              className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                            />
+                          </div>
+                        </div>
+
+                        {/* JK, Tempat Lahir, Tanggal Lahir */}
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                          <div>
+                            <label className="mb-1.5 block font-semibold text-slate-800">
+                              Jenis Kelamin (otomatis NIK)
+                            </label>
+                            <select
+                              value={form.GENDER}
+                              onChange={(e) =>
+                                setForm({ ...form, GENDER: e.target.value as Gender })
+                              }
+                              className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                            >
+                              <option value="L">Laki-laki (L)</option>
+                              <option value="P">Perempuan (P)</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="mb-1.5 block font-semibold text-slate-800">
+                              Tempat Lahir
+                            </label>
+                            <input
+                              value={form.BIRTH_PLACE}
+                              onChange={(e) => setForm({ ...form, BIRTH_PLACE: e.target.value })}
+                              placeholder="Kota / Kabupaten"
+                              className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-1.5 block font-semibold text-slate-800">
+                              Tanggal Lahir (otomatis NIK)
+                            </label>
+                            <DateInputDDMMYYYY
+                              value={form.BIRTH_DATE}
+                              onChange={(val) => setForm({ ...form, BIRTH_DATE: val })}
+                              className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                            />
+                          </div>
+                        </div>
+
+                        {/* Alamat Lengkap + Desa helper dari NIK */}
+                        <div>
+                          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                            <label className="font-semibold text-slate-800">
+                              Alamat Lengkap (otomatis dari NIK, dapat diedit)
+                            </label>
+                            {nikRegionText && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setForm((prev) => ({
+                                    ...prev,
+                                    ADDRESS: selectedVillage
+                                      ? `${selectedVillage}, ${nikRegionText}`
+                                      : nikRegionText,
+                                  }))
+                                }
+                                className="text-sm font-semibold text-[#064e3b] hover:underline"
+                              >
+                                Gunakan wilayah NIK
+                              </button>
+                            )}
+                          </div>
+                          {nikVillages.length > 0 && (
+                            <div className="mb-2 flex flex-wrap items-center gap-2">
+                              <select
+                                value={selectedVillage}
+                                onChange={(e) => {
+                                  const vName = e.target.value;
+                                  setSelectedVillage(vName);
+                                  if (vName && nikRegionText) {
+                                    setForm((prev) => ({
+                                      ...prev,
+                                      ADDRESS: `Desa/Kel. ${vName}, ${nikRegionText}`,
+                                    }));
+                                  }
+                                }}
+                                className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2 text-sm text-slate-800 sm:w-80"
+                              >
+                                <option value="">-- Pilih Desa/Kelurahan dari NIK (Opsional) --</option>
+                                {nikVillages.map((v) => (
+                                  <option key={v.code} value={v.name}>
+                                    {v.name}
+                                  </option>
+                                ))}
+                              </select>
+                              <span className="text-sm text-slate-500">{nikRegionText}</span>
+                            </div>
+                          )}
+                          <textarea
+                            rows={2}
+                            value={form.ADDRESS}
+                            onChange={(e) => setForm({ ...form, ADDRESS: e.target.value })}
+                            placeholder="Jalan, RT/RW, Desa/Kelurahan, Kecamatan, Kabupaten/Kota, Provinsi"
+                            className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                          />
+                        </div>
+
+                        {/* Kontak */}
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                          <div>
+                            <label className="mb-1.5 block font-semibold text-slate-800">
+                              Nomor HP / WhatsApp
+                            </label>
+                            <input
+                              value={form.PHONE}
+                              onChange={(e) => setForm({ ...form, PHONE: e.target.value })}
+                              placeholder="0812xxxxxxxx"
+                              className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 font-mono text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-1.5 block font-semibold text-slate-800">
+                              Email
+                            </label>
+                            <input
+                              type="email"
+                              value={form.EMAIL}
+                              onChange={(e) => setForm({ ...form, EMAIL: e.target.value })}
+                              placeholder="nama@pesantren.sch.id"
+                              className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-1.5 block font-semibold text-slate-800">
+                              Medsos
+                            </label>
+                            <input
+                              value={form.SOCIAL_MEDIA}
+                              onChange={(e) => setForm({ ...form, SOCIAL_MEDIA: e.target.value })}
+                              placeholder="IG / FB / lainnya"
+                              className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="space-y-5">
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                          <div>
+                            <label className="mb-1.5 block font-semibold text-slate-800">
+                              Status Kepegawaian
+                            </label>
+                            <select
+                              value={form.EMPLOYMENT_STATUS}
+                              onChange={(e) =>
+                                setForm({
+                                  ...form,
+                                  EMPLOYMENT_STATUS: e.target.value as TeacherEmploymentStatus,
+                                })
+                              }
+                              className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                            >
+                              {EMPLOYMENT_OPTIONS.map((opt) => (
+                                <option key={opt} value={opt}>
+                                  {opt}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <div>
+                            <label className="mb-1.5 block font-semibold text-slate-800">
+                              Pangkat / Golongan
+                            </label>
+                            <input
+                              value={form.RANK_GRADE}
+                              onChange={(e) => setForm({ ...form, RANK_GRADE: e.target.value })}
+                              placeholder="Contoh: Penata Muda / IIIa"
+                              className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="mb-1.5 block font-semibold text-slate-800">
+                              Jabatan Struktural
+                            </label>
+                            <input
+                              list="teacher-position-suggestions"
+                              value={form.STRUCTURAL_POSITION}
+                              onChange={(e) =>
+                                setForm({ ...form, STRUCTURAL_POSITION: e.target.value })
+                              }
+                              placeholder="Wali Kelas / Guru Mapel / dll."
+                              className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                            />
+                            <datalist id="teacher-position-suggestions">
+                              {POSITION_SUGGESTIONS.map((s) => (
+                                <option key={s} value={s} />
+                              ))}
+                            </datalist>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                          <div>
+                            <label className="mb-1.5 block font-semibold text-slate-800">
+                              Status (M = Muadalah, T = Tahfidz)
+                            </label>
+                            <select
+                              value={form.PROGRAM_STATUS}
+                              onChange={(e) =>
+                                setForm({
+                                  ...form,
+                                  PROGRAM_STATUS: e.target.value as TeacherProgramStatus,
+                                })
+                              }
+                              className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                            >
+                              <option value="M">M (Muadalah)</option>
+                              <option value="T">T (Tahfidz)</option>
+                              <option value="MT">MT (Muadalah &amp; Tahfidz)</option>
+                              <option value="">Umum / Lainnya</option>
+                            </select>
+                          </div>
+
+                          <div>
+                            <label className="mb-1.5 block font-semibold text-slate-800">
+                              Domisili
+                            </label>
+                            <select
+                              value={form.DOMICILE}
+                              onChange={(e) =>
+                                setForm({
+                                  ...form,
+                                  DOMICILE: e.target.value as TeacherDomicile,
+                                })
+                              }
+                              className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                            >
+                              <option value="MUKIM">Mukim (Dalam Pondok)</option>
+                              <option value="NONMUKIM">Nonmukim (Luar Pondok)</option>
+                            </select>
+                          </div>
+
+                          <div>
+                            <label className="mb-1.5 block font-semibold text-slate-800">
+                              Status Guru
+                            </label>
+                            <select
+                              value={form.STATUS}
+                              onChange={(e) =>
+                                setForm({ ...form, STATUS: e.target.value as TeacherStatus })
+                              }
+                              className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                            >
+                              <option value="AKTIF">Aktif</option>
+                              <option value="NONAKTIF">Nonaktif</option>
+                            </select>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                          <div>
+                            <label className="mb-1.5 block font-semibold text-slate-800">
+                              Pendidikan Terakhir
+                            </label>
+                            <input
+                              list="teacher-edu-options"
+                              value={form.LAST_EDUCATION}
+                              onChange={(e) =>
+                                setForm({ ...form, LAST_EDUCATION: e.target.value })
+                              }
+                              placeholder="Contoh: D4 / S1 atau S2"
+                              className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                            />
+                            <datalist id="teacher-edu-options">
+                              {EDUCATION_OPTIONS.map((opt) => (
+                                <option key={opt} value={opt} />
+                              ))}
+                            </datalist>
+                          </div>
+
+                          <div>
+                            <label className="mb-1.5 block font-semibold text-slate-800">
+                              Tahun Mulai Mengajar
+                            </label>
+                            <input
+                              value={form.START_YEAR}
+                              onChange={(e) => setForm({ ...form, START_YEAR: e.target.value })}
+                              placeholder="Contoh: 2018"
+                              className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 font-mono text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                          <div>
+                            <label className="mb-1.5 block font-semibold text-slate-800">
+                              PT / Sekolah Asal
+                            </label>
+                            <input
+                              value={form.INSTITUTION}
+                              onChange={(e) => setForm({ ...form, INSTITUTION: e.target.value })}
+                              placeholder="Nama Perguruan Tinggi / Sekolah"
+                              className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="mb-1.5 block font-semibold text-slate-800">
+                              Program Studi
+                            </label>
+                            <input
+                              value={form.STUDY_PROGRAM}
+                              onChange={(e) => setForm({ ...form, STUDY_PROGRAM: e.target.value })}
+                              placeholder="Contoh: Pendidikan Agama Islam"
+                              className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="mb-1.5 block font-semibold text-slate-800">
+                            Pendidikan Lainnya (Pesantren, Diniyah, Kursus)
+                          </label>
+                          <textarea
+                            rows={2}
+                            value={form.OTHER_EDUCATION}
+                            onChange={(e) =>
+                              setForm({ ...form, OTHER_EDUCATION: e.target.value })
+                            }
+                            placeholder="Contoh: Pondok Pesantren Al-Hidayah (2005–2011), Ma'had Aly"
+                            className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </TabContentReveal>
+                </div>
+
+                {/* Modal Footer */}
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e6dcc6] bg-[#f8f3e6] px-6 py-4">
+                  <div className="text-sm text-slate-600">
+                    {formTab === 'identitas' ? (
+                      <button
+                        type="button"
+                        onClick={() => setFormTab('kepegawaian')}
+                        className="font-semibold text-[#064e3b] hover:underline"
+                      >
+                        Lanjut ke Data Kepegawaian →
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setFormTab('identitas')}
+                        className="font-semibold text-[#064e3b] hover:underline"
+                      >
+                        ← Kembali ke Identitas Guru
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setModalOpen(false)}
+                      className="rounded-xl border border-[#d9ceb4] bg-white px-4 py-2.5 text-base font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                      Batal
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={saving}
+                      className="inline-flex items-center gap-2 rounded-xl bg-[#064e3b] px-5 py-2.5 text-base font-semibold text-white hover:bg-[#042f24] disabled:opacity-60"
+                    >
+                      {saving ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <CheckCircle2 className="h-4 w-4" />
+                      )}
+                      <span>{saving ? 'Menyimpan...' : 'Simpan Data Guru'}</span>
+                    </button>
+                  </div>
+                </div>
+              </form>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* Detail Profile Modal */}
+      {detailTarget &&
+        createPortal(
+          <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs">
+            <div className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] shadow-2xl">
+              <div className="flex items-center justify-between border-b border-[#e6dcc6] bg-[#064e3b] px-6 py-4 text-white">
+                <h3 className="text-xl font-bold">Detail Profil Guru</h3>
+                <button
+                  type="button"
+                  onClick={() => setDetailTarget(null)}
+                  className="rounded-lg p-1.5 text-emerald-100 hover:bg-white/15 hover:text-white"
+                  aria-label="Tutup detail guru"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              <div className="flex-1 space-y-5 overflow-y-auto p-6">
+                {/* Summary Banner */}
+                <div className="flex flex-col items-start gap-4 rounded-2xl border border-[#e6dcc6] bg-white p-5 sm:flex-row sm:items-center">
+                  <div className="flex h-28 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#d9ceb4] bg-[#fdfaf3]">
+                    {detailTarget.PHOTO ? (
+                      <img
+                        src={detailTarget.PHOTO}
+                        alt={detailTarget.NAME}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <User className="h-10 w-10 text-slate-400" />
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h4 className="text-xl font-bold text-slate-900">
+                      {formatTeacherDisplayName(detailTarget)}
+                    </h4>
+                    <p className="mt-1 text-base text-slate-700">
+                      {detailTarget.STRUCTURAL_POSITION || 'Tenaga Pendidik'} ·{' '}
+                      {detailTarget.EMPLOYMENT_STATUS}
+                      {detailTarget.RANK_GRADE ? ` (${detailTarget.RANK_GRADE})` : ''}
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <span
+                        className={`rounded-lg px-2.5 py-1 text-sm font-semibold ${
+                          detailTarget.STATUS === 'AKTIF'
+                            ? 'bg-emerald-100 text-[#064e3b]'
+                            : 'bg-slate-200 text-slate-700'
+                        }`}
+                      >
+                        {detailTarget.STATUS === 'AKTIF' ? 'Status: Aktif' : 'Status: Nonaktif'}
+                      </span>
+                      {detailTarget.PROGRAM_STATUS && (
+                        <span className="rounded-lg bg-amber-100 px-2.5 py-1 text-sm font-semibold text-amber-900">
+                          Program: {formatProgramLabel(detailTarget.PROGRAM_STATUS)}
+                        </span>
+                      )}
+                      <span className="rounded-lg bg-teal-100 px-2.5 py-1 text-sm font-semibold text-teal-900">
+                        Domisili: {formatDomicileLabel(detailTarget.DOMICILE)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Section A: Identitas */}
+                <div className="rounded-2xl border border-[#e6dcc6] bg-white p-5">
+                  <h5 className="mb-3 flex items-center gap-2 border-b border-[#e6dcc6] pb-2 text-lg font-bold text-[#064e3b]">
+                    <User className="h-5 w-5" />
+                    <span>Identitas Guru &amp; Kontak</span>
+                  </h5>
+                  <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
+                    <div>
+                      <dt className="text-sm font-semibold text-slate-500">NIP. / NIY</dt>
+                      <dd className="font-mono text-base text-slate-900">{detailTarget.NIP || '-'}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-sm font-semibold text-slate-500">NIK</dt>
+                      <dd className="font-mono text-base text-slate-900">{detailTarget.NIK || '-'}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-sm font-semibold text-slate-500">NUPTK</dt>
+                      <dd className="font-mono text-base text-slate-900">
+                        {detailTarget.NUPTK || '-'}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-sm font-semibold text-slate-500">Jenis Kelamin</dt>
+                      <dd className="text-base text-slate-900">
+                        {detailTarget.GENDER === 'P' ? 'Perempuan' : 'Laki-laki'}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-sm font-semibold text-slate-500">Tempat, Tanggal Lahir</dt>
+                      <dd className="text-base text-slate-900">
+                        {[detailTarget.BIRTH_PLACE, formatDateDDMMYYYY(detailTarget.BIRTH_DATE)]
+                          .filter(Boolean)
+                          .join(', ') || '-'}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-sm font-semibold text-slate-500">Nomor HP / WhatsApp</dt>
+                      <dd className="font-mono text-base text-slate-900">
+                        {detailTarget.PHONE || '-'}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-sm font-semibold text-slate-500">Email</dt>
+                      <dd className="text-base text-slate-900">{detailTarget.EMAIL || '-'}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-sm font-semibold text-slate-500">Medsos</dt>
+                      <dd className="text-base text-slate-900">
+                        {detailTarget.SOCIAL_MEDIA || '-'}
+                      </dd>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <dt className="text-sm font-semibold text-slate-500">Alamat Lengkap</dt>
+                      <dd className="text-base text-slate-900">{detailTarget.ADDRESS || '-'}</dd>
+                    </div>
+                  </dl>
+                </div>
+
+                {/* Section B: Kepegawaian & Pendidikan */}
+                <div className="rounded-2xl border border-[#e6dcc6] bg-white p-5">
+                  <h5 className="mb-3 flex items-center gap-2 border-b border-[#e6dcc6] pb-2 text-lg font-bold text-[#064e3b]">
+                    <GraduationCap className="h-5 w-5" />
+                    <span>Data Kepegawaian &amp; Pendidikan</span>
+                  </h5>
+                  <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
+                    <div>
+                      <dt className="text-sm font-semibold text-slate-500">Status Kepegawaian</dt>
+                      <dd className="text-base text-slate-900">
+                        {detailTarget.EMPLOYMENT_STATUS || '-'}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-sm font-semibold text-slate-500">Pangkat / Golongan</dt>
+                      <dd className="text-base text-slate-900">{detailTarget.RANK_GRADE || '-'}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-sm font-semibold text-slate-500">Jabatan Struktural</dt>
+                      <dd className="text-base text-slate-900">
+                        {detailTarget.STRUCTURAL_POSITION || '-'}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-sm font-semibold text-slate-500">Tahun Mulai Mengajar</dt>
+                      <dd className="font-mono text-base text-slate-900">
+                        {detailTarget.START_YEAR || '-'}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-sm font-semibold text-slate-500">Pendidikan Terakhir</dt>
+                      <dd className="text-base text-slate-900">
+                        {detailTarget.LAST_EDUCATION || '-'}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-sm font-semibold text-slate-500">PT / Sekolah Asal</dt>
+                      <dd className="text-base text-slate-900">
+                        {detailTarget.INSTITUTION || '-'}
+                      </dd>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <dt className="text-sm font-semibold text-slate-500">Program Studi</dt>
+                      <dd className="text-base text-slate-900">
+                        {detailTarget.STUDY_PROGRAM || '-'}
+                      </dd>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <dt className="text-sm font-semibold text-slate-500">
+                        Pendidikan Lainnya (Pesantren, dll.)
+                      </dt>
+                      <dd className="text-base text-slate-900">
+                        {detailTarget.OTHER_EDUCATION || '-'}
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap justify-end gap-2.5 border-t border-[#e6dcc6] bg-[#f8f3e6] px-6 py-4">
+                <button
+                  type="button"
+                  onClick={() => setDetailTarget(null)}
+                  className="rounded-xl border border-[#d9ceb4] bg-white px-4 py-2.5 text-base font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  Tutup
+                </button>
+                {!isPublik && (
+                  <button
+                    type="button"
+                    onClick={() => triggerPrintSingle(detailTarget)}
+                    className="inline-flex items-center gap-2 rounded-xl border border-[#d9ceb4] bg-white px-4 py-2.5 text-base font-semibold text-slate-800 hover:bg-slate-50"
+                  >
+                    <Printer className="h-4 w-4 text-[#064e3b]" />
+                    <span>Cetak Profil</span>
+                  </button>
+                )}
+                {isAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = detailTarget;
+                      setDetailTarget(null);
+                      openEdit(target);
+                    }}
+                    className="inline-flex items-center gap-2 rounded-xl bg-[#064e3b] px-5 py-2.5 text-base font-semibold text-white hover:bg-[#042f24]"
+                  >
+                    <Pencil className="h-4 w-4" />
+                    <span>Edit Guru</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        danger
+        title="Hapus Data Guru"
+        message={`Apakah Anda yakin ingin menghapus data guru "${deleteTarget ? formatTeacherDisplayName(deleteTarget) : ''}"?`}
+        confirmLabel="Hapus Guru"
+        onConfirm={handleDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
+
+      {/* Print-Only Container */}
+      {printMode === 'single' && printTeacher && (
+        <div className="print-only hidden">
+          <div
+            data-paper-sheet="true"
+            className="mx-auto flex w-full max-w-[210mm] flex-col justify-between bg-white px-8 py-6 font-sans text-[13px] leading-[1.45] text-black print:min-h-[275mm] print:max-w-none print:px-4 print:py-3"
+          >
+            <div>
+              {/* Letterhead */}
+              <div className="mb-5 flex items-center justify-between gap-4 border-b-2 border-black pb-3.5">
+                {hasLogo && (
+                  <img
+                    src={db.SETTINGS.LOGO_FILE_ID}
+                    alt="Logo Lembaga"
+                    className="h-[20mm] w-[20mm] object-contain"
+                  />
+                )}
+                <div className="flex-1 text-center">
+                  <div className="font-arabic text-xl font-bold" dir="rtl">
+                    {db.SETTINGS.SCHOOL_NAME}
+                  </div>
+                  <div className="mt-0.5 text-base font-bold uppercase tracking-wide">
+                    BIODATA GURU &amp; TENAGA PENDIDIK
+                  </div>
+                  <div className="text-xs text-slate-700">
+                    {db.SETTINGS.SCHOOL_ADDRESS} · {db.SETTINGS.CITY}
+                  </div>
+                </div>
+                <div className="h-[24mm] w-[20mm] shrink-0 overflow-hidden border border-black bg-slate-50 flex items-center justify-center">
+                  {printTeacher.PHOTO ? (
+                    <img
+                      src={printTeacher.PHOTO}
+                      alt={printTeacher.NAME}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <span className="text-[10px] text-slate-500">Foto 3x4</span>
+                  )}
+                </div>
+              </div>
+
+              {/* Section A */}
+              <h4 className="mb-2 border-b border-black/40 pb-1 text-xs font-bold uppercase">
+                A. Identitas Guru
+              </h4>
+              <table className="mb-5 w-full border-collapse text-[12.5px]">
+                <tbody>
+                  {[
+                    ['Nama Lengkap', formatTeacherDisplayName(printTeacher)],
+                    ['NIP. / NIY', printTeacher.NIP || '-'],
+                    ['NIK', printTeacher.NIK || '-'],
+                    ['NUPTK', printTeacher.NUPTK || '-'],
+                    ['Jenis Kelamin', printTeacher.GENDER === 'P' ? 'Perempuan' : 'Laki-laki'],
+                    [
+                      'Tempat, Tanggal Lahir',
+                      [printTeacher.BIRTH_PLACE, formatDateDDMMYYYY(printTeacher.BIRTH_DATE)]
+                        .filter(Boolean)
+                        .join(', ') || '-',
+                    ],
+                    ['Alamat Lengkap', printTeacher.ADDRESS || '-'],
+                    ['Nomor HP / WhatsApp', printTeacher.PHONE || '-'],
+                    ['Email', printTeacher.EMAIL || '-'],
+                    ['Medsos', printTeacher.SOCIAL_MEDIA || '-'],
+                  ].map(([label, value]) => (
+                    <tr key={label} className="border-b border-slate-200">
+                      <td className="w-52 py-1.5 font-semibold">{label}</td>
+                      <td className="w-4 py-1.5 text-center">:</td>
+                      <td className="py-1.5">{value}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+
+              {/* Section B */}
+              <h4 className="mb-2 border-b border-black/40 pb-1 text-xs font-bold uppercase">
+                B. Data Kepegawaian &amp; Pendidikan
+              </h4>
+              <table className="w-full border-collapse text-[12.5px]">
+                <tbody>
+                  {[
+                    ['Status Kepegawaian', printTeacher.EMPLOYMENT_STATUS || '-'],
+                    ['Pangkat / Golongan', printTeacher.RANK_GRADE || '-'],
+                    ['Jabatan Struktural', printTeacher.STRUCTURAL_POSITION || '-'],
+                    ['Status Program', formatProgramLabel(printTeacher.PROGRAM_STATUS)],
+                    ['Domisili', formatDomicileLabel(printTeacher.DOMICILE)],
+                    ['Pendidikan Terakhir', printTeacher.LAST_EDUCATION || '-'],
+                    ['PT / Sekolah Asal', printTeacher.INSTITUTION || '-'],
+                    ['Program Studi', printTeacher.STUDY_PROGRAM || '-'],
+                    ['Pendidikan Lainnya', printTeacher.OTHER_EDUCATION || '-'],
+                    ['Tahun Mulai Mengajar', printTeacher.START_YEAR || '-'],
+                    ['Status Guru', printTeacher.STATUS === 'AKTIF' ? 'Aktif' : 'Nonaktif'],
+                  ].map(([label, value]) => (
+                    <tr key={label} className="border-b border-slate-200">
+                      <td className="w-52 py-1.5 font-semibold">{label}</td>
+                      <td className="w-4 py-1.5 text-center">:</td>
+                      <td className="py-1.5">{value}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Signature */}
+            <div className="mt-8 flex justify-end text-[12.5px]">
+              <div className="w-64 text-center">
+                <div>
+                  {db.SETTINGS.CITY || 'Pondok Pesantren'}, {formatDateDDMMYYYY(new Date().toISOString().slice(0, 10))}
+                </div>
+                <div className="font-semibold">Kepala Madrasah / Muadalah</div>
+                <div className="h-16" />
+                <div className="font-bold underline">{db.SETTINGS.PRINCIPAL_NAME || '....................'}</div>
+                {db.SETTINGS.PRINCIPAL_NIP && (
+                  <div className="text-xs">NIP/NIY. {db.SETTINGS.PRINCIPAL_NIP}</div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {printMode === 'list' && (
+        <div className="print-only hidden">
+          <div
+            data-paper-sheet="true"
+            className="mx-auto w-full bg-white px-4 py-4 font-sans text-[11.5px] leading-snug text-black"
+          >
+            <div className="mb-4 flex items-center gap-4 border-b-2 border-black pb-3">
+              {hasLogo && (
+                <img
+                  src={db.SETTINGS.LOGO_FILE_ID}
+                  alt="Logo"
+                  className="h-[16mm] w-[16mm] object-contain"
+                />
+              )}
+              <div className="flex-1 text-center">
+                <div className="font-arabic text-lg font-bold" dir="rtl">
+                  {db.SETTINGS.SCHOOL_NAME}
+                </div>
+                <div className="text-sm font-bold uppercase">
+                  DAFTAR DATA GURU &amp; TENAGA PENDIDIK
+                </div>
+                <div className="text-[11px] text-slate-700">
+                  {db.SETTINGS.SCHOOL_ADDRESS} · Total: {sortedTeachers.length} Guru
+                </div>
+              </div>
+            </div>
+
+            <table className="w-full border-collapse border border-black text-[11px]">
+              <thead>
+                <tr className="bg-slate-100">
+                  <th className="border border-black px-1.5 py-1.5 text-center">No</th>
+                  <th className="border border-black px-1.5 py-1.5 text-left">NIP./NIY</th>
+                  <th className="border border-black px-1.5 py-1.5 text-left">NIK</th>
+                  <th className="border border-black px-1.5 py-1.5 text-left">NUPTK</th>
+                  <th className="border border-black px-1.5 py-1.5 text-left">Nama Guru</th>
+                  <th className="border border-black px-1.5 py-1.5 text-center">JK</th>
+                  <th className="border border-black px-1.5 py-1.5 text-left">Jabatan</th>
+                  <th className="border border-black px-1.5 py-1.5 text-left">Kepegawaian</th>
+                  <th className="border border-black px-1.5 py-1.5 text-center">M/T</th>
+                  <th className="border border-black px-1.5 py-1.5 text-center">Domisili</th>
+                  <th className="border border-black px-1.5 py-1.5 text-center">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sortedTeachers.map((t, idx) => (
+                  <tr key={t.TEACHER_ID}>
+                    <td className="border border-black px-1.5 py-1 text-center">{idx + 1}</td>
+                    <td className="border border-black px-1.5 py-1 font-mono">{t.NIP || '-'}</td>
+                    <td className="border border-black px-1.5 py-1 font-mono">{t.NIK || '-'}</td>
+                    <td className="border border-black px-1.5 py-1 font-mono">{t.NUPTK || '-'}</td>
+                    <td className="border border-black px-1.5 py-1 font-semibold">
+                      {formatTeacherDisplayName(t)}
+                    </td>
+                    <td className="border border-black px-1.5 py-1 text-center">{t.GENDER}</td>
+                    <td className="border border-black px-1.5 py-1">{t.STRUCTURAL_POSITION || '-'}</td>
+                    <td className="border border-black px-1.5 py-1">{t.EMPLOYMENT_STATUS}</td>
+                    <td className="border border-black px-1.5 py-1 text-center">
+                      {t.PROGRAM_STATUS || '-'}
+                    </td>
+                    <td className="border border-black px-1.5 py-1 text-center">
+                      {formatDomicileLabel(t.DOMICILE)}
+                    </td>
+                    <td className="border border-black px-1.5 py-1 text-center">
+                      {t.STATUS === 'AKTIF' ? 'Aktif' : 'Nonaktif'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </>
+  );
+};

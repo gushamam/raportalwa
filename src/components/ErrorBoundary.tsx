@@ -1,7 +1,7 @@
 import React from 'react';
 import { AlertTriangle, LogOut, RefreshCw } from 'lucide-react';
 import { FIREBASE_DATABASE_ID, FIREBASE_PROJECT_ID, signOutGoogle } from '../firebase';
-import { extractReadableErrorMessage } from '../utils/api';
+import { extractReadableErrorMessage, isFirestoreQuotaExceededError } from '../utils/api';
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -27,7 +27,7 @@ export class ErrorBoundary extends React.Component<
       error,
       'Terjadi kendala saat memproses halaman.'
     );
-    const isQuotaError = displayMsg.toLowerCase().includes('quota exceeded');
+    const isQuotaError = isFirestoreQuotaExceededError(error) || isFirestoreQuotaExceededError(displayMsg);
     return {
       hasError: true,
       message: displayMsg,
@@ -57,7 +57,7 @@ export class ErrorBoundary extends React.Component<
               {this.state.isQuotaError && (
                 <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
                   <p>
-                    Kuota harian gratis Firestore tercapai dan akan direset keesokan harinya. Detail kuota tersedia di kolom Spark (Enterprise edition) pada{' '}
+                    Kuota harian gratis Firestore tercapai dan akan direset keesokan harinya pada tengah malam waktu Pasifik (midnight Pacific). Detail kuota tersedia di kolom Spark (Enterprise edition) pada{' '}
                     <a
                       href="https://firebase.google.com/pricing#cloud-firestore"
                       target="_blank"

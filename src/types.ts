@@ -90,6 +90,7 @@ export interface SchoolSettings {
   SHEIKH_SIGNATURE: string; // base64 PNG/JPG
   PRINCIPAL_NAME: string;
   PRINCIPAL_NIP: string;
+  PRINCIPAL_SIGNATURE?: string; // base64 PNG/JPG
   ACTIVE_YEAR: string;
   ACTIVE_SEMESTER: 1 | 2;
   REPORT_DATE: string; // YYYY-MM-DD
@@ -347,6 +348,40 @@ export interface ReportFile {
   GENERATED_AT: string;
 }
 
+export type TeacherEmploymentStatus = 'PNS' | 'PPPK' | 'GTY' | 'GTT' | 'Honorer';
+export type TeacherProgramStatus = 'M' | 'T' | 'MT' | '';
+export type TeacherDomicile = 'MUKIM' | 'NONMUKIM';
+export type TeacherStatus = 'AKTIF' | 'NONAKTIF';
+
+export interface Teacher {
+  TEACHER_ID: string;
+  NIP: string;
+  NIK: string;
+  NUPTK: string;
+  NAME: string;
+  FRONT_TITLE: string;
+  BACK_TITLE: string;
+  GENDER: Gender;
+  BIRTH_PLACE: string;
+  BIRTH_DATE: string; // YYYY-MM-DD
+  ADDRESS: string;
+  PHONE: string;
+  EMAIL: string;
+  SOCIAL_MEDIA: string;
+  PHOTO: string; // base64
+  EMPLOYMENT_STATUS: TeacherEmploymentStatus;
+  RANK_GRADE: string;
+  STRUCTURAL_POSITION: string;
+  PROGRAM_STATUS: TeacherProgramStatus;
+  DOMICILE: TeacherDomicile;
+  LAST_EDUCATION: string;
+  INSTITUTION: string;
+  STUDY_PROGRAM: string;
+  OTHER_EDUCATION: string;
+  START_YEAR: string;
+  STATUS: TeacherStatus;
+}
+
 export interface AuditLog {
   LOG_ID: string;
   TIMESTAMP: string;
@@ -363,6 +398,7 @@ export interface ERaporDatabase {
   ACADEMIC_YEARS: AcademicYear[];
   USERS: User[];
   CLASSES: SchoolClass[];
+  TEACHERS: Teacher[];
   STUDENTS: Student[];
   ENROLLMENTS: Enrollment[];
   SUBJECTS: Subject[];
@@ -376,6 +412,7 @@ export interface ERaporDatabase {
 
 export type AppPage =
   | 'dashboard'
+  | 'teachers'
   | 'students'
   | 'classes'
   | 'subjects'

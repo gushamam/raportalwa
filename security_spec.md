@@ -4,10 +4,11 @@
 1. **Default-Deny Baseline**: Every unspecified path under `/databases/{database}/documents` is rejected (`allow read, write: if false`).
 2. **Verified Identity Gate**: All authenticated reads/writes require `request.auth != null && request.auth.token.email_verified == true`.
 3. **Privilege & Role Integrity**:
-   - Only Bootstrap Admin (`gushamam1981@gmail.com`, verified) or existing Admins in `/admins/{uid}` / `/role_assignments/{emailKey}` can manage `/app_config/settings`, `/admin_secrets/sheets`, `/admins/{uid}`, `/role_assignments/{emailKey}`, and `/subjects/{subjectId}`.
+   - Only Bootstrap Admin (`gushamam1981@gmail.com`, verified) or existing Admins in `/admins/{uid}` / `/role_assignments/{emailKey}` can manage `/app_config/settings`, `/admin_secrets/sheets`, `/admins/{uid}`, `/role_assignments/{emailKey}`, `/data_guru/{teacherId}`, and `/subjects/{subjectId}`.
    - Self-registration of `/user_profiles/{uid}` is strictly bound to `UID == request.auth.uid`, `EMAIL.lower() == request.auth.token.email.lower()`, and `ROLE` matching the Admin-approved `/role_assignments/{emailKey}` (or `ADMIN` only for Bootstrap Admin). Users cannot modify their own `ROLE` or `ACTIVE` status.
 4. **PII & Secret Isolation**:
    - `/admin_secrets/{secretId}` (Apps Script Webhook URL & Sync Key) is accessible strictly to `ADMIN`.
+   - `/data_guru/{teacherId}` is readable only by authenticated school staff (`ADMIN`, `WALI_KELAS`, `GURU`, `KEPALA_SEKOLAH`) and writable only by `ADMIN`.
    - `/user_profiles/{uid}` is readable only by the profile owner (`isOwner(uid)`) or `ADMIN`.
 5. **Temporal Integrity & Immutability**:
    - `createdAt` must equal `request.time` on `create` and remain immutable (`incoming().createdAt == existing().createdAt`) on `update`.

@@ -173,8 +173,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       </div>
 
       <SpotlightCard
-        spotlightSize={480}
-        className="relative z-10 w-full max-w-md border-[#e6dcc6] bg-[#fdfaf3] shadow-2xl"
+        spotlightSize={520}
+        className="relative z-10 w-full max-w-lg border-[#e6dcc6] bg-[#fdfaf3] shadow-2xl"
       >
         <div
           className="border-b border-[#d4af37]/40 px-7 py-7 text-center text-white"

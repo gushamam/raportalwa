@@ -96,7 +96,7 @@ export const ScanlineSpeedButton: React.FC<ScanlineSpeedButtonProps> = ({
         <div
           role="dialog"
           aria-label="Pengaturan Kecepatan Sapuan Scanline"
-          className="theme-popover absolute right-0 z-50 mt-2 w-72 max-w-[calc(100vw-2rem)] origin-top-right rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] p-3 shadow-2xl backdrop-blur-xl"
+          className="theme-popover absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] origin-top-right rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] p-3.5 shadow-2xl backdrop-blur-xl sm:w-96"
         >
           <div className="mb-2.5 flex items-center justify-between">
             <div>

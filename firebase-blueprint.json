@@ -17,6 +17,7 @@
         "SHEIKH_SIGNATURE": { "type": "string", "maxLength": 450000 },
         "PRINCIPAL_NAME": { "type": "string", "maxLength": 150 },
         "PRINCIPAL_NIP": { "type": "string", "maxLength": 60 },
+        "PRINCIPAL_SIGNATURE": { "type": "string", "maxLength": 450000 },
         "ACTIVE_YEAR": { "type": "string", "maxLength": 30 },
         "ACTIVE_SEMESTER": { "type": "number" },
         "REPORT_DATE": { "type": "string", "maxLength": 30 },
@@ -132,6 +133,42 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["CLASS_ID", "LEVEL", "GRADE", "CLASS_NAME", "ACADEMIC_YEAR", "ACTIVE", "createdAt", "updatedAt"]
+    },
+    "Teacher": {
+      "title": "Teacher",
+      "description": "Teacher and educator master data.",
+      "type": "object",
+      "properties": {
+        "TEACHER_ID": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "NIP": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "NIK": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "NUPTK": { "type": "string", "maxLength": 40 },
+        "NAME": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "FRONT_TITLE": { "type": "string", "maxLength": 60 },
+        "BACK_TITLE": { "type": "string", "maxLength": 60 },
+        "GENDER": { "type": "string", "enum": ["L", "P"] },
+        "BIRTH_PLACE": { "type": "string", "maxLength": 120 },
+        "BIRTH_DATE": { "type": "string", "maxLength": 30 },
+        "ADDRESS": { "type": "string", "maxLength": 400 },
+        "PHONE": { "type": "string", "maxLength": 40 },
+        "EMAIL": { "type": "string", "maxLength": 200 },
+        "SOCIAL_MEDIA": { "type": "string", "maxLength": 200 },
+        "PHOTO": { "type": "string", "maxLength": 700000 },
+        "EMPLOYMENT_STATUS": { "type": "string", "enum": ["PNS", "PPPK", "GTY", "GTT", "Honorer"] },
+        "RANK_GRADE": { "type": "string", "maxLength": 80 },
+        "STRUCTURAL_POSITION": { "type": "string", "maxLength": 120 },
+        "PROGRAM_STATUS": { "type": "string", "enum": ["", "M", "T", "MT"] },
+        "DOMICILE": { "type": "string", "enum": ["MUKIM", "NONMUKIM"] },
+        "LAST_EDUCATION": { "type": "string", "maxLength": 80 },
+        "INSTITUTION": { "type": "string", "maxLength": 180 },
+        "STUDY_PROGRAM": { "type": "string", "maxLength": 150 },
+        "OTHER_EDUCATION": { "type": "string", "maxLength": 400 },
+        "START_YEAR": { "type": "string", "maxLength": 20 },
+        "STATUS": { "type": "string", "enum": ["AKTIF", "NONAKTIF"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["TEACHER_ID", "NIP", "NIK", "NAME", "GENDER", "EMPLOYMENT_STATUS", "DOMICILE", "STATUS", "createdAt", "updatedAt"]
     },
     "Student": {
       "title": "Student",
@@ -379,6 +416,10 @@
     "/classes/{classId}": {
       "schema": { "$ref": "#/entities/SchoolClass" },
       "description": "School classes."
+    },
+    "/data_guru/{teacherId}": {
+      "schema": { "$ref": "#/entities/Teacher" },
+      "description": "Teachers and educators master records."
     },
     "/students/{studentId}": {
       "schema": { "$ref": "#/entities/Student" },

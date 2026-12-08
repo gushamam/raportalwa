@@ -1,28 +1,32 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
   BookOpen,
   CalendarRange,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
+  ExternalLink,
   Eye,
   FileSpreadsheet,
   FileText,
+  Globe,
   GraduationCap,
   LayoutDashboard,
+  Link2,
   LogOut,
   Menu,
   School,
   Settings,
+  UserCheck,
   Users,
   UserCog,
   X,
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import type { AcademicYear, AppPage, PublicUser, SchoolSettings, UserRole } from '../types';
-import { MotionSpeedButton } from './MotionSpeedButton';
-import { ScanlineSpeedButton } from './ScanlineSpeedButton';
+import { formatLinkHost, isSafeHttpUrl } from '../utils/links';
 import { TabContentReveal } from './TabContentReveal';
 import { ThemeSwitcher } from './ThemeSwitcher';
 
@@ -50,10 +54,17 @@ export const NAV_ITEMS: NavItem[] = [
     group: 'Utama',
   },
   {
+    id: 'teachers',
+    label: 'Data Guru',
+    icon: UserCheck,
+    roles: ['ADMIN', 'WALI_KELAS', 'GURU', 'KEPALA_SEKOLAH', 'PUBLIK'],
+    group: 'Utama',
+  },
+  {
     id: 'classes',
     label: 'Data Kelas',
     icon: School,
-    roles: ['ADMIN', 'WALI_KELAS', 'GURU', 'KEPALA_SEKOLAH', 'PUBLIK'],
+    roles: ['ADMIN', 'WALI_KELAS', 'GURU', 'KEPALA_SEKOLAH'],
     group: 'Utama',
   },
   {
@@ -155,6 +166,35 @@ export const Layout: React.FC<LayoutProps> = ({
     }
   });
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [linksMenuOpen, setLinksMenuOpen] = useState(false);
+  const [headerHidden, setHeaderHidden] = useState(false);
+  const linksMenuRef = useRef<HTMLDivElement | null>(null);
+  const lastScrollYRef = useRef(0);
+
+  useEffect(() => {
+    setHeaderHidden(false);
+  }, [activePage]);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      const currentY = Math.max(window.scrollY || document.documentElement.scrollTop || 0, 0);
+      const lastY = lastScrollYRef.current;
+
+      if (currentY <= 32) {
+        setHeaderHidden(false);
+      } else if (currentY > 56 && currentY > lastY + 4) {
+        setHeaderHidden(true);
+        setLinksMenuOpen(false);
+      } else if (currentY < lastY - 6) {
+        setHeaderHidden(false);
+      }
+
+      lastScrollYRef.current = currentY;
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
 
   useEffect(() => {
     try {
@@ -164,6 +204,34 @@ export const Layout: React.FC<LayoutProps> = ({
     }
   }, [collapsed]);
 
+  useEffect(() => {
+    if (!linksMenuOpen) return;
+    const handleMouseDown = (event: MouseEvent) => {
+      if (linksMenuRef.current && !linksMenuRef.current.contains(event.target as Node)) {
+        setLinksMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setLinksMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleMouseDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleMouseDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [linksMenuOpen]);
+
+  const supportLinks = useMemo(
+    () =>
+      (Array.isArray(settings.SUPPORT_LINKS) ? settings.SUPPORT_LINKS : []).filter(
+        (item) => String(item?.label || '').trim() && isSafeHttpUrl(String(item?.url || ''))
+      ),
+    [settings.SUPPORT_LINKS]
+  );
+
   const allowedItems = NAV_ITEMS.filter((item) => item.roles.includes(user.ROLE));
   const groups: Array<'Utama' | 'Penilaian & Rapor' | 'Sistem'> = [
     'Utama',
@@ -172,7 +240,9 @@ export const Layout: React.FC<LayoutProps> = ({
   ];
 
   const currentTitle =
-    NAV_ITEMS.find((i) => i.id === activePage)?.label || 'Dashboard';
+    activePage === 'dashboard'
+      ? 'DASHBOARD INFORMASI SPM-TMI-ALWA'
+      : NAV_ITEMS.find((i) => i.id === activePage)?.label || 'Dashboard';
 
   const roleLabel: Record<UserRole, string> = {
     ADMIN: 'Administrator',
@@ -267,14 +337,14 @@ export const Layout: React.FC<LayoutProps> = ({
         {(!collapsed || isMobile) && (
           <div className="min-w-0">
             <p
-              className={`truncate text-sm font-extrabold tracking-tight ${
+              className={`truncate text-lg font-extrabold tracking-tight ${
                 isLumina ? 'text-[#042F2E]' : 'text-white'
               }`}
             >
-              eRapor v2
+              Sistem Informasi
             </p>
             <p
-              className={`truncate text-[11px] font-semibold ${
+              className={`text-xs font-semibold leading-snug ${
                 theme === 'midnight-astral'
                   ? 'text-amber-300'
                   : theme === 'emerald-cyber'
@@ -284,7 +354,7 @@ export const Layout: React.FC<LayoutProps> = ({
                   : 'text-[#fde047]/95'
               }`}
             >
-              {settings.SCHOOL_LEVEL} · Sekolah &amp; Pesantren
+              {settings.SCHOOL_LEVEL} · ALWA
             </p>
           </div>
         )}
@@ -329,7 +399,7 @@ export const Layout: React.FC<LayoutProps> = ({
             <div key={group}>
               {(!collapsed || isMobile) && (
                 <p
-                  className={`mb-1.5 px-2.5 text-[10px] font-bold tracking-wider uppercase ${
+                  className={`mb-2 px-3 text-xs font-bold tracking-wider uppercase ${
                     theme === 'midnight-astral'
                       ? 'text-amber-200/75'
                       : theme === 'emerald-cyber'
@@ -355,12 +425,12 @@ export const Layout: React.FC<LayoutProps> = ({
                         setMobileOpen(false);
                       }}
                       title={collapsed && !isMobile ? item.label : undefined}
-                      className={`group flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-left text-[13px] font-medium backdrop-blur-md transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                      className={`group flex w-full items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left text-base font-medium backdrop-blur-md transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
                         active ? navButtonActive : navButtonIdle
                       } ${collapsed && !isMobile ? 'justify-center px-0' : ''}`}
                     >
                       <Icon
-                        className={`h-4 w-4 shrink-0 transition-transform duration-200 ease-out ${
+                        className={`h-[18px] w-[18px] shrink-0 transition-transform duration-200 ease-out ${
                           active
                             ? theme === 'midnight-astral'
                               ? 'scale-105 text-[#1c1003]'
@@ -379,7 +449,7 @@ export const Layout: React.FC<LayoutProps> = ({
                         }`}
                       />
                       {(!collapsed || isMobile) && (
-                        <span className="truncate whitespace-nowrap">{item.label}</span>
+                        <span className="leading-snug">{item.label}</span>
                       )}
                     </button>
                   );
@@ -400,7 +470,7 @@ export const Layout: React.FC<LayoutProps> = ({
           type="button"
           onClick={onLogout}
           title={collapsed && !isMobile ? 'Keluar' : undefined}
-          className={`group flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-[13px] font-semibold backdrop-blur-md transition-all duration-200 ease-out hover:translate-x-1 ${
+          className={`group flex w-full items-center gap-3 rounded-xl border px-3.5 py-2.5 text-base font-semibold backdrop-blur-md transition-all duration-200 ease-out hover:translate-x-1 ${
             theme === 'midnight-astral'
               ? 'border-amber-400/25 bg-white/[0.06] text-amber-50/90 hover:border-red-300/80 hover:bg-red-500/25 hover:text-white'
               : theme === 'emerald-cyber'
@@ -410,7 +480,7 @@ export const Layout: React.FC<LayoutProps> = ({
               : 'border-[#eab308]/55 bg-white/[0.06] text-emerald-50/90 hover:border-red-300/80 hover:bg-red-500/25 hover:text-white'
           } ${collapsed && !isMobile ? 'justify-center px-0' : ''}`}
         >
-          <LogOut className="h-4 w-4 shrink-0 transition-transform duration-200 group-hover:scale-110" />
+          <LogOut className="h-[18px] w-[18px] shrink-0 transition-transform duration-200 group-hover:scale-110" />
           {(!collapsed || isMobile) && <span>Keluar</span>}
         </button>
       </div>
@@ -465,11 +535,11 @@ export const Layout: React.FC<LayoutProps> = ({
         className={`no-print sticky top-0 z-20 hidden h-screen shrink-0 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] lg:block ${sidebarShellClass} ${
           collapsed
             ? isLumina
-              ? 'w-[76px]'
-              : 'w-[72px]'
+              ? 'w-[78px]'
+              : 'w-[74px]'
             : isLumina
-            ? 'w-[280px]'
-            : 'w-[260px]'
+            ? 'w-[316px]'
+            : 'w-[300px]'
         }`}
       >
         {renderNavContent(false)}
@@ -483,7 +553,7 @@ export const Layout: React.FC<LayoutProps> = ({
             onClick={() => setMobileOpen(false)}
           />
           <aside
-            className={`relative z-10 h-full w-72 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${sidebarShellClass}`}
+            className={`relative z-10 h-full w-80 max-w-[88vw] transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${sidebarShellClass}`}
           >
             {renderNavContent(true)}
           </aside>
@@ -493,59 +563,64 @@ export const Layout: React.FC<LayoutProps> = ({
       {/* Main Column */}
       <div className="relative z-10 flex min-w-0 flex-1 flex-col print:block">
         {/* Sticky / Floating Header */}
-        <header className={`no-print sticky top-0 z-30 transition-all duration-300 ${headerShellClass}`}>
-          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 md:px-6">
-            <div className="flex min-w-0 items-center gap-3">
+        <header
+          className={`no-print sticky top-0 z-30 transition-all duration-300 ${
+            headerHidden && !mobileOpen && !linksMenuOpen
+              ? '-translate-y-[calc(100%+1.5rem)] opacity-0 pointer-events-none'
+              : 'translate-y-0 opacity-100'
+          } ${headerShellClass}`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 md:flex-nowrap md:gap-3 md:px-6">
+            <div className="flex min-w-0 flex-1 items-center gap-2.5">
               <button
                 type="button"
                 onClick={() => setMobileOpen(true)}
-                className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#e6dcc6] bg-white text-slate-700 lg:hidden"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#e6dcc6] bg-white text-slate-700 lg:hidden"
                 aria-label="Buka menu"
               >
                 <Menu className="h-5 w-5" />
               </button>
               <div className="min-w-0">
-                <h1 className="truncate text-base font-bold text-slate-900 md:text-lg">
+                <h1
+                  className={
+                    activePage === 'dashboard'
+                      ? 'truncate text-sm font-extrabold leading-tight tracking-tight text-slate-900 sm:text-base xl:text-lg'
+                      : 'truncate text-xl font-bold leading-tight text-slate-900 md:text-2xl'
+                  }
+                >
                   {currentTitle}
                 </h1>
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-600">
-                  <span className="font-arabic text-sm font-bold text-[#064e3b]" dir="rtl">
+                <div className="flex items-center gap-x-2 text-[11px] text-slate-600">
+                  <span className="font-arabic truncate text-sm font-bold text-[#064e3b]" dir="rtl">
                     {settings.SCHOOL_NAME}
                   </span>
                   <span aria-hidden="true">·</span>
-                  <span className="font-mono">
+                  <span className="shrink-0 font-mono">
                     TA {settings.ACTIVE_YEAR} · Sem {settings.ACTIVE_SEMESTER}
                   </span>
                 </div>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
-              {/* Theme Switcher, Motion & Scanline Speed Controls */}
-              <div className="flex items-center gap-1.5">
-                <ThemeSwitcher variant="compact" />
-                <MotionSpeedButton />
-                <ScanlineSpeedButton />
-              </div>
-
-              {/* Google Sheets Auto-Sync indicator (text-only per clean metadata style) */}
-              <div className="hidden items-center gap-1.5 text-xs text-slate-600 xl:flex">
+            <div className="flex shrink-0 items-center gap-2">
+              {/* Compact Sheets Sync status */}
+              <span className="hidden items-center gap-1 whitespace-nowrap text-[11px] text-slate-500 xl:inline-flex">
                 <span>Sheets:</span>
-                <span className="font-semibold text-slate-900">
+                <strong className="font-semibold text-slate-800">
                   {settings.GOOGLE_AUTO_SYNC && settings.APPS_SCRIPT_WEBHOOK_URL
-                    ? 'Auto-Sync Aktif'
+                    ? 'Auto'
                     : settings.APPS_SCRIPT_WEBHOOK_URL
                     ? 'Manual'
                     : 'Lokal'}
-                </span>
-              </div>
+                </strong>
+              </span>
 
               {/* Working Academic Year Switcher (Active / Archive) */}
               <select
                 value={workingYear}
                 onChange={(e) => onChangeWorkingYear(e.target.value)}
                 aria-label="Pilih Tahun Ajaran Kerja"
-                className="rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1.5 font-mono text-xs font-semibold text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                className="rounded-lg border border-[#d9ceb4] bg-white px-2 py-1 font-mono text-xs font-semibold text-slate-900 focus:border-[#064e3b] focus:outline-none"
               >
                 {academicYears.map((yr) => (
                   <option key={yr.YEAR_ID} value={yr.YEAR_NAME}>
@@ -554,13 +629,102 @@ export const Layout: React.FC<LayoutProps> = ({
                 ))}
               </select>
 
+              {/* Support Links Dropdown (left of Role) */}
+              <div ref={linksMenuRef} className="relative shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setLinksMenuOpen((prev) => !prev)}
+                  aria-expanded={linksMenuOpen}
+                  aria-haspopup="menu"
+                  title="Link Pendukung"
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-[#d4af37]/80 bg-white px-2.5 py-1 text-xs font-bold text-[#064e3b] shadow-2xs transition-colors hover:bg-amber-50 dark:border-amber-400/45 dark:hover:bg-white/10"
+                >
+                  <Link2 className="h-3.5 w-3.5 shrink-0" />
+                  <span>Link</span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 ${
+                      linksMenuOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+
+                {linksMenuOpen && (
+                  <div
+                    role="menu"
+                    className="search-dropdown-popover absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-[#e6dcc6] shadow-2xl"
+                  >
+                    <div className="border-b border-[#e6dcc6]/70 px-4 py-2.5">
+                      <p className="text-xs font-bold text-slate-900">Link Pendukung</p>
+                      <p className="text-[11px] text-slate-500">
+                        Website &amp; aplikasi pendukung sekolah
+                      </p>
+                    </div>
+
+                    {supportLinks.length === 0 ? (
+                      <div className="px-4 py-5 text-center">
+                        <Globe className="mx-auto h-6 w-6 text-slate-400" />
+                        <p className="mt-1.5 text-xs font-semibold text-slate-700">
+                          Belum ada link pendukung
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-slate-500">
+                          {user.ROLE === 'ADMIN'
+                            ? 'Tambahkan website atau aplikasi di Pengaturan > Link Pendukung.'
+                            : 'Admin belum menambahkan link pendukung.'}
+                        </p>
+                        {user.ROLE === 'ADMIN' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setLinksMenuOpen(false);
+                              onNavigate('settings');
+                            }}
+                            className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#064e3b] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#042f24]"
+                          >
+                            <span>Kelola di Pengaturan</span>
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="max-h-80 divide-y divide-[#e6dcc6]/50 overflow-y-auto py-1">
+                        {supportLinks.map((item) => (
+                          <a
+                            key={item.id}
+                            role="menuitem"
+                            href={item.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={() => setLinksMenuOpen(false)}
+                            className="search-dropdown-item flex items-start justify-between gap-3 px-4 py-2.5 transition-colors"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-xs font-bold text-slate-900">
+                                {item.label}
+                              </p>
+                              <p className="truncate font-mono text-[11px] text-[#064e3b]">
+                                {formatLinkHost(item.url)}
+                              </p>
+                              {item.description && (
+                                <p className="mt-0.5 line-clamp-2 text-[11px] text-slate-500">
+                                  {item.description}
+                                </p>
+                              )}
+                            </div>
+                            <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
               {/* Profile & Role */}
-              <div className="flex items-center gap-2 border-l border-[#e6dcc6] pl-3 text-right">
+              <div className="flex shrink-0 items-center border-l border-[#e6dcc6] pl-2.5 text-right">
                 <div className="hidden sm:block">
-                  <p className="max-w-[140px] truncate text-xs font-bold text-slate-900">
+                  <p className="max-w-[140px] truncate text-xs font-bold leading-tight text-slate-900">
                     {user.NAME}
                   </p>
-                  <p className="text-[11px] font-medium text-[#064e3b]">
+                  <p className="text-[10px] font-semibold leading-tight text-[#064e3b]">
                     {roleLabel[user.ROLE]}
                   </p>
                 </div>
@@ -584,6 +748,11 @@ export const Layout: React.FC<LayoutProps> = ({
             {children}
           </TabContentReveal>
         </main>
+      </div>
+
+      {/* Floating Simplified Theme Switcher (Bottom-Right Corner) */}
+      <div className="no-print fixed right-4 bottom-4 z-40">
+        <ThemeSwitcher variant="floating" />
       </div>
     </div>
   );

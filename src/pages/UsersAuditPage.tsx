@@ -289,7 +289,7 @@ export const UsersAuditPage: React.FC<UsersAuditPageProps> = ({
 
       {tab === 'audit' && (
         <div className="space-y-3 rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] p-4">
-          <div className="relative max-w-sm">
+          <div className="relative max-w-md">
             <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
             <input
               value={logSearch}
@@ -364,7 +364,7 @@ export const UsersAuditPage: React.FC<UsersAuditPageProps> = ({
 
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] p-6 shadow-2xl">
+          <div className="w-full max-w-lg rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
               <h3 className="text-base font-bold text-slate-900">
                 {form.USER_ID ? 'Edit Akses Pengguna' : 'Tambah Pengguna'}
@@ -420,7 +420,7 @@ export const UsersAuditPage: React.FC<UsersAuditPageProps> = ({
                 <div className="rounded-xl border border-teal-200 bg-teal-50/70 px-3.5 py-2.5 text-xs leading-relaxed text-teal-950">
                   <p className="font-bold">Tanpa Input Email atau Password</p>
                   <p className="mt-0.5 text-teal-900">
-                    Role <strong>PUBLIK</strong> masuk langsung melalui tombol <strong>Masuk sebagai Publik</strong> dan hanya memiliki izin lihat untuk menu <strong>Dashboard</strong>, <strong>Data Siswa</strong>, dan <strong>Data Kelas</strong>.
+                    Role <strong>PUBLIK</strong> masuk langsung melalui tombol <strong>Masuk sebagai Publik</strong> dan hanya memiliki izin lihat untuk menu <strong>Dashboard</strong>, <strong>Data Siswa</strong>, dan <strong>Data Guru</strong>.
                   </p>
                 </div>
               ) : (

@@ -6,6 +6,11 @@ import type {
   Student,
   StudentStatus,
   Subject,
+  Teacher,
+  TeacherDomicile,
+  TeacherEmploymentStatus,
+  TeacherProgramStatus,
+  TeacherStatus,
 } from '../types';
 import { calculateStudyDuration, formatDateDDMMYYYY, normalizeDateToISO } from './date';
 import { sortClasses } from './sort';
@@ -621,6 +626,267 @@ export function exportTranscriptToExcel(params: {
   XLSX.writeFile(wb, `${params.fileName}.xlsx`);
 }
 
+const TEACHER_EXPORT_HEADERS = [
+  'NIP_NIY',
+  'NIK',
+  'NUPTK',
+  'GELAR_DEPAN',
+  'NAMA_GURU',
+  'GELAR_BELAKANG',
+  'JK',
+  'TEMPAT_LAHIR',
+  'TANGGAL_LAHIR',
+  'ALAMAT_LENGKAP',
+  'NO_HP_WA',
+  'EMAIL',
+  'MEDSOS',
+  'STATUS_KEPEGAWAIAN',
+  'PANGKAT_GOLONGAN',
+  'JABATAN_STRUKTURAL',
+  'STATUS_PROGRAM',
+  'DOMISILI',
+  'PENDIDIKAN_TERAKHIR',
+  'PT_SEKOLAH_ASAL',
+  'PROGRAM_STUDI',
+  'PENDIDIKAN_LAINNYA',
+  'TAHUN_MULAI_MENGAJAR',
+  'STATUS_GURU',
+];
+
+export interface ImportedTeacherRow {
+  NIP: string;
+  NIK: string;
+  NUPTK: string;
+  FRONT_TITLE: string;
+  NAME: string;
+  BACK_TITLE: string;
+  GENDER: Gender | '';
+  BIRTH_PLACE: string;
+  BIRTH_DATE: string;
+  ADDRESS: string;
+  PHONE: string;
+  EMAIL: string;
+  SOCIAL_MEDIA: string;
+  EMPLOYMENT_STATUS: TeacherEmploymentStatus;
+  RANK_GRADE: string;
+  STRUCTURAL_POSITION: string;
+  PROGRAM_STATUS: TeacherProgramStatus;
+  DOMICILE: TeacherDomicile;
+  LAST_EDUCATION: string;
+  INSTITUTION: string;
+  STUDY_PROGRAM: string;
+  OTHER_EDUCATION: string;
+  START_YEAR: string;
+  STATUS: TeacherStatus;
+}
+
+export function downloadTeacherTemplate() {
+  const rows = [
+    {
+      NIP_NIY: "'198501012010011001",
+      NIK: "'3302011505850001",
+      NUPTK: "'1234567890123456",
+      GELAR_DEPAN: 'Ust.',
+      NAMA_GURU: 'Ahmad Hidayat',
+      GELAR_BELAKANG: 'S.Pd.I',
+      JK: 'L',
+      TEMPAT_LAHIR: 'Banyumas',
+      TANGGAL_LAHIR: '15/05/1985',
+      ALAMAT_LENGKAP: 'Jl. Pesantren No. 5, Purwokerto Selatan, Kabupaten Banyumas',
+      NO_HP_WA: "'081234567890",
+      EMAIL: 'ahmad@pesantren.sch.id',
+      MEDSOS: '@ust.ahmad',
+      STATUS_KEPEGAWAIAN: 'GTY',
+      PANGKAT_GOLONGAN: 'Penata / IIIc',
+      JABATAN_STRUKTURAL: 'Wali Kelas',
+      STATUS_PROGRAM: 'MT',
+      DOMISILI: 'MUKIM',
+      PENDIDIKAN_TERAKHIR: 'S1',
+      PT_SEKOLAH_ASAL: 'UIN Prof. KH. Saifuddin Zuhri',
+      PROGRAM_STUDI: 'Pendidikan Agama Islam',
+      PENDIDIKAN_LAINNYA: "Ponpes Al-Hidayah (2003-2009), Ma'had Aly",
+      TAHUN_MULAI_MENGAJAR: '2012',
+      STATUS_GURU: 'AKTIF',
+    },
+  ];
+  const ws = XLSX.utils.json_to_sheet(rows, { header: TEACHER_EXPORT_HEADERS });
+  ws['!cols'] = TEACHER_EXPORT_HEADERS.map(() => ({ wch: 22 }));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Template_Guru');
+  XLSX.writeFile(wb, 'Template_Impor_Data_Guru_eRapor.xlsx');
+}
+
+export function exportTeachersToExcel(
+  teachers: Teacher[],
+  fileName = 'Data_Guru_eRapor.xlsx'
+) {
+  const rows = teachers.map((t) => ({
+    NIP_NIY: t.NIP,
+    NIK: t.NIK,
+    NUPTK: t.NUPTK,
+    GELAR_DEPAN: t.FRONT_TITLE,
+    NAMA_GURU: t.NAME,
+    GELAR_BELAKANG: t.BACK_TITLE,
+    JK: t.GENDER,
+    TEMPAT_LAHIR: t.BIRTH_PLACE,
+    TANGGAL_LAHIR: formatDateDDMMYYYY(t.BIRTH_DATE),
+    ALAMAT_LENGKAP: t.ADDRESS,
+    NO_HP_WA: t.PHONE,
+    EMAIL: t.EMAIL,
+    MEDSOS: t.SOCIAL_MEDIA,
+    STATUS_KEPEGAWAIAN: t.EMPLOYMENT_STATUS,
+    PANGKAT_GOLONGAN: t.RANK_GRADE,
+    JABATAN_STRUKTURAL: t.STRUCTURAL_POSITION,
+    STATUS_PROGRAM: t.PROGRAM_STATUS,
+    DOMISILI: t.DOMICILE,
+    PENDIDIKAN_TERAKHIR: t.LAST_EDUCATION,
+    PT_SEKOLAH_ASAL: t.INSTITUTION,
+    PROGRAM_STUDI: t.STUDY_PROGRAM,
+    PENDIDIKAN_LAINNYA: t.OTHER_EDUCATION,
+    TAHUN_MULAI_MENGAJAR: t.START_YEAR,
+    STATUS_GURU: t.STATUS,
+  }));
+
+  const ws = XLSX.utils.json_to_sheet(rows, { header: TEACHER_EXPORT_HEADERS });
+  ws['!cols'] = TEACHER_EXPORT_HEADERS.map(() => ({ wch: 22 }));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Data_Guru');
+  XLSX.writeFile(wb, fileName.endsWith('.xlsx') ? fileName : `${fileName}.xlsx`);
+}
+
+function normalizeTeacherEmpExcel(val: unknown): TeacherEmploymentStatus {
+  const s = cleanExcelString(val).toUpperCase();
+  if (s === 'PNS') return 'PNS';
+  if (s === 'PPPK' || s === 'P3K') return 'PPPK';
+  if (s === 'GTY') return 'GTY';
+  if (s === 'GTT') return 'GTT';
+  return 'Honorer';
+}
+
+function normalizeTeacherProgramExcel(val: unknown): TeacherProgramStatus {
+  const s = cleanExcelString(val).toUpperCase();
+  if (s === 'M' || s === 'MUADALAH') return 'M';
+  if (s === 'T' || s === 'TAHFIDZ') return 'T';
+  if (s === 'MT' || s === 'TM' || s === 'M+T') return 'MT';
+  return '';
+}
+
+function normalizeTeacherDomicileExcel(val: unknown): TeacherDomicile {
+  const s = cleanExcelString(val).toUpperCase().replace(/[\s_-]+/g, '');
+  if (s === 'NONMUKIM' || s === 'TIDAKMUKIM' || s === 'LUAR') return 'NONMUKIM';
+  return 'MUKIM';
+}
+
+function normalizeTeacherStatusExcel(val: unknown): TeacherStatus {
+  const s = cleanExcelString(val).toUpperCase();
+  if (s === 'NONAKTIF' || s === 'NON AKTIF' || s === 'NON-AKTIF' || s === 'TIDAK AKTIF') {
+    return 'NONAKTIF';
+  }
+  return 'AKTIF';
+}
+
+const TEACHER_HEADER_ALIASES = new Set([
+  'NIP', 'NIY', 'NIPNIY', 'NIK', 'NOKTP', 'NUPTK', 'NAMAGURU', 'NAMA', 'NAMALENGKAP', 'NAME',
+  'GELARDEPAN', 'FRONTTITLE', 'GELARBELAKANG', 'BACKTITLE', 'JK', 'JENISKELAMIN', 'GENDER',
+  'TEMPATLAHIR', 'TMPLAHIR', 'BIRTHPLACE', 'TANGGALLAHIR', 'TGLLAHIR', 'BIRTHDATE',
+  'ALAMAT', 'ALAMATLENGKAP', 'ADDRESS', 'NOHP', 'NOHPWA', 'NOWA', 'HP', 'WA', 'PHONE', 'EMAIL', 'MEDSOS', 'SOCIALMEDIA',
+  'STATUSKEPEGAWAIAN', 'KEPEGAWAIAN', 'EMPLOYMENTSTATUS', 'PANGKATGOLONGAN', 'RANKGRADE',
+  'JABATANSTRUKTURAL', 'JABATAN', 'STRUCTURALPOSITION', 'STATUSPROGRAM', 'STATUSMT', 'PROGRAMSTATUS',
+  'DOMISILI', 'DOMICILE', 'PENDIDIKANTERAKHIR', 'PENDIDIKAN', 'LASTEDUCATION',
+  'PTSEKOLAHASAL', 'INSTITUTION', 'PROGRAMSTUDI', 'PRODI', 'STUDYPROGRAM',
+  'PENDIDIKANLAINNYA', 'OTHEREDUCATION', 'TAHUNMULAIMENGAJAR', 'TAHUNMULAI', 'STARTYEAR',
+  'STATUSGURU', 'STATUS',
+]);
+
+export async function parseTeachersExcelFile(file: File): Promise<ImportedTeacherRow[]> {
+  const buf = await file.arrayBuffer();
+  const wb = XLSX.read(buf, { type: 'array' });
+  const sheetName =
+    wb.SheetNames.find((sn) => {
+      const sheet = wb.Sheets[sn];
+      const rows = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, defval: '' });
+      return rows.some((row) => Array.isArray(row) && row.some((c) => cleanExcelString(c) !== ''));
+    }) || wb.SheetNames[0];
+  if (!sheetName) return [];
+
+  const ws = wb.Sheets[sheetName];
+  const matrix = XLSX.utils.sheet_to_json<unknown[]>(ws, { header: 1, defval: '' });
+  if (matrix.length === 0) return [];
+
+  let headerRowIdx = 0;
+  let bestScore = -1;
+  const maxScan = Math.min(matrix.length, 15);
+  for (let i = 0; i < maxScan; i++) {
+    const row = matrix[i];
+    if (!Array.isArray(row)) continue;
+    let score = 0;
+    for (const cell of row) {
+      const norm = normalizeHeaderKey(String(cell ?? ''));
+      if (norm && TEACHER_HEADER_ALIASES.has(norm)) score++;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      headerRowIdx = i;
+    }
+  }
+
+  const rawHeaders = (matrix[headerRowIdx] || []).map((h) => String(h ?? '').trim());
+  const normalizedHeaders = rawHeaders.map(normalizeHeaderKey);
+  const dataRows: Record<string, unknown>[] = [];
+  for (let r = headerRowIdx + 1; r < matrix.length; r++) {
+    const rowArr = matrix[r];
+    if (!Array.isArray(rowArr)) continue;
+    const obj: Record<string, unknown> = {};
+    let hasValue = false;
+    for (let c = 0; c < rawHeaders.length; c++) {
+      const normKey = normalizedHeaders[c];
+      if (!normKey) continue;
+      const val = rowArr[c] ?? '';
+      if (cleanExcelString(val) !== '') hasValue = true;
+      if (obj[normKey] === undefined || obj[normKey] === '') {
+        obj[normKey] = val;
+      }
+    }
+    if (hasValue) dataRows.push(obj);
+  }
+
+  const pickVal = (obj: Record<string, unknown>, keys: string[]): unknown => {
+    for (const k of keys) {
+      if (obj[k] !== undefined && cleanExcelString(obj[k]) !== '') return obj[k];
+    }
+    return '';
+  };
+
+  return dataRows
+    .map((n) => ({
+      NIP: cleanIdentityDigits(pickVal(n, ['NIPNIY', 'NIP', 'NIY'])),
+      NIK: cleanIdentityDigits(pickVal(n, ['NIK', 'NOKTP'])),
+      NUPTK: cleanIdentityDigits(pickVal(n, ['NUPTK'])),
+      FRONT_TITLE: cleanExcelString(pickVal(n, ['GELARDEPAN', 'FRONTTITLE'])),
+      NAME: toTitleCase(String(pickVal(n, ['NAMAGURU', 'NAMALENGKAP', 'NAMA', 'NAME']))),
+      BACK_TITLE: cleanExcelString(pickVal(n, ['GELARBELAKANG', 'BACKTITLE'])),
+      GENDER: normalizeOptionalGender(pickVal(n, ['JK', 'JENISKELAMIN', 'LP', 'GENDER'])),
+      BIRTH_PLACE: toTitleCase(String(pickVal(n, ['TEMPATLAHIR', 'TMPLAHIR', 'BIRTHPLACE']))),
+      BIRTH_DATE: normalizeDateToISO(pickVal(n, ['TANGGALLAHIR', 'TGLLAHIR', 'BIRTHDATE'])),
+      ADDRESS: cleanExcelString(pickVal(n, ['ALAMATLENGKAP', 'ALAMAT', 'ADDRESS'])),
+      PHONE: cleanIdentityDigits(pickVal(n, ['NOHPWA', 'NOHP', 'NOWA', 'HP', 'TELEPON', 'PHONE'])),
+      EMAIL: cleanExcelString(pickVal(n, ['EMAIL', 'SUREL'])),
+      SOCIAL_MEDIA: cleanExcelString(pickVal(n, ['MEDSOS', 'SOCIALMEDIA', 'SOSIALMEDIA'])),
+      EMPLOYMENT_STATUS: normalizeTeacherEmpExcel(pickVal(n, ['STATUSKEPEGAWAIAN', 'KEPEGAWAIAN', 'EMPLOYMENTSTATUS'])),
+      RANK_GRADE: cleanExcelString(pickVal(n, ['PANGKATGOLONGAN', 'PANGKAT', 'GOLONGAN', 'RANKGRADE'])),
+      STRUCTURAL_POSITION: cleanExcelString(pickVal(n, ['JABATANSTRUKTURAL', 'JABATAN', 'STRUCTURALPOSITION'])),
+      PROGRAM_STATUS: normalizeTeacherProgramExcel(pickVal(n, ['STATUSPROGRAM', 'STATUSMT', 'PROGRAM', 'PROGRAMSTATUS'])),
+      DOMICILE: normalizeTeacherDomicileExcel(pickVal(n, ['DOMISILI', 'DOMICILE'])),
+      LAST_EDUCATION: cleanExcelString(pickVal(n, ['PENDIDIKANTERAKHIR', 'PENDIDIKAN', 'LASTEDUCATION'])),
+      INSTITUTION: cleanExcelString(pickVal(n, ['PTSEKOLAHASAL', 'ASALPT', 'PERGURUANTINGGI', 'SEKOLAHASAL', 'INSTITUTION'])),
+      STUDY_PROGRAM: cleanExcelString(pickVal(n, ['PROGRAMSTUDI', 'PRODI', 'JURUSAN', 'STUDYPROGRAM'])),
+      OTHER_EDUCATION: cleanExcelString(pickVal(n, ['PENDIDIKANLAINNYA', 'PESANTREN', 'OTHEREDUCATION'])),
+      START_YEAR: cleanExcelString(pickVal(n, ['TAHUNMULAIMENGAJAR', 'TAHUNMULAI', 'STARTYEAR'])),
+      STATUS: normalizeTeacherStatusExcel(pickVal(n, ['STATUSGURU', 'STATUS'])),
+    }))
+    .filter((t) => Boolean(t.NAME) || Boolean(t.NIP) || Boolean(t.NIK));
+}
+
 export function exportFullDatabaseWorkbook(db: ERaporDatabase) {
   const wb = XLSX.utils.book_new();
 
@@ -634,6 +900,7 @@ export function exportFullDatabaseWorkbook(db: ERaporDatabase) {
     ['ACADEMIC_YEARS', db.ACADEMIC_YEARS as unknown as Record<string, unknown>[]],
     ['USERS', db.USERS as unknown as Record<string, unknown>[]],
     ['CLASSES', sortClasses(db.CLASSES) as unknown as Record<string, unknown>[]],
+    ['data_guru', (db.TEACHERS || []) as unknown as Record<string, unknown>[]],
     ['STUDENTS', db.STUDENTS as unknown as Record<string, unknown>[]],
     ['ENROLLMENTS', db.ENROLLMENTS as unknown as Record<string, unknown>[]],
     ['SUBJECTS', db.SUBJECTS as unknown as Record<string, unknown>[]],
@@ -651,7 +918,7 @@ export function exportFullDatabaseWorkbook(db: ERaporDatabase) {
   });
 
   const dateTag = new Date().toISOString().slice(0, 10);
-  XLSX.writeFile(wb, `eRapor_Database_13Sheet_${dateTag}.xlsx`);
+  XLSX.writeFile(wb, `eRapor_Database_${dateTag}.xlsx`);
 }
 
 export async function parseFullDatabaseWorkbook(file: File): Promise<Record<string, unknown[]>> {

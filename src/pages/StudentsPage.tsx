@@ -1,15 +1,21 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  Award,
   BarChart3,
+  Briefcase,
   Check,
   CheckSquare,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Code2,
   Copy,
   Eye,
   FileText,
+  GraduationCap,
   HeartHandshake,
+  Landmark,
   Loader2,
   Pencil,
   Plus,
@@ -19,6 +25,7 @@ import {
   Square,
   Trash2,
   Upload,
+  User,
   UserCheck,
   Users,
   X,
@@ -38,11 +45,12 @@ import type {
   PublicUser,
   SchoolClass,
   Student,
+  StudentAchievementItem,
   StudentStatus,
   WaliMode,
 } from '../types';
 import { apiFetch, extractReadableErrorMessage } from '../utils/api';
-import { calculateStudyDuration, compareAcademicYears, formatDateDDMMYYYY, normalizeDateToISO } from '../utils/date';
+import { compareAcademicYears, formatDateDDMMYYYY, normalizeDateToISO } from '../utils/date';
 import {
   downloadStudentTemplate,
   exportStudentsToExcel,
@@ -65,15 +73,11 @@ import {
 import { toProperCase } from '../utils/text';
 
 type StudentSortKey =
-  | 'nis'
+  | 'nisn'
   | 'name'
-  | 'parents'
-  | 'gender'
   | 'className'
   | 'birthDate'
-  | 'region'
-  | 'studyDays'
-  | 'status';
+  | 'region';
 
 interface StudentsPageProps {
   db: Omit<ERaporDatabase, 'initialized'>;
@@ -149,6 +153,48 @@ const EDU_LEVEL_OPTIONS = [
   'S3',
   'Lainnya',
 ];
+
+const DEFAULT_ACHIEVEMENT_CATEGORIES = [
+  "Al-Qur'an",
+  'Dirosah Islam',
+  'Bahasa',
+  'Olahraga',
+  'Umum',
+];
+
+const PARENT_JOB_SUGGESTIONS = [
+  'Wiraswasta',
+  'Pedagang',
+  'Petani / Pekebun',
+  'Guru / Ustadz / Dosen',
+  'PNS / ASN',
+  'Karyawan Swasta',
+  'TNI / Polri',
+  'Buruh Harian Lepas',
+  'Ibu Rumah Tangga',
+  'Tidak Bekerja',
+];
+
+const ISLAMIC_ORG_SUGGESTIONS = [
+  'Nahdlatul Ulama (NU)',
+  'Muhammadiyah',
+  'Persatuan Islam (Persis)',
+  'Al-Irsyad Al-Islamiyyah',
+  'Salafi',
+  'Hidayatullah',
+  'Al-Khairaat',
+  'Nahdlatul Wathan (NW)',
+  'Perti',
+  'Tarbiyah/IM',
+  'Umum / Tidak Terafiliasi',
+];
+
+function canonicalizeLabel(raw: string, suggestions: string[]): string {
+  const trimmed = raw.trim().replace(/\s+/g, ' ');
+  if (!trimmed) return '';
+  const match = suggestions.find((s) => s.toLowerCase() === trimmed.toLowerCase());
+  return match || trimmed;
+}
 
 const emptyStudentForm = (defaultClassId: string): Omit<Student, 'STUDENT_ID'> & { STUDENT_ID?: string } => ({
   NIS: '',
@@ -288,16 +334,16 @@ async function prepareKkPayload(
   mimeType: string
 ): Promise<{ base64Data: string; mimeType: string }> {
   const rawBase64 = await readFileAsBase64(file);
-  if (mimeType === 'application/pdf' || file.size <= 3 * 1024 * 1024) {
+  if (mimeType === 'application/pdf' || file.size <= 700 * 1024) {
     return { base64Data: rawBase64, mimeType };
   }
   return new Promise((resolve) => {
     const img = new Image();
     img.onload = () => {
       try {
-        const maxDim = 2600;
+        const maxDim = 2048;
         let { width, height } = img;
-        if (width <= maxDim && height <= maxDim && file.size <= 5 * 1024 * 1024) {
+        if (width <= maxDim && height <= maxDim && file.size <= 1.2 * 1024 * 1024) {
           resolve({ base64Data: rawBase64, mimeType });
           return;
         }
@@ -313,7 +359,7 @@ async function prepareKkPayload(
           return;
         }
         ctx.drawImage(img, 0, 0, w, h);
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
         const commaIdx = dataUrl.indexOf(',');
         const optimized = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : '';
         if (optimized && optimized.length < rawBase64.length) {
@@ -469,6 +515,8 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
     direction: 'asc',
   });
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [studentModalTab, setStudentModalTab] = useState<'biodata' | 'keluarga' | 'tambahan'>('biodata');
@@ -503,9 +551,25 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
   const [statsModalOpen, setStatsModalOpen] = useState(false);
   const [statScope, setStatScope] = useState<'AKTIF' | 'ALL'>('AKTIF');
   const [selectedStatTab, setSelectedStatTab] = useState<
-    'MULTI_CHILD' | 'WALI_OTHER' | 'ORPHAN' | null
+    | 'MULTI_CHILD'
+    | 'WALI_OTHER'
+    | 'ORPHAN'
+    | 'ACHIEVEMENT'
+    | 'PARENT_JOB'
+    | 'PARENT_EDU'
+    | 'ISLAMIC_ORG'
+    | null
   >(null);
   const [orphanSubFilter, setOrphanSubFilter] = useState<'ALL' | 'YATIM' | 'PIATU' | 'YATIM_PIATU'>('ALL');
+  const [statAchievementCatFilter, setStatAchievementCatFilter] = useState<string>('ALL');
+  const [statParentRoleFilter, setStatParentRoleFilter] = useState<'ALL' | 'AYAH' | 'IBU'>('ALL');
+  const [statJobFilter, setStatJobFilter] = useState<string>('ALL');
+  const [statEduFilter, setStatEduFilter] = useState<string>('ALL');
+  const [statOrgFilter, setStatOrgFilter] = useState<string>('ALL');
+
+  const [customAchievementCategories, setCustomAchievementCategories] = useState<string[]>([]);
+  const [addingAchievementCategoryIdx, setAddingAchievementCategoryIdx] = useState<number | null>(null);
+  const [newAchievementCategoryText, setNewAchievementCategoryText] = useState('');
 
   const [parentDropdownOpen, setParentDropdownOpen] = useState(false);
   const [parentSearch, setParentSearch] = useState('');
@@ -518,6 +582,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
   const [kkCopiedJson, setKkCopiedJson] = useState(false);
   const [kkSelectedStudentNo, setKkSelectedStudentNo] = useState<number | null>(null);
   const kkFileInputRef = useRef<HTMLInputElement | null>(null);
+  const lastKkFileRef = useRef<File | null>(null);
 
   const excelInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -590,35 +655,29 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
   ]);
 
   const sortedYearStudents = useMemo(() => {
-    const getStudyDays = (s: (typeof yearStudents)[number]): number | null => {
-      const startISO = normalizeDateToISO(s.KEDATANGAN);
-      if (!startISO) return null;
-      const todayISO = new Date().toISOString().slice(0, 10);
-      const endISO =
-        s.STATUS === 'NONAKTIF'
-          ? normalizeDateToISO(s.STATUS_DATE) || todayISO
-          : todayISO;
-      const [sy, sm, sd] = startISO.split('-').map(Number);
-      const [ey, em, ed] = endISO.split('-').map(Number);
-      const diff = Date.UTC(ey, em - 1, ed) - Date.UTC(sy, sm - 1, sd);
-      return Number.isFinite(diff) && diff >= 0 ? Math.floor(diff / 86400000) : null;
-    };
-
     return sortRows(yearStudents, sort, {
-      nis: (s) => s.NIS || s.NISN,
+      nisn: (s) => s.NISN || '',
       name: (s) => s.NAME,
-      parents: (s) => s.FATHER_NAME || s.MOTHER_NAME || s.WALI_NAME,
-      gender: (s) => s.GENDER,
       className: (s) => {
         const cls = classMap.get(s.CLASS_ID);
         return cls ? getClassSortKey(cls) : '';
       },
-      birthDate: (s) => normalizeDateToISO(s.BIRTH_DATE) || s.BIRTH_PLACE,
-      region: (s) => `${s.REGENCY || ''} ${s.PROVINCE || ''}`.trim(),
-      studyDays: getStudyDays,
-      status: (s) => (s.STATUS === 'AKTIF' ? 2 : s.STATUS === 'SKORS' ? 1 : 0),
+      birthDate: (s) => normalizeDateToISO(s.BIRTH_DATE) || '',
+      region: (s) => s.REGENCY || '',
     });
   }, [yearStudents, sort, classMap]);
+
+  const totalPages = Math.max(1, Math.ceil(sortedYearStudents.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+
+  useEffect(() => {
+    setPage(1);
+  }, [workingYear, classFilter, statusFilter, search, pageSize]);
+
+  const pagedYearStudents = useMemo(() => {
+    const start = (safePage - 1) * pageSize;
+    return sortedYearStudents.slice(start, start + pageSize);
+  }, [sortedYearStudents, safePage, pageSize]);
 
   const areSameParentsByKk = (a: Pick<Student, 'KK_NUMBER'>, b: Pick<Student, 'KK_NUMBER'>): boolean => {
     const aKK = normalizeValidKkNumber(a.KK_NUMBER);
@@ -924,6 +983,145 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
     const piatuCount = orphanStudents.filter((o) => o.category === 'PIATU').length;
     const yatimPiatuCount = orphanStudents.filter((o) => o.category === 'YATIM_PIATU').length;
 
+    // 4. Siswa berdasar prestasi
+    const achievementStudents: Array<{
+      student: Student;
+      achievements: StudentAchievementItem[];
+    }> = [];
+    const achCategoryMap = new Map<
+      string,
+      { label: string; studentIds: Set<string>; achievementCount: number }
+    >();
+    let totalAchievements = 0;
+
+    for (const s of scopedStudents) {
+      const validList = (Array.isArray(s.ACHIEVEMENTS) ? s.ACHIEVEMENTS : []).filter(
+        (a) =>
+          Boolean(a.title?.trim()) ||
+          Boolean(a.category?.trim()) ||
+          Boolean(a.level?.trim()) ||
+          Boolean(a.year?.trim()) ||
+          Boolean(a.notes?.trim())
+      );
+      if (validList.length === 0) continue;
+      achievementStudents.push({ student: s, achievements: validList });
+      totalAchievements += validList.length;
+
+      for (const a of validList) {
+        const label = canonicalizeLabel(a.category || '', DEFAULT_ACHIEVEMENT_CATEGORIES) || 'Belum Diisi';
+        const key = label.toLowerCase();
+        const cur = achCategoryMap.get(key) || {
+          label,
+          studentIds: new Set<string>(),
+          achievementCount: 0,
+        };
+        cur.studentIds.add(s.STUDENT_ID);
+        cur.achievementCount += 1;
+        achCategoryMap.set(key, cur);
+      }
+    }
+
+    achievementStudents.sort((a, b) => {
+      if (b.achievements.length !== a.achievements.length) {
+        return b.achievements.length - a.achievements.length;
+      }
+      return a.student.NAME.localeCompare(b.student.NAME, 'id');
+    });
+
+    const achievementCategories = Array.from(achCategoryMap.values())
+      .map((item) => ({
+        label: item.label,
+        studentCount: item.studentIds.size,
+        achievementCount: item.achievementCount,
+      }))
+      .sort((a, b) => {
+        if (a.label === 'Belum Diisi' && b.label !== 'Belum Diisi') return 1;
+        if (b.label === 'Belum Diisi' && a.label !== 'Belum Diisi') return -1;
+        return b.achievementCount - a.achievementCount;
+      });
+
+    // 5. Unique Parent Profiles (deduplicated per KK + role, keeping sibling list)
+    type ParentProfile = {
+      key: string;
+      role: 'AYAH' | 'IBU';
+      parentName: string;
+      job: string;
+      eduLevel: string;
+      eduSchool: string;
+      islamicOrg: string;
+      students: Student[];
+    };
+    const parentProfileMap = new Map<string, ParentProfile>();
+
+    for (const s of scopedStudents) {
+      const kk = normalizeValidKkNumber(s.KK_NUMBER);
+      const roles: Array<{
+        role: 'AYAH' | 'IBU';
+        rawName: string;
+        job: string;
+        eduLevel: string;
+        eduSchool: string;
+        islamicOrg: string;
+      }> = [
+        {
+          role: 'AYAH',
+          rawName: cleanHumanTextValue(s.FATHER_NAME),
+          job: canonicalizeLabel(cleanHumanTextValue(s.FATHER_JOB), PARENT_JOB_SUGGESTIONS),
+          eduLevel: canonicalizeLabel(cleanHumanTextValue(s.FATHER_EDU_LEVEL), EDU_LEVEL_OPTIONS),
+          eduSchool: cleanHumanTextValue(s.FATHER_EDU_SCHOOL),
+          islamicOrg: canonicalizeLabel(cleanHumanTextValue(s.FATHER_ISLAMIC_ORG), ISLAMIC_ORG_SUGGESTIONS),
+        },
+        {
+          role: 'IBU',
+          rawName: cleanHumanTextValue(s.MOTHER_NAME),
+          job: canonicalizeLabel(cleanHumanTextValue(s.MOTHER_JOB), PARENT_JOB_SUGGESTIONS),
+          eduLevel: canonicalizeLabel(cleanHumanTextValue(s.MOTHER_EDU_LEVEL), EDU_LEVEL_OPTIONS),
+          eduSchool: cleanHumanTextValue(s.MOTHER_EDU_SCHOOL),
+          islamicOrg: canonicalizeLabel(cleanHumanTextValue(s.MOTHER_ISLAMIC_ORG), ISLAMIC_ORG_SUGGESTIONS),
+        },
+      ];
+
+      for (const entry of roles) {
+        const key = kk ? `${entry.role}|KK:${kk}` : `${entry.role}|STU:${s.STUDENT_ID}`;
+        const existing = parentProfileMap.get(key);
+        if (existing) {
+          if (!existing.parentName && entry.rawName) existing.parentName = entry.rawName;
+          if (!existing.job && entry.job) existing.job = entry.job;
+          if (!existing.eduLevel && entry.eduLevel) existing.eduLevel = entry.eduLevel;
+          if (!existing.eduSchool && entry.eduSchool) existing.eduSchool = entry.eduSchool;
+          if (!existing.islamicOrg && entry.islamicOrg) existing.islamicOrg = entry.islamicOrg;
+          if (!existing.students.some((st) => st.STUDENT_ID === s.STUDENT_ID)) {
+            existing.students.push(s);
+          }
+        } else {
+          parentProfileMap.set(key, {
+            key,
+            role: entry.role,
+            parentName: entry.rawName,
+            job: entry.job,
+            eduLevel: entry.eduLevel,
+            eduSchool: entry.eduSchool,
+            islamicOrg: entry.islamicOrg,
+            students: [s],
+          });
+        }
+      }
+    }
+
+    const uniqueParentProfiles = Array.from(parentProfileMap.values()).map((p) => ({
+      ...p,
+      parentName:
+        p.parentName ||
+        `${p.role === 'AYAH' ? 'Ayah' : 'Ibu'} (${p.students[0]?.NAME || '-'})`,
+    }));
+
+    const jobFilledParents = uniqueParentProfiles.filter((p) => Boolean(p.job));
+    const distinctJobs = new Set(jobFilledParents.map((p) => p.job.toLowerCase()));
+    const eduFilledParents = uniqueParentProfiles.filter((p) => Boolean(p.eduLevel));
+    const distinctEdus = new Set(eduFilledParents.map((p) => p.eduLevel.toLowerCase()));
+    const orgFilledParents = uniqueParentProfiles.filter((p) => Boolean(p.islamicOrg));
+    const distinctOrgs = new Set(orgFilledParents.map((p) => p.islamicOrg.toLowerCase()));
+
     return {
       scopedCount: scopedStudents.length,
       multiChildFamilies,
@@ -934,8 +1132,81 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
       yatimCount,
       piatuCount,
       yatimPiatuCount,
+      achievementStudents,
+      totalAchievements,
+      achievementCategories,
+      uniqueParentProfiles,
+      jobFilledCount: jobFilledParents.length,
+      distinctJobCount: distinctJobs.size,
+      eduFilledCount: eduFilledParents.length,
+      distinctEduCount: distinctEdus.size,
+      orgFilledCount: orgFilledParents.length,
+      distinctOrgCount: distinctOrgs.size,
     };
   }, [yearResolvedStudents, visibleUpToWorkingYearStudents, statScope]);
+
+  const achievementCategoryOptions = useMemo(() => {
+    const seen = new Map<string, string>();
+    const addOpt = (raw?: string) => {
+      const clean = canonicalizeLabel(raw || '', DEFAULT_ACHIEVEMENT_CATEGORIES);
+      if (!clean) return;
+      const key = clean.toLowerCase();
+      if (!seen.has(key)) seen.set(key, clean);
+    };
+    DEFAULT_ACHIEVEMENT_CATEGORIES.forEach(addOpt);
+    customAchievementCategories.forEach(addOpt);
+    db.STUDENTS.forEach((s) => {
+      (s.ACHIEVEMENTS || []).forEach((a) => addOpt(a.category));
+    });
+    (form.ACHIEVEMENTS || []).forEach((a) => addOpt(a.category));
+    return Array.from(seen.values());
+  }, [customAchievementCategories, db.STUDENTS, form.ACHIEVEMENTS]);
+
+  const parentBreakdownData = useMemo(() => {
+    const roleFiltered =
+      statParentRoleFilter === 'ALL'
+        ? studentStatistics.uniqueParentProfiles
+        : studentStatistics.uniqueParentProfiles.filter((p) => p.role === statParentRoleFilter);
+
+    const buildGroups = (
+      extractor: (p: (typeof roleFiltered)[number]) => string,
+      preferredOrder?: string[]
+    ) => {
+      const map = new Map<
+        string,
+        { label: string; items: typeof roleFiltered; studentCount: number }
+      >();
+      for (const p of roleFiltered) {
+        const label = extractor(p) || 'Belum Diisi';
+        const key = label.toLowerCase();
+        const cur = map.get(key) || { label, items: [], studentCount: 0 };
+        cur.items.push(p);
+        cur.studentCount += p.students.length;
+        map.set(key, cur);
+      }
+      const list = Array.from(map.values());
+      list.sort((a, b) => {
+        if (a.label === 'Belum Diisi' && b.label !== 'Belum Diisi') return 1;
+        if (b.label === 'Belum Diisi' && a.label !== 'Belum Diisi') return -1;
+        if (preferredOrder) {
+          const ia = preferredOrder.findIndex((o) => o.toLowerCase() === a.label.toLowerCase());
+          const ib = preferredOrder.findIndex((o) => o.toLowerCase() === b.label.toLowerCase());
+          if (ia !== -1 && ib !== -1) return ib - ia; // Higher education (S3 -> Tidak Sekolah) first
+          if (ia !== -1) return -1;
+          if (ib !== -1) return 1;
+        }
+        return b.items.length - a.items.length || a.label.localeCompare(b.label, 'id');
+      });
+      return list;
+    };
+
+    return {
+      totalParents: roleFiltered.length,
+      jobs: buildGroups((p) => p.job),
+      edus: buildGroups((p) => p.eduLevel, EDU_LEVEL_OPTIONS),
+      orgs: buildGroups((p) => p.islamicOrg),
+    };
+  }, [studentStatistics.uniqueParentProfiles, statParentRoleFilter]);
 
   const siblingMatch = useMemo(() => {
     const kk = normalizeValidKkNumber(form.KK_NUMBER);
@@ -1337,6 +1608,9 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
     setKkShowJson(false);
     setKkCopiedJson(false);
     setKkSelectedStudentNo(null);
+    lastKkFileRef.current = null;
+    setAddingAchievementCategoryIdx(null);
+    setNewAchievementCategoryText('');
     setModalOpen(true);
   };
 
@@ -1391,6 +1665,9 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
     setKkExtractError('');
     setKkShowJson(false);
     setKkCopiedJson(false);
+    lastKkFileRef.current = null;
+    setAddingAchievementCategoryIdx(null);
+    setNewAchievementCategoryText('');
     if (Array.isArray(stu.KK_MEMBERS) && stu.KK_MEMBERS.length > 0) {
       const roles = detectKkRoles({
         members: stu.KK_MEMBERS,
@@ -1643,7 +1920,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
   };
 
   const handleUploadKkFile = async (file: File | null | undefined) => {
-    if (!file) return;
+    if (!file || kkExtracting) return;
     const mimeType = resolveKkMimeType(file);
     if (!['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(mimeType)) {
       const msg = 'Format file harus gambar (JPG, PNG, WEBP) atau PDF.';
@@ -1658,6 +1935,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
       return;
     }
 
+    lastKkFileRef.current = file;
     setKkExtracting(true);
     setKkExtractError('');
     try {
@@ -2114,7 +2392,15 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
               {formatDateDDMMYYYY(normalizeDateToISO(stu.KEDATANGAN) || stu.KEDATANGAN) || '-'}
             </p>
             <p className="mt-1">Kepala Sekolah,</p>
-            <div className="h-20" />
+            <div className="my-0.5 flex h-20 items-center justify-center overflow-hidden py-1">
+              {db.SETTINGS.PRINCIPAL_SIGNATURE && (
+                <img
+                  src={db.SETTINGS.PRINCIPAL_SIGNATURE}
+                  alt="Tanda tangan Kepala Muadalah"
+                  className="max-h-full max-w-[155px] object-contain mix-blend-multiply"
+                />
+              )}
+            </div>
             <p className="font-bold underline">{db.SETTINGS.PRINCIPAL_NAME}</p>
             {db.SETTINGS.PRINCIPAL_NIP && <p>NIP. {db.SETTINGS.PRINCIPAL_NIP}</p>}
           </div>
@@ -2135,7 +2421,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Cari nama / NIS / NISN / NIK..."
-                className="w-60 rounded-lg border border-[#d9ceb4] bg-white py-2 pl-9 pr-3 text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                className="w-72 rounded-lg border border-[#d9ceb4] bg-white py-2 pl-9 pr-3 text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
               />
             </div>
 
@@ -2284,31 +2570,18 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                       </button>
                     </th>
                   )}
+                  <th className="w-16 px-3 py-3 text-center">Foto</th>
                   <th className="w-12 px-3 py-3 text-center">No</th>
                   <SortableTh
-                    label="NIS / NISN"
-                    sortKey="nis"
+                    label="NISN"
+                    sortKey="nisn"
                     sort={sort}
                     onSort={(k, d) => setSort((p) => toggleSort(p, k, d))}
                     className="px-3 py-3"
                   />
                   <SortableTh
-                    label="Nama Lengkap"
+                    label="Nama"
                     sortKey="name"
-                    sort={sort}
-                    onSort={(k, d) => setSort((p) => toggleSort(p, k, d))}
-                    className="px-3 py-3"
-                  />
-                  <SortableTh
-                    label="Orang Tua / Wali"
-                    sortKey="parents"
-                    sort={sort}
-                    onSort={(k, d) => setSort((p) => toggleSort(p, k, d))}
-                    className="px-3 py-3"
-                  />
-                  <SortableTh
-                    label="L/P"
-                    sortKey="gender"
                     sort={sort}
                     onSort={(k, d) => setSort((p) => toggleSort(p, k, d))}
                     className="px-3 py-3"
@@ -2321,33 +2594,17 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                     className="px-3 py-3"
                   />
                   <SortableTh
-                    label="TTL"
+                    label="Tgl Lahir"
                     sortKey="birthDate"
                     sort={sort}
                     onSort={(k, d) => setSort((p) => toggleSort(p, k, d))}
                     className="px-3 py-3"
                   />
                   <SortableTh
-                    label="Kabupaten / Provinsi"
+                    label="Kabupaten"
                     sortKey="region"
                     sort={sort}
                     onSort={(k, d) => setSort((p) => toggleSort(p, k, d))}
-                    className="px-3 py-3"
-                  />
-                  <SortableTh
-                    label="Masa Belajar"
-                    sortKey="studyDays"
-                    sort={sort}
-                    onSort={(k, d) => setSort((p) => toggleSort(p, k, d))}
-                    defaultDir="desc"
-                    className="px-3 py-3"
-                  />
-                  <SortableTh
-                    label="Status"
-                    sortKey="status"
-                    sort={sort}
-                    onSort={(k, d) => setSort((p) => toggleSort(p, k, d))}
-                    defaultDir="desc"
                     className="px-3 py-3"
                   />
                   <th className="px-4 py-3 text-right">Aksi</th>
@@ -2356,26 +2613,15 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
               <tbody className="divide-y divide-[#e6dcc6]/70">
                 {sortedYearStudents.length === 0 ? (
                   <tr>
-                    <td colSpan={isPublik ? 11 : 12} className="py-10 text-center text-sm text-slate-500">
+                    <td colSpan={isPublik ? 8 : 9} className="py-10 text-center text-sm text-slate-500">
                       Tidak ada data siswa yang sesuai filter.
                     </td>
                   </tr>
                 ) : (
-                  sortedYearStudents.map((s, idx) => {
-                    const study = calculateStudyDuration(s.KEDATANGAN, s.STATUS, s.STATUS_DATE);
-                    const relatedList = relatedStudentsMap.get(s.STUDENT_ID) || [];
-                    const parentCount = relatedList.filter((r) => r.reason === 'ORANG_TUA').length;
-                    const waliCount = relatedList.filter((r) => r.reason === 'WALI').length;
-                    const waliDiffers =
-                      s.WALI_MODE !== 'AYAH' &&
-                      s.WALI_MODE !== 'IBU' &&
-                      Boolean(cleanHumanTextValue(s.WALI_NAME)) &&
-                      normParentName(s.WALI_NAME) !== normParentName(s.FATHER_NAME) &&
-                      normParentName(s.WALI_NAME) !== normParentName(s.MOTHER_NAME);
-
+                  pagedYearStudents.map((s, idx) => {
+                    const rowNo = (safePage - 1) * pageSize + idx + 1;
                     const isSkors = s.STATUS === 'SKORS';
                     const skorsTextClass = 'text-yellow-600 dark:text-yellow-400';
-                    const skorsMutedTextClass = 'text-yellow-600/80 dark:text-yellow-400/80';
 
                     return (
                     <tr
@@ -2393,95 +2639,45 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                           </button>
                         </td>
                       )}
+                      <td className="px-3 py-2 text-center">
+                        {s.PHOTO ? (
+                          <img
+                            src={s.PHOTO}
+                            alt={`Foto ${toProperCase(s.NAME)}`}
+                            className="mx-auto h-11 w-9 rounded-md border border-[#d9ceb4] object-cover shadow-2xs"
+                            loading="lazy"
+                          />
+                        ) : (
+                          <div
+                            aria-label={`Belum ada foto ${toProperCase(s.NAME)}`}
+                            className="mx-auto flex h-11 w-9 items-center justify-center rounded-md border border-[#e6dcc6] bg-slate-100/80 text-slate-400 dark:border-white/15 dark:bg-white/[0.06]"
+                          >
+                            <User className="h-4 w-4" />
+                          </div>
+                        )}
+                      </td>
                       <td className={`px-3 py-2.5 text-center font-mono text-xs tabular-nums ${isSkors ? skorsTextClass : 'text-slate-600'}`}>
-                        {idx + 1}
+                        {rowNo}
                       </td>
                       <td className={`px-3 py-2.5 font-mono text-xs tabular-nums ${isSkors ? skorsTextClass : 'text-slate-700'}`}>
-                        <div>{s.NIS || '-'}</div>
-                        <div className={isSkors ? skorsMutedTextClass : 'text-slate-500'}>{s.NISN || '-'}</div>
+                        {s.NISN || '-'}
                       </td>
                       <td className={`px-3 py-2.5 font-semibold ${isSkors ? skorsTextClass : 'text-slate-900'}`}>
                         <div>{toProperCase(s.NAME)}</div>
-                      </td>
-                      <td className={`px-3 py-2.5 text-xs ${isSkors ? skorsTextClass : 'text-slate-800'}`}>
-                        <div>
-                          <span className={isSkors ? skorsMutedTextClass : 'text-slate-500'}>Ayah:</span>{' '}
-                          <span className={`font-medium ${isSkors ? skorsTextClass : 'text-slate-900'}`}>{s.FATHER_NAME || '-'}</span>
-                        </div>
-                        <div>
-                          <span className={isSkors ? skorsMutedTextClass : 'text-slate-500'}>Ibu:</span>{' '}
-                          <span className={`font-medium ${isSkors ? skorsTextClass : 'text-slate-900'}`}>{s.MOTHER_NAME || '-'}</span>
-                        </div>
-                        {waliDiffers && (
-                          <div>
-                            <span className={isSkors ? skorsMutedTextClass : 'text-slate-500'}>Wali:</span>{' '}
-                            <span className={`font-medium ${isSkors ? skorsTextClass : 'text-slate-900'}`}>{s.WALI_NAME}</span>
+                        {s.STATUS !== 'AKTIF' && (
+                          <div className={`font-mono text-xs font-normal ${isSkors ? 'text-yellow-600/80 dark:text-yellow-400/80' : 'text-red-600'}`}>
+                            {s.STATUS === 'NONAKTIF' ? 'NON AKTIF' : 'SKORS'}
                           </div>
                         )}
-                        {relatedList.length > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => setFamilyModalTarget(s)}
-                            title="Klik untuk melihat daftar anak atau siswa dengan wali yang sama"
-                            className="mt-1 inline-flex cursor-pointer items-center gap-1 rounded-md border border-[#d4af37]/70 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-[#064e3b] transition-colors hover:bg-amber-100"
-                          >
-                            <Users className="h-3 w-3 shrink-0" />
-                            <span>
-                              {parentCount > 0 && waliCount > 0
-                                ? `${parentCount + 1} Anak & Wali ${waliCount} Siswa Lain`
-                                : parentCount > 0
-                                ? `${parentCount + 1} Anak (Lihat)`
-                                : `Wali ${waliCount} Siswa Lain`}
-                            </span>
-                          </button>
-                        )}
-                      </td>
-                      <td className={`px-3 py-2.5 font-mono text-xs font-semibold ${isSkors ? skorsTextClass : 'text-slate-800'}`}>
-                        {s.GENDER}
                       </td>
                       <td className={`px-3 py-2.5 text-xs font-medium ${isSkors ? skorsTextClass : 'text-slate-800'}`}>
                         {classMap.get(s.CLASS_ID)?.CLASS_NAME || '-'}
                       </td>
-                      <td className={`px-3 py-2.5 text-xs ${isSkors ? skorsTextClass : 'text-slate-700'}`}>
-                        {s.BIRTH_PLACE || '-'},{' '}
-                        <span className="font-mono">{formatDateDDMMYYYY(s.BIRTH_DATE) || '-'}</span>
+                      <td className={`px-3 py-2.5 font-mono text-xs tabular-nums ${isSkors ? skorsTextClass : 'text-slate-700'}`}>
+                        {formatDateDDMMYYYY(s.BIRTH_DATE) || '-'}
                       </td>
                       <td className={`px-3 py-2.5 text-xs ${isSkors ? skorsTextClass : 'text-slate-700'}`}>
-                        <div>{s.REGENCY || '-'}</div>
-                        <div className={isSkors ? skorsMutedTextClass : 'text-slate-500'}>{s.PROVINCE || '-'}</div>
-                      </td>
-                      <td className={`px-3 py-2.5 text-xs whitespace-nowrap ${isSkors ? skorsTextClass : 'text-slate-800'}`}>
-                        <div className={`font-mono font-semibold tabular-nums ${isSkors ? skorsTextClass : 'text-[#064e3b]'}`}>
-                          {study.label}
-                        </div>
-                        {study.valid && (
-                          <div className={`text-[11px] ${isSkors ? skorsMutedTextClass : 'text-slate-500'}`}>
-                            {s.STATUS === 'AKTIF' || s.STATUS === 'SKORS'
-                              ? 's.d. hari ini'
-                              : `s.d. ${study.endDateFormatted || '-'}`}
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-3 py-2.5 text-xs font-semibold">
-                        <div
-                          className={
-                            s.STATUS === 'AKTIF'
-                              ? 'text-[#064e3b]'
-                              : s.STATUS === 'SKORS'
-                              ? 'font-bold text-yellow-600 dark:text-yellow-400'
-                              : 'font-bold text-red-700'
-                          }
-                        >
-                          {s.STATUS === 'NONAKTIF' ? 'NON AKTIF' : s.STATUS === 'SKORS' ? 'SKORS' : 'AKTIF'}
-                        </div>
-                        {(s.STATUS === 'NONAKTIF' || s.STATUS === 'SKORS') && (
-                          <div className={`font-mono text-[11px] font-normal ${isSkors ? skorsMutedTextClass : 'text-slate-500'}`}>
-                            {s.STATUS === 'NONAKTIF' && (s._promotionResult === 'PINDAH' || s._promotionResult === 'LULUS (Pindah)')
-                              ? `${s._promotionResult} · `
-                              : ''}
-                            {formatDateDDMMYYYY(s.STATUS_DATE) || '-'}
-                          </div>
-                        )}
+                        {s.REGENCY || '-'}
                       </td>
                       <td className="px-4 py-2.5 text-right">
                         <div className="inline-flex items-center gap-1.5">
@@ -2524,6 +2720,61 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                 )}
               </tbody>
             </table>
+          </div>
+
+          {/* Pagination Footer */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e6dcc6] bg-[#f8f3e6] px-4 py-3">
+            <div className="flex flex-wrap items-center gap-3 text-sm text-slate-700">
+              <span>
+                Menampilkan{' '}
+                <strong className="font-mono text-slate-900">
+                  {sortedYearStudents.length === 0 ? 0 : (safePage - 1) * pageSize + 1}
+                </strong>
+                {' – '}
+                <strong className="font-mono text-slate-900">
+                  {Math.min(safePage * pageSize, sortedYearStudents.length)}
+                </strong>{' '}
+                dari{' '}
+                <strong className="font-mono text-slate-900">{sortedYearStudents.length}</strong>{' '}
+                siswa
+              </span>
+              <select
+                aria-label="Jumlah baris per halaman"
+                value={pageSize}
+                onChange={(e) => setPageSize(Number(e.target.value))}
+                className="rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1 text-sm font-medium text-slate-800"
+              >
+                {[10, 25, 50, 100].map((sz) => (
+                  <option key={sz} value={sz}>
+                    {sz} / halaman
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={safePage <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="inline-flex items-center gap-1 rounded-lg border border-[#d9ceb4] bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-45"
+              >
+                <ChevronLeft className="h-4 w-4" />
+                <span>Sebelumnya</span>
+              </button>
+              <span className="px-2.5 font-mono text-sm font-semibold text-slate-800">
+                Hal {safePage} / {totalPages}
+              </span>
+              <button
+                type="button"
+                disabled={safePage >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                className="inline-flex items-center gap-1 rounded-lg border border-[#d9ceb4] bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-45"
+              >
+                <span>Berikutnya</span>
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
           </div>
         </div>
 
@@ -2797,7 +3048,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                           setForm({ ...form, CHILD_ORDER: e.target.value.replace(/\D/g, '') })
                         }
                         placeholder="1"
-                        className="w-20 rounded-lg border border-[#d9ceb4] bg-white px-3 py-1.5 text-center font-mono text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                        className="w-24 rounded-lg border border-[#d9ceb4] bg-white px-3 py-1.5 text-center font-mono text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
                       />
                       <span>dari</span>
                       <input
@@ -2809,7 +3060,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                           setForm({ ...form, SIBLING_COUNT: e.target.value.replace(/\D/g, '') })
                         }
                         placeholder="2"
-                        className="w-20 rounded-lg border border-[#d9ceb4] bg-white px-3 py-1.5 text-center font-mono text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                        className="w-24 rounded-lg border border-[#d9ceb4] bg-white px-3 py-1.5 text-center font-mono text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
                       />
                       <span>bersaudara</span>
                     </div>
@@ -3532,8 +3783,18 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                       </div>
 
                       {kkExtractError && (
-                        <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
-                          {kkExtractError}
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+                          <span className="min-w-0 flex-1">{kkExtractError}</span>
+                          {lastKkFileRef.current && (
+                            <button
+                              type="button"
+                              disabled={kkExtracting}
+                              onClick={() => void handleUploadKkFile(lastKkFileRef.current)}
+                              className="shrink-0 rounded-md border border-red-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50"
+                            >
+                              Coba Lagi
+                            </button>
+                          )}
                         </div>
                       )}
 
@@ -3796,11 +4057,12 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                       <option value="Muhammadiyah" />
                       <option value="Persatuan Islam (Persis)" />
                       <option value="Al-Irsyad Al-Islamiyyah" />
-                      <option value="Salafi / Ahlussunnah" />
+                      <option value="Salafi" />
                       <option value="Hidayatullah" />
                       <option value="Al-Khairaat" />
                       <option value="Nahdlatul Wathan (NW)" />
                       <option value="Perti" />
+                      <option value="Tarbiyah/IM" />
                       <option value="Umum / Tidak Terafiliasi" />
                     </datalist>
 
@@ -4244,16 +4506,106 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                     />
                                   </td>
                                   <td className="px-2 py-2">
-                                    <input
-                                      value={item.category}
-                                      onChange={(e) => {
-                                        const list = [...(form.ACHIEVEMENTS || [])];
-                                        list[idx] = { ...list[idx], category: e.target.value };
-                                        setForm({ ...form, ACHIEVEMENTS: list });
-                                      }}
-                                      placeholder="Tahfidz / Kitab / Bahasa..."
-                                      className="w-full rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-[#064e3b] focus:outline-none"
-                                    />
+                                    {addingAchievementCategoryIdx === idx ? (
+                                      <div className="flex items-center gap-1">
+                                        <input
+                                          autoFocus
+                                          value={newAchievementCategoryText}
+                                          onChange={(e) => setNewAchievementCategoryText(e.target.value)}
+                                          onKeyDown={(e) => {
+                                            if (e.key === 'Enter') {
+                                              e.preventDefault();
+                                              const val = canonicalizeLabel(
+                                                newAchievementCategoryText,
+                                                achievementCategoryOptions
+                                              );
+                                              if (val) {
+                                                setCustomAchievementCategories((prev) =>
+                                                  prev.some((c) => c.toLowerCase() === val.toLowerCase())
+                                                    ? prev
+                                                    : [...prev, val]
+                                                );
+                                                const list = [...(form.ACHIEVEMENTS || [])];
+                                                list[idx] = { ...list[idx], category: val };
+                                                setForm({ ...form, ACHIEVEMENTS: list });
+                                              }
+                                              setAddingAchievementCategoryIdx(null);
+                                              setNewAchievementCategoryText('');
+                                            } else if (e.key === 'Escape') {
+                                              setAddingAchievementCategoryIdx(null);
+                                              setNewAchievementCategoryText('');
+                                            }
+                                          }}
+                                          placeholder="Ketik bidang baru..."
+                                          className="w-full min-w-[120px] rounded-lg border border-[#064e3b] bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none"
+                                        />
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            const val = canonicalizeLabel(
+                                              newAchievementCategoryText,
+                                              achievementCategoryOptions
+                                            );
+                                            if (val) {
+                                              setCustomAchievementCategories((prev) =>
+                                                prev.some((c) => c.toLowerCase() === val.toLowerCase())
+                                                  ? prev
+                                                  : [...prev, val]
+                                              );
+                                              const list = [...(form.ACHIEVEMENTS || [])];
+                                              list[idx] = { ...list[idx], category: val };
+                                              setForm({ ...form, ACHIEVEMENTS: list });
+                                            }
+                                            setAddingAchievementCategoryIdx(null);
+                                            setNewAchievementCategoryText('');
+                                          }}
+                                          title="Simpan bidang baru"
+                                          className="shrink-0 rounded-lg bg-[#064e3b] p-1.5 text-white hover:bg-[#042f24]"
+                                        >
+                                          <Check className="h-3.5 w-3.5" />
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setAddingAchievementCategoryIdx(null);
+                                            setNewAchievementCategoryText('');
+                                          }}
+                                          title="Batal"
+                                          className="shrink-0 rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-100"
+                                        >
+                                          <X className="h-3.5 w-3.5" />
+                                        </button>
+                                      </div>
+                                    ) : (
+                                      <select
+                                        value={
+                                          canonicalizeLabel(
+                                            item.category || '',
+                                            achievementCategoryOptions
+                                          ) || ''
+                                        }
+                                        onChange={(e) => {
+                                          const val = e.target.value;
+                                          if (val === '__ADD_NEW__') {
+                                            setAddingAchievementCategoryIdx(idx);
+                                            setNewAchievementCategoryText('');
+                                            return;
+                                          }
+                                          const list = [...(form.ACHIEVEMENTS || [])];
+                                          list[idx] = { ...list[idx], category: val };
+                                          setForm({ ...form, ACHIEVEMENTS: list });
+                                        }}
+                                        className="w-full min-w-[155px] rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                                      >
+                                        <option value="">-- Pilih Bidang --</option>
+                                        {achievementCategoryOptions.map((cat) => (
+                                          <option key={cat} value={cat}>
+                                            {cat}
+                                          </option>
+                                        ))}
+                                        <option value="__ADD_NEW__">+ Tambah Bidang Baru...</option>
+                                      </select>
+                                    )}
                                   </td>
                                   <td className="px-2 py-2">
                                     <input
@@ -4615,7 +4967,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
               onClick={() => setStatsModalOpen(false)}
             >
               <div
-                className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] shadow-2xl"
+                className="flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] shadow-2xl"
                 onClick={(e) => e.stopPropagation()}
               >
                 <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[#e6dcc6] bg-white px-5 py-3.5">
@@ -4623,7 +4975,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                     <BarChart3 className="h-5 w-5 text-[#064e3b]" />
                     <div>
                       <h3 className="text-sm font-bold text-slate-900">
-                        Statistik Orang Tua, Wali &amp; Anak Yatim/Piatu
+                        Statistik Siswa, Orang Tua &amp; Wali
                       </h3>
                       <p className="text-xs text-slate-500">
                         Cakupan: {studentStatistics.scopedCount} siswa ({statScope === 'AKTIF' ? 'Status Aktif' : 'Semua Status'})
@@ -4669,7 +5021,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                 </div>
 
                 <div className="flex-1 space-y-4 overflow-y-auto p-5">
-                  {/* 3 Clickable Summary Cards with Cursor Spotlight */}
+                  {/* Row 1: 3 Family / Wali / Orphan Summary Cards */}
                   <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                     <button
                       type="button"
@@ -4748,6 +5100,129 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                         </div>
                         <div className="mt-1 text-xs text-slate-500">
                           Yatim: {studentStatistics.yatimCount} · Piatu: {studentStatistics.piatuCount} · Yatim Piatu: {studentStatistics.yatimPiatuCount}
+                        </div>
+                      </SpotlightCard>
+                    </button>
+                  </div>
+
+                  {/* Row 2: 4 New Student & Parent Background Cards */}
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedStatTab('ACHIEVEMENT');
+                        setStatAchievementCatFilter('ALL');
+                      }}
+                      className="cursor-pointer text-left focus:outline-none"
+                    >
+                      <SpotlightCard
+                        className={`p-4 ${
+                          selectedStatTab === 'ACHIEVEMENT'
+                            ? 'border-purple-600 bg-purple-50/70 ring-2 ring-purple-300/70'
+                            : ''
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold text-slate-600">
+                            Siswa Berdasar Prestasi
+                          </span>
+                          <Award className="h-4 w-4 text-purple-700" />
+                        </div>
+                        <div className="mt-2 font-mono text-2xl font-bold text-purple-800 tabular-nums">
+                          {studentStatistics.achievementStudents.length}
+                        </div>
+                        <div className="mt-1 text-xs text-slate-500">
+                          {studentStatistics.totalAchievements} prestasi · {studentStatistics.achievementCategories.length} bidang
+                        </div>
+                      </SpotlightCard>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedStatTab('PARENT_JOB');
+                        setStatJobFilter('ALL');
+                      }}
+                      className="cursor-pointer text-left focus:outline-none"
+                    >
+                      <SpotlightCard
+                        className={`p-4 ${
+                          selectedStatTab === 'PARENT_JOB'
+                            ? 'border-sky-600 bg-sky-50/70 ring-2 ring-sky-300/70'
+                            : ''
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold text-slate-600">
+                            Orang Tua Berdasar Pekerjaan
+                          </span>
+                          <Briefcase className="h-4 w-4 text-sky-700" />
+                        </div>
+                        <div className="mt-2 font-mono text-2xl font-bold text-sky-800 tabular-nums">
+                          {studentStatistics.jobFilledCount}
+                        </div>
+                        <div className="mt-1 text-xs text-slate-500">
+                          {studentStatistics.distinctJobCount} jenis pekerjaan terdata
+                        </div>
+                      </SpotlightCard>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedStatTab('PARENT_EDU');
+                        setStatEduFilter('ALL');
+                      }}
+                      className="cursor-pointer text-left focus:outline-none"
+                    >
+                      <SpotlightCard
+                        className={`p-4 ${
+                          selectedStatTab === 'PARENT_EDU'
+                            ? 'border-indigo-600 bg-indigo-50/70 ring-2 ring-indigo-300/70'
+                            : ''
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold text-slate-600">
+                            Pendidikan Formal Terakhir
+                          </span>
+                          <GraduationCap className="h-4 w-4 text-indigo-700" />
+                        </div>
+                        <div className="mt-2 font-mono text-2xl font-bold text-indigo-800 tabular-nums">
+                          {studentStatistics.eduFilledCount}
+                        </div>
+                        <div className="mt-1 text-xs text-slate-500">
+                          {studentStatistics.distinctEduCount} jenjang pendidikan terdata
+                        </div>
+                      </SpotlightCard>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedStatTab('ISLAMIC_ORG');
+                        setStatOrgFilter('ALL');
+                      }}
+                      className="cursor-pointer text-left focus:outline-none"
+                    >
+                      <SpotlightCard
+                        className={`p-4 ${
+                          selectedStatTab === 'ISLAMIC_ORG'
+                            ? 'border-teal-600 bg-teal-50/70 ring-2 ring-teal-300/70'
+                            : ''
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold text-slate-600">
+                            Ormas / Kelompok Keislaman
+                          </span>
+                          <Landmark className="h-4 w-4 text-teal-700" />
+                        </div>
+                        <div className="mt-2 font-mono text-2xl font-bold text-teal-800 tabular-nums">
+                          {studentStatistics.orgFilledCount}
+                        </div>
+                        <div className="mt-1 text-xs text-slate-500">
+                          {studentStatistics.distinctOrgCount} ormas/kelompok terdata
                         </div>
                       </SpotlightCard>
                     </button>
@@ -5103,6 +5578,437 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                       )}
                     </div>
                   )}
+
+                  {selectedStatTab === 'ACHIEVEMENT' && (
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                          Rincian Siswa Berdasar Prestasi ({studentStatistics.achievementStudents.length} siswa · {studentStatistics.totalAchievements} prestasi)
+                        </h4>
+                      </div>
+
+                      {studentStatistics.achievementCategories.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 text-xs">
+                          <button
+                            type="button"
+                            onClick={() => setStatAchievementCatFilter('ALL')}
+                            className={`rounded-lg px-2.5 py-1 font-semibold transition-colors ${
+                              statAchievementCatFilter === 'ALL'
+                                ? 'bg-[#064e3b] text-white'
+                                : 'border border-[#d9ceb4] bg-white text-slate-700 hover:bg-slate-50'
+                            }`}
+                          >
+                            Semua Bidang ({studentStatistics.achievementStudents.length})
+                          </button>
+                          {studentStatistics.achievementCategories.map((cat) => (
+                            <button
+                              key={cat.label}
+                              type="button"
+                              onClick={() => setStatAchievementCatFilter(cat.label)}
+                              className={`rounded-lg px-2.5 py-1 font-semibold transition-colors ${
+                                statAchievementCatFilter.toLowerCase() === cat.label.toLowerCase()
+                                  ? 'bg-purple-700 text-white'
+                                  : 'border border-[#d9ceb4] bg-white text-slate-700 hover:bg-slate-50'
+                              }`}
+                            >
+                              {cat.label} ({cat.studentCount} siswa / {cat.achievementCount})
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
+                      {(() => {
+                        const filtered = studentStatistics.achievementStudents
+                          .map((entry) => ({
+                            student: entry.student,
+                            achievements:
+                              statAchievementCatFilter === 'ALL'
+                                ? entry.achievements
+                                : entry.achievements.filter((a) => {
+                                    const label =
+                                      canonicalizeLabel(a.category || '', DEFAULT_ACHIEVEMENT_CATEGORIES) ||
+                                      'Belum Diisi';
+                                    return label.toLowerCase() === statAchievementCatFilter.toLowerCase();
+                                  }),
+                          }))
+                          .filter((entry) => entry.achievements.length > 0);
+
+                        if (filtered.length === 0) {
+                          return (
+                            <div className="rounded-xl border border-[#e6dcc6] bg-white p-6 text-center text-xs text-slate-500">
+                              Belum ada data prestasi siswa pada filter ini.
+                            </div>
+                          );
+                        }
+
+                        return (
+                          <div className="space-y-2.5">
+                            {filtered.map(({ student: stu, achievements }) => (
+                              <div
+                                key={stu.STUDENT_ID}
+                                className="rounded-xl border border-[#e6dcc6] bg-white p-3.5 text-xs"
+                              >
+                                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <span
+                                      className={`text-sm font-semibold ${
+                                        stu.STATUS === 'SKORS'
+                                          ? 'text-yellow-600 dark:text-yellow-400'
+                                          : 'text-slate-900'
+                                      }`}
+                                    >
+                                      {stu.NAME}
+                                    </span>
+                                    <span className="font-mono text-slate-500">
+                                      ({stu.NIS || '-'} / {stu.NISN || '-'})
+                                    </span>
+                                    <span className="font-medium text-slate-700">
+                                      · {classMap.get(stu.CLASS_ID)?.CLASS_NAME || '-'}
+                                    </span>
+                                    <span className="rounded bg-purple-100 px-2 py-0.5 text-[11px] font-bold text-purple-800">
+                                      {achievements.length} Prestasi
+                                    </span>
+                                  </div>
+                                  <div className="flex items-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setStatsModalOpen(false);
+                                        setClassFilter('ALL');
+                                        setStatusFilter('ALL');
+                                        setSearch(stu.NISN || stu.NIS || stu.NAME);
+                                      }}
+                                      className="rounded border border-[#d9ceb4] bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                                    >
+                                      Tampilkan
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setStatsModalOpen(false);
+                                        setPreviewBio(stu);
+                                      }}
+                                      className="rounded border border-[#d9ceb4] bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                                    >
+                                      Biodata
+                                    </button>
+                                    {canEdit && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setStatsModalOpen(false);
+                                          openEdit(stu);
+                                        }}
+                                        className="rounded bg-[#064e3b] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#042f24]"
+                                      >
+                                        Edit
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+                                <div className="mt-2 space-y-1.5">
+                                  {achievements.map((ach, aIdx) => (
+                                    <div
+                                      key={aIdx}
+                                      className="flex flex-wrap items-center gap-2 rounded-lg bg-[#fdfaf3] px-3 py-1.5"
+                                    >
+                                      <span className="rounded bg-purple-100 px-1.5 py-0.5 text-[10px] font-semibold text-purple-900">
+                                        {canonicalizeLabel(ach.category || '', DEFAULT_ACHIEVEMENT_CATEGORIES) ||
+                                          'Umum'}
+                                      </span>
+                                      <span className="font-semibold text-slate-800">
+                                        {ach.title || '-'}
+                                      </span>
+                                      {ach.level && (
+                                        <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-medium text-[#064e3b]">
+                                          {ach.level}
+                                        </span>
+                                      )}
+                                      {ach.year && (
+                                        <span className="font-mono text-[11px] text-slate-500">
+                                          ({ach.year})
+                                        </span>
+                                      )}
+                                      {ach.notes && (
+                                        <span className="text-[11px] text-slate-500">
+                                          · {ach.notes}
+                                        </span>
+                                      )}
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        );
+                      })()}
+                    </div>
+                  )}
+
+                  {(selectedStatTab === 'PARENT_JOB' ||
+                    selectedStatTab === 'PARENT_EDU' ||
+                    selectedStatTab === 'ISLAMIC_ORG') &&
+                    (() => {
+                      const modeConfig =
+                        selectedStatTab === 'PARENT_JOB'
+                          ? {
+                              title: 'Rincian Orang Tua Berdasar Pekerjaan',
+                              groups: parentBreakdownData.jobs,
+                              activeFilter: statJobFilter,
+                              setFilter: setStatJobFilter,
+                              badgeClass: 'bg-sky-100 text-sky-900',
+                              barClass: 'bg-sky-600',
+                              activeBtnClass: 'bg-sky-700 text-white',
+                              getAttr: (p: (typeof studentStatistics.uniqueParentProfiles)[number]) =>
+                                p.job || 'Belum Diisi',
+                              getSubAttr: () => '',
+                            }
+                          : selectedStatTab === 'PARENT_EDU'
+                            ? {
+                                title: 'Rincian Orang Tua Berdasar Pendidikan Formal Terakhir',
+                                groups: parentBreakdownData.edus,
+                                activeFilter: statEduFilter,
+                                setFilter: setStatEduFilter,
+                                badgeClass: 'bg-indigo-100 text-indigo-900',
+                                barClass: 'bg-indigo-600',
+                                activeBtnClass: 'bg-indigo-700 text-white',
+                                getAttr: (p: (typeof studentStatistics.uniqueParentProfiles)[number]) =>
+                                  p.eduLevel || 'Belum Diisi',
+                                getSubAttr: (p: (typeof studentStatistics.uniqueParentProfiles)[number]) =>
+                                  p.eduSchool,
+                              }
+                            : {
+                                title: 'Rincian Orang Tua Berdasar Ormas / Kelompok Keislaman',
+                                groups: parentBreakdownData.orgs,
+                                activeFilter: statOrgFilter,
+                                setFilter: setStatOrgFilter,
+                                badgeClass: 'bg-teal-100 text-teal-900',
+                                barClass: 'bg-teal-600',
+                                activeBtnClass: 'bg-teal-700 text-white',
+                                getAttr: (p: (typeof studentStatistics.uniqueParentProfiles)[number]) =>
+                                  p.islamicOrg || 'Belum Diisi',
+                                getSubAttr: () => '',
+                              };
+
+                      const totalParentEntries = parentBreakdownData.totalParents || 1;
+                      const filteredGroups =
+                        modeConfig.activeFilter === 'ALL'
+                          ? modeConfig.groups
+                          : modeConfig.groups.filter(
+                              (g) => g.label.toLowerCase() === modeConfig.activeFilter.toLowerCase()
+                            );
+                      const flatParents = filteredGroups.flatMap((g) => g.items);
+
+                      return (
+                        <div className="space-y-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                              {modeConfig.title} ({flatParents.length} orang tua)
+                            </h4>
+                            <div className="inline-flex rounded-lg border border-[#d9ceb4] bg-white p-0.5 text-xs">
+                              {(
+                                [
+                                  { id: 'ALL', label: 'Ayah & Ibu' },
+                                  { id: 'AYAH', label: 'Ayah Saja' },
+                                  { id: 'IBU', label: 'Ibu Saja' },
+                                ] as const
+                              ).map((roleTab) => (
+                                <button
+                                  key={roleTab.id}
+                                  type="button"
+                                  onClick={() => setStatParentRoleFilter(roleTab.id)}
+                                  className={`rounded-md px-2.5 py-1 font-semibold transition-colors ${
+                                    statParentRoleFilter === roleTab.id
+                                      ? 'bg-[#064e3b] text-white'
+                                      : 'text-slate-700 hover:text-slate-900'
+                                  }`}
+                                >
+                                  {roleTab.label}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+
+                          {/* Category distribution summary */}
+                          {modeConfig.groups.length > 0 && (
+                            <div className="space-y-2 rounded-xl border border-[#e6dcc6] bg-white p-3.5">
+                              <div className="flex flex-wrap gap-1.5 text-xs">
+                                <button
+                                  type="button"
+                                  onClick={() => modeConfig.setFilter('ALL')}
+                                  className={`rounded-lg px-2.5 py-1 font-semibold transition-colors ${
+                                    modeConfig.activeFilter === 'ALL'
+                                      ? 'bg-[#064e3b] text-white'
+                                      : 'border border-[#d9ceb4] bg-[#fdfaf3] text-slate-700 hover:bg-slate-50'
+                                  }`}
+                                >
+                                  Semua ({parentBreakdownData.totalParents})
+                                </button>
+                                {modeConfig.groups.map((grp) => (
+                                  <button
+                                    key={grp.label}
+                                    type="button"
+                                    onClick={() => modeConfig.setFilter(grp.label)}
+                                    className={`rounded-lg px-2.5 py-1 font-semibold transition-colors ${
+                                      modeConfig.activeFilter.toLowerCase() === grp.label.toLowerCase()
+                                        ? modeConfig.activeBtnClass
+                                        : 'border border-[#d9ceb4] bg-[#fdfaf3] text-slate-700 hover:bg-slate-50'
+                                    }`}
+                                  >
+                                    {grp.label} ({grp.items.length})
+                                  </button>
+                                ))}
+                              </div>
+
+                              <div className="grid grid-cols-1 gap-2 pt-1 sm:grid-cols-2">
+                                {modeConfig.groups.map((grp) => {
+                                  const pct = Math.round((grp.items.length / totalParentEntries) * 100);
+                                  return (
+                                    <button
+                                      key={grp.label}
+                                      type="button"
+                                      onClick={() =>
+                                        modeConfig.setFilter(
+                                          modeConfig.activeFilter.toLowerCase() === grp.label.toLowerCase()
+                                            ? 'ALL'
+                                            : grp.label
+                                        )
+                                      }
+                                      className="rounded-lg border border-slate-100 bg-[#fdfaf3] p-2 text-left transition-colors hover:border-[#d9ceb4]"
+                                    >
+                                      <div className="flex items-center justify-between gap-2 text-xs">
+                                        <span className="truncate font-semibold text-slate-800">
+                                          {grp.label}
+                                        </span>
+                                        <span className="shrink-0 font-mono text-[11px] font-semibold text-slate-600 tabular-nums">
+                                          {grp.items.length} org ({pct}%) · {grp.studentCount} siswa
+                                        </span>
+                                      </div>
+                                      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                                        <div
+                                          className={`h-full rounded-full ${
+                                            grp.label === 'Belum Diisi' ? 'bg-slate-400' : modeConfig.barClass
+                                          }`}
+                                          style={{ width: `${Math.max(pct, 2)}%` }}
+                                        />
+                                      </div>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+
+                          {flatParents.length === 0 ? (
+                            <div className="rounded-xl border border-[#e6dcc6] bg-white p-6 text-center text-xs text-slate-500">
+                              Belum ada data pada kategori ini.
+                            </div>
+                          ) : (
+                            <div className="space-y-2">
+                              {flatParents.map((parent) => {
+                                const attrVal = modeConfig.getAttr(parent);
+                                const subAttr = modeConfig.getSubAttr(parent);
+                                const primaryStudent = parent.students[0];
+                                return (
+                                  <div
+                                    key={parent.key}
+                                    className="rounded-xl border border-[#e6dcc6] bg-white p-3.5 text-xs"
+                                  >
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <div className="flex flex-wrap items-center gap-2">
+                                        <span
+                                          className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                                            parent.role === 'AYAH'
+                                              ? 'bg-emerald-100 text-[#064e3b]'
+                                              : 'bg-amber-100 text-amber-900'
+                                          }`}
+                                        >
+                                          {parent.role === 'AYAH' ? 'Ayah' : 'Ibu'}
+                                        </span>
+                                        <span className="text-sm font-bold text-slate-900">
+                                          {parent.parentName}
+                                        </span>
+                                        <span
+                                          className={`rounded px-2 py-0.5 text-[11px] font-semibold ${
+                                            attrVal === 'Belum Diisi'
+                                              ? 'bg-slate-100 text-slate-600'
+                                              : modeConfig.badgeClass
+                                          }`}
+                                        >
+                                          {attrVal}
+                                        </span>
+                                        {subAttr && (
+                                          <span className="text-slate-500">· {subAttr}</span>
+                                        )}
+                                      </div>
+                                      {primaryStudent && (
+                                        <div className="flex items-center gap-1.5">
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setStatsModalOpen(false);
+                                              setClassFilter('ALL');
+                                              setStatusFilter('ALL');
+                                              setSearch(
+                                                primaryStudent.NISN ||
+                                                  primaryStudent.NIS ||
+                                                  primaryStudent.NAME
+                                              );
+                                            }}
+                                            className="rounded border border-[#d9ceb4] bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                                          >
+                                            Tampilkan
+                                          </button>
+                                          {canEdit && (
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                setStatsModalOpen(false);
+                                                openEdit(primaryStudent);
+                                              }}
+                                              className="rounded bg-[#064e3b] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#042f24]"
+                                            >
+                                              Edit
+                                            </button>
+                                          )}
+                                        </div>
+                                      )}
+                                    </div>
+                                    <div className="mt-2 flex flex-wrap gap-1.5">
+                                      {parent.students.map((child) => (
+                                        <button
+                                          key={child.STUDENT_ID}
+                                          type="button"
+                                          onClick={() => {
+                                            setStatsModalOpen(false);
+                                            setPreviewBio(child);
+                                          }}
+                                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#e6dcc6] bg-[#fdfaf3] px-2.5 py-1 text-[11px] hover:bg-emerald-50/70"
+                                          title="Lihat Biodata Siswa"
+                                        >
+                                          <span
+                                            className={`font-semibold ${
+                                              child.STATUS === 'SKORS'
+                                                ? 'text-yellow-600 dark:text-yellow-400'
+                                                : 'text-slate-800'
+                                            }`}
+                                          >
+                                            {child.NAME}
+                                          </span>
+                                          <span className="text-slate-500">
+                                            ({classMap.get(child.CLASS_ID)?.CLASS_NAME || '-'})
+                                          </span>
+                                        </button>
+                                      ))}
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
                 </div>
               </div>
             </div>,

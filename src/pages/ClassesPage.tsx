@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Copy, Plus, Trash2, X } from 'lucide-react';
+import { Copy, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { ExcelIcon } from '../components/ExcelIcon';
 import { SortableTh } from '../components/SortableTh';
@@ -8,15 +8,15 @@ import { apiFetch } from '../utils/api';
 import { exportStudentsToExcel } from '../utils/excel';
 import {
   SortState,
-  getClassGradeRank,
-  getSchoolLevelRank,
+  getClassSortKey,
   sortClasses,
   sortRows,
   toggleSort,
 } from '../utils/sort';
 import { resolveStudentsForYear } from '../utils/students';
+import { formatTeacherDisplayName } from './TeachersPage';
 
-type ClassSortKey = 'level' | 'grade' | 'className' | 'homeroom' | 'studentCount' | 'active';
+type ClassSortKey = 'className' | 'homeroom' | 'studentCount' | 'active';
 
 interface ClassesPageProps {
   db: Omit<ERaporDatabase, 'initialized'>;
@@ -69,6 +69,23 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({
     [db.ACADEMIC_YEARS, workingYear]
   );
 
+  const teacherOptions = useMemo(() => {
+    const allTeachers = [...(db.TEACHERS || [])];
+    allTeachers.sort((a, b) => {
+      if (a.STATUS !== b.STATUS) return a.STATUS === 'AKTIF' ? -1 : 1;
+      return (a.NAME || '').localeCompare(b.NAME || '', 'id');
+    });
+    return allTeachers.map((t) => ({
+      id: t.TEACHER_ID,
+      displayName: formatTeacherDisplayName(t),
+      nip: t.NIP,
+      position: t.STRUCTURAL_POSITION,
+      active: t.STATUS === 'AKTIF',
+    }));
+  }, [db.TEACHERS]);
+
+  const [manualHomeroomMode, setManualHomeroomMode] = useState(false);
+
   const openAdd = () => {
     setForm({
       LEVEL: db.SETTINGS.SCHOOL_LEVEL,
@@ -77,6 +94,7 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({
       HOMEROOM_TEACHER: '',
       ACTIVE: true,
     });
+    setManualHomeroomMode(false);
     setModalOpen(true);
   };
 
@@ -89,6 +107,7 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({
       HOMEROOM_TEACHER: cls.HOMEROOM_TEACHER,
       ACTIVE: cls.ACTIVE,
     });
+    setManualHomeroomMode(false);
     setModalOpen(true);
   };
 
@@ -163,9 +182,7 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({
   const sortedClasses = useMemo(
     () =>
       sortRows(classesInYear, sort, {
-        level: (c) => getSchoolLevelRank(c.LEVEL),
-        grade: (c) => getClassGradeRank(c.GRADE),
-        className: (c) => c.CLASS_NAME,
+        className: (c) => getClassSortKey(c),
         homeroom: (c) => c.HOMEROOM_TEACHER,
         studentCount: (c) =>
           resolvedStudents.filter((s) => s.CLASS_ID === c.CLASS_ID && s.STATUS === 'AKTIF').length,
@@ -198,8 +215,8 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({
   };
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] p-4">
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] p-3.5">
         <div>
           <h2 className="text-sm font-bold text-slate-900">
             Daftar Kelas Tahun Ajaran <span className="font-mono">{workingYear}</span>
@@ -237,46 +254,33 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3]">
-        <div className="max-h-[70vh] overflow-auto">
-          <table className="w-full text-left text-sm">
+        <div className="max-h-[72vh] overflow-auto">
+          <table data-compact="true" className="w-full text-left text-sm">
             <thead className="sticky top-0 z-20 bg-[#064e3b] text-white">
               <tr className="border-b border-[#042f24] bg-[#064e3b] text-xs font-semibold text-white">
+                <th className="w-11 px-2.5 text-center">No</th>
                 <SortableTh
-                  label="Jenjang"
-                  sortKey="level"
-                  sort={sort}
-                  onSort={(k, d) => setSort((p) => toggleSort(p, k, d))}
-                  className="px-4 py-3"
-                />
-                <SortableTh
-                  label="Tingkat"
-                  sortKey="grade"
-                  sort={sort}
-                  onSort={(k, d) => setSort((p) => toggleSort(p, k, d))}
-                  className="px-4 py-3"
-                />
-                <SortableTh
-                  label="Nama Kelas"
+                  label="Kelas"
                   sortKey="className"
                   sort={sort}
                   onSort={(k, d) => setSort((p) => toggleSort(p, k, d))}
-                  className="px-4 py-3"
+                  className="px-3"
                 />
                 <SortableTh
                   label="Wali Kelas"
                   sortKey="homeroom"
                   sort={sort}
                   onSort={(k, d) => setSort((p) => toggleSort(p, k, d))}
-                  className="px-4 py-3"
+                  className="px-3"
                 />
                 <SortableTh
-                  label="Siswa Aktif"
+                  label="Siswa"
                   sortKey="studentCount"
                   sort={sort}
                   onSort={(k, d) => setSort((p) => toggleSort(p, k, d))}
                   defaultDir="desc"
-                  align="right"
-                  className="px-4 py-3 text-right"
+                  align="center"
+                  className="w-24 px-3 text-center"
                 />
                 <SortableTh
                   label="Status"
@@ -284,60 +288,69 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({
                   sort={sort}
                   onSort={(k, d) => setSort((p) => toggleSort(p, k, d))}
                   defaultDir="desc"
-                  className="px-4 py-3"
+                  className="w-24 px-3"
                 />
-                {!isPublik && <th className="px-4 py-3 text-right">Aksi</th>}
+                {!isPublik && <th className="w-28 px-3 text-right">Aksi</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-[#e6dcc6]/70">
               {sortedClasses.length === 0 ? (
                 <tr>
-                  <td colSpan={isPublik ? 6 : 7} className="py-10 text-center text-sm text-slate-500">
+                  <td colSpan={isPublik ? 5 : 6} className="py-8 text-center text-sm text-slate-500">
                     Belum ada kelas pada tahun ajaran {workingYear}.
                   </td>
                 </tr>
               ) : (
-                sortedClasses.map((c) => (
+                sortedClasses.map((c, idx) => (
                   <tr key={c.CLASS_ID} className="hover:bg-[#f6f2e8]/60">
-                    <td className="px-4 py-3 font-mono text-xs font-bold text-[#064e3b]">
-                      {c.LEVEL}
+                    <td className="px-2.5 text-center font-mono text-xs text-slate-500 tabular-nums">
+                      {idx + 1}
                     </td>
-                    <td className="px-4 py-3 font-mono text-sm text-slate-900">{c.GRADE}</td>
-                    <td className="px-4 py-3 font-semibold text-slate-900">{c.CLASS_NAME}</td>
-                    <td className="px-4 py-3 text-slate-800">{c.HOMEROOM_TEACHER || '-'}</td>
-                    <td className="px-4 py-3 text-right font-mono font-bold text-slate-900 tabular-nums">
+                    <td className="px-3">
+                      <div className="flex flex-wrap items-baseline gap-x-2">
+                        <span className="font-semibold text-slate-900">{c.CLASS_NAME}</span>
+                        <span className="font-mono text-xs font-medium text-slate-500">
+                          {c.LEVEL} · Tk. {c.GRADE}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="px-3 text-slate-800">{c.HOMEROOM_TEACHER || '-'}</td>
+                    <td className="px-3 text-center font-mono font-bold text-slate-900 tabular-nums">
                       {countStudentsInClass(c.CLASS_ID)}
                     </td>
-                    <td className="px-4 py-3 text-xs font-semibold">
+                    <td className="px-3 text-xs font-semibold">
                       <span className={c.ACTIVE ? 'text-[#064e3b]' : 'text-slate-500'}>
                         {c.ACTIVE ? 'Aktif' : 'Nonaktif'}
                       </span>
                     </td>
                     {!isPublik && (
-                      <td className="px-4 py-3 text-right">
-                        <div className="inline-flex items-center gap-1.5">
+                      <td className="px-3 text-right">
+                        <div className="inline-flex items-center gap-1">
                           <button
                             type="button"
                             onClick={() => handleExportClassStudents(c)}
                             title={`Ekspor data siswa kelas ${c.CLASS_NAME}`}
                             aria-label={`Ekspor data siswa kelas ${c.CLASS_NAME}`}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1 text-xs font-semibold text-slate-800 hover:bg-[#f6f2e8]"
+                            className="rounded-lg border border-[#d9ceb4] bg-white p-1.5 text-slate-800 hover:bg-[#f6f2e8]"
                           >
-                            <ExcelIcon className="h-4 w-4" />
-                            <span>Ekspor Siswa</span>
+                            <ExcelIcon className="h-3.5 w-3.5" />
                           </button>
                           {canEdit && (
                             <>
                               <button
                                 type="button"
                                 onClick={() => openEdit(c)}
-                                className="rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1 text-xs font-semibold text-[#064e3b] hover:bg-emerald-50"
+                                title={`Edit kelas ${c.CLASS_NAME}`}
+                                aria-label={`Edit kelas ${c.CLASS_NAME}`}
+                                className="rounded-lg border border-[#d9ceb4] bg-white p-1.5 text-[#064e3b] hover:bg-emerald-50"
                               >
-                                Edit
+                                <Pencil className="h-3.5 w-3.5" />
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setDeleteTarget(c)}
+                                title={`Hapus kelas ${c.CLASS_NAME}`}
+                                aria-label={`Hapus kelas ${c.CLASS_NAME}`}
                                 className="rounded-lg border border-red-200 bg-white p-1.5 text-red-700 hover:bg-red-50"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
@@ -407,14 +420,55 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Nama Wali Kelas
-                </label>
-                <input
-                  value={form.HOMEROOM_TEACHER}
-                  onChange={(e) => setForm({ ...form, HOMEROOM_TEACHER: e.target.value })}
-                  className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900"
-                />
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Nama Wali Kelas (dari Data Guru)
+                  </label>
+                  {teacherOptions.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setManualHomeroomMode((m) => !m)}
+                      className="text-xs font-semibold text-[#064e3b] hover:underline"
+                    >
+                      {manualHomeroomMode ? 'Pilih dari Data Guru' : 'Input manual'}
+                    </button>
+                  )}
+                </div>
+                {teacherOptions.length > 0 && !manualHomeroomMode ? (
+                  <select
+                    value={form.HOMEROOM_TEACHER}
+                    onChange={(e) => setForm({ ...form, HOMEROOM_TEACHER: e.target.value })}
+                    className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900"
+                  >
+                    <option value="">-- Pilih Wali Kelas --</option>
+                    {form.HOMEROOM_TEACHER &&
+                      !teacherOptions.some((t) => t.displayName === form.HOMEROOM_TEACHER) && (
+                        <option value={form.HOMEROOM_TEACHER}>
+                          {form.HOMEROOM_TEACHER} (Data lama)
+                        </option>
+                      )}
+                    {teacherOptions.map((t) => (
+                      <option key={t.id} value={t.displayName}>
+                        {t.displayName}
+                        {t.nip ? ` · ${t.nip}` : ''}
+                        {!t.active ? ' (Nonaktif)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <div className="space-y-1">
+                    <input
+                      value={form.HOMEROOM_TEACHER}
+                      onChange={(e) => setForm({ ...form, HOMEROOM_TEACHER: e.target.value })}
+                      placeholder={
+                        teacherOptions.length === 0
+                          ? 'Belum ada Data Guru (isi manual atau tambahkan di menu Data Guru)'
+                          : 'Masukkan nama wali kelas'
+                      }
+                      className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900"
+                    />
+                  </div>
+                )}
               </div>
               <label className="flex items-center gap-2 text-sm text-slate-800">
                 <input
@@ -450,7 +504,7 @@ export const ClassesPage: React.FC<ClassesPageProps> = ({
       {/* Clone Modal */}
       {cloneModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] p-6 shadow-2xl">
+          <div className="w-full max-w-lg rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] p-6 shadow-2xl">
             <h3 className="text-base font-bold text-slate-900">
               Salin Kelas ke {workingYear}
             </h3>

@@ -10,10 +10,12 @@ import {
   deleteExtracurricularInFirestore,
   deleteStudentInFirestore,
   deleteSubjectInFirestore,
+  deleteTeacherInFirestore,
   deleteUserInFirestore,
   fetchBootstrapFromFirestore,
   generateReportsInFirestore,
   importStudentsInFirestore,
+  importTeachersInFirestore,
   importWorkbookToFirestore,
   previewSheetsViaProxy,
   processPromotionsInFirestore,
@@ -27,6 +29,7 @@ import {
   saveScoresMatrixInFirestore,
   saveStudentInFirestore,
   saveSubjectInFirestore,
+  saveTeacherInFirestore,
   saveUserInFirestore,
   setupNewSchoolInFirestore,
   syncDisconnectInFirestore,
@@ -160,6 +163,19 @@ export function extractReadableErrorMessage(
   return fallback;
 }
 
+export function isFirestoreQuotaExceededError(input: unknown): boolean {
+  const text = extractReadableErrorMessage(input, '').toLowerCase();
+  const raw = (input instanceof Error ? input.message : String(input || '')).toLowerCase();
+  const combined = `${text} ${raw}`;
+  return (
+    combined.includes('quota limit exceeded') ||
+    combined.includes('quota exceeded') ||
+    combined.includes('free daily read units') ||
+    combined.includes('free daily write units') ||
+    combined.includes('resource-exhausted')
+  );
+}
+
 export class ApiError extends Error {
   status: number;
   constructor(message: string, status: number) {
@@ -254,6 +270,16 @@ export async function apiFetch<T = unknown>(
   if (path.startsWith('/api/classes/') && method === 'DELETE') {
     const id = decodeURIComponent(path.slice('/api/classes/'.length));
     return (await deleteClassInFirestore(id)) as T;
+  }
+  if (path === '/api/teachers' && method === 'POST') {
+    return (await saveTeacherInFirestore(body as Parameters<typeof saveTeacherInFirestore>[0])) as T;
+  }
+  if (path === '/api/teachers/import' && method === 'POST') {
+    return (await importTeachersInFirestore(body as Parameters<typeof importTeachersInFirestore>[0])) as T;
+  }
+  if (path.startsWith('/api/teachers/') && method === 'DELETE') {
+    const id = decodeURIComponent(path.slice('/api/teachers/'.length));
+    return (await deleteTeacherInFirestore(id)) as T;
   }
   if (path === '/api/subjects' && method === 'POST') {
     return (await saveSubjectInFirestore(body as Parameters<typeof saveSubjectInFirestore>[0])) as T;

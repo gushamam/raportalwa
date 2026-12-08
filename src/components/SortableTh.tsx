@@ -90,11 +90,11 @@ export function SortableTh<K extends string = string>({
           }`}
         >
           {direction === 'asc' ? (
-            <ArrowUp className="w-3.5 h-3.5" />
+            <ArrowUp className="h-4 w-4" />
           ) : direction === 'desc' ? (
-            <ArrowDown className="w-3.5 h-3.5" />
+            <ArrowDown className="h-4 w-4" />
           ) : (
-            <ArrowUpDown className="w-3 h-3" />
+            <ArrowUpDown className="h-4 w-4" />
           )}
         </button>
       </div>

@@ -1382,7 +1382,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                     disabled={isArchiveYear}
                     onPaste={handleScoreQuickPaste}
                     placeholder={isArchiveYear ? 'Mode Arsip' : 'Tempel (Ctrl+V)...'}
-                    className="w-36 cursor-text rounded-lg border border-dashed border-[#064e3b]/60 bg-emerald-50/40 px-2.5 py-1 text-xs font-medium text-slate-700 placeholder:text-slate-500 focus:border-[#064e3b] focus:bg-white focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                    className="w-44 cursor-text rounded-lg border border-dashed border-[#064e3b]/60 bg-emerald-50/40 px-2.5 py-1 text-xs font-medium text-slate-700 placeholder:text-slate-500 focus:border-[#064e3b] focus:bg-white focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                   />
                 </>
               ) : (
@@ -1392,7 +1392,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                     disabled={isArchiveYear}
                     onChange={(e) => setMatrixQuickPasteStartCol(Number(e.target.value))}
                     aria-label="Mapel awal tempel nilai"
-                    className="max-w-[180px] rounded-lg border border-[#d9ceb4] bg-[#fdfaf3] px-2 py-1 text-xs font-semibold text-slate-800 disabled:opacity-50"
+                    className="max-w-[240px] rounded-lg border border-[#d9ceb4] bg-[#fdfaf3] px-2 py-1 text-xs font-semibold text-slate-800 disabled:opacity-50"
                   >
                     {filteredSubjects.map((sub, idx) => (
                       <option key={sub.SUBJECT_ID} value={idx}>
@@ -1407,7 +1407,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                     disabled={isArchiveYear}
                     onPaste={handleMatrixQuickPaste}
                     placeholder={isArchiveYear ? 'Mode Arsip' : 'Tempel (Ctrl+V)...'}
-                    className="w-36 cursor-text rounded-lg border border-dashed border-[#064e3b]/60 bg-emerald-50/40 px-2.5 py-1 text-xs font-medium text-slate-700 placeholder:text-slate-500 focus:border-[#064e3b] focus:bg-white focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                    className="w-44 cursor-text rounded-lg border border-dashed border-[#064e3b]/60 bg-emerald-50/40 px-2.5 py-1 text-xs font-medium text-slate-700 placeholder:text-slate-500 focus:border-[#064e3b] focus:bg-white focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                   />
                 </>
               )}
@@ -1544,7 +1544,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                                     }));
                                   }
                                 }}
-                                className={`w-full min-w-[78px] rounded-lg border px-2.5 py-1.5 text-center font-mono text-sm focus:outline-none ${
+                                className={`w-full min-w-[92px] rounded-lg border px-2.5 py-1.5 text-center font-mono text-sm focus:outline-none ${
                                   isSkors
                                     ? 'cursor-not-allowed border-yellow-400/60 bg-yellow-500/10 font-semibold text-yellow-600 dark:text-yellow-400'
                                     : 'border-[#d9ceb4] bg-white text-slate-900 focus:border-[#064e3b] disabled:bg-slate-100 disabled:text-slate-600'
@@ -1579,7 +1579,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                   className="sticky top-0 z-20 bg-[#064e3b] text-white select-text selection:bg-[#fde047] selection:text-[#064e3b]"
                 >
                   <tr className="border-b border-[#042f24] bg-[#064e3b] text-xs font-semibold text-white">
-                    <th className="sticky left-0 z-30 w-12 min-w-[3rem] bg-[#064e3b] px-2 py-2.5 text-center text-white select-text">
+                    <th className="sticky left-0 z-30 w-14 min-w-[3.5rem] bg-[#064e3b] px-2 py-2.5 text-center text-white select-text">
                       No
                     </th>
                     <SortableTh
@@ -1587,14 +1587,14 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                       sortKey="nis"
                       sort={matrixSort}
                       onSort={(k, d) => setMatrixSort((p) => toggleSort(p, k, d))}
-                      className="sticky left-12 z-30 w-28 min-w-[7rem] bg-[#064e3b] px-3 py-2.5"
+                      className="sticky left-14 z-30 w-32 min-w-[8rem] bg-[#064e3b] px-3 py-2.5"
                     />
                     <SortableTh
                       label="Nama"
                       sortKey="name"
                       sort={matrixSort}
                       onSort={(k, d) => setMatrixSort((p) => toggleSort(p, k, d))}
-                      className="sticky left-40 z-30 min-w-[200px] border-r border-emerald-700/80 bg-[#064e3b] px-3 py-2.5"
+                      className="sticky left-[11.5rem] z-30 min-w-[230px] border-r border-emerald-700/80 bg-[#064e3b] px-3 py-2.5"
                     />
                     {filteredSubjects.map((sub) => (
                       <SortableTh
@@ -1676,13 +1676,13 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                           key={stu.STUDENT_ID}
                           className={`group ${isSkors ? 'bg-yellow-500/10 hover:bg-yellow-500/15' : 'hover:bg-[#f6f2e8]/60'}`}
                         >
-                          <td className={`sticky left-0 z-10 w-12 min-w-[3rem] bg-[#fdfaf3] px-2 py-2 text-center font-mono text-xs group-hover:bg-[#f6f2e8] ${isSkors ? skorsTextClass : 'text-slate-600'}`}>
+                          <td className={`sticky left-0 z-10 w-14 min-w-[3.5rem] bg-[#fdfaf3] px-2 py-2 text-center font-mono text-xs group-hover:bg-[#f6f2e8] ${isSkors ? skorsTextClass : 'text-slate-600'}`}>
                             {rowIdx + 1}
                           </td>
-                          <td className={`sticky left-12 z-10 w-28 min-w-[7rem] bg-[#fdfaf3] px-3 py-2 font-mono text-xs group-hover:bg-[#f6f2e8] ${isSkors ? skorsTextClass : 'text-slate-700'}`}>
+                          <td className={`sticky left-14 z-10 w-32 min-w-[8rem] bg-[#fdfaf3] px-3 py-2 font-mono text-xs group-hover:bg-[#f6f2e8] ${isSkors ? skorsTextClass : 'text-slate-700'}`}>
                             {stu.NIS}
                           </td>
-                          <td className={`sticky left-40 z-10 min-w-[200px] border-r border-[#e6dcc6] bg-[#fdfaf3] px-3 py-2 font-semibold group-hover:bg-[#f6f2e8] ${isSkors ? skorsTextClass : 'text-slate-900'}`}>
+                          <td className={`sticky left-[11.5rem] z-10 min-w-[230px] border-r border-[#e6dcc6] bg-[#fdfaf3] px-3 py-2 font-semibold group-hover:bg-[#f6f2e8] ${isSkors ? skorsTextClass : 'text-slate-900'}`}>
                             <span>{stu.NAME}</span>
                             {isSkors && (
                               <span className="ml-1.5 rounded bg-yellow-500/20 px-1.5 py-0.5 text-[10px] font-bold text-yellow-700 dark:text-yellow-400">
@@ -1732,7 +1732,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                                       }));
                                     }
                                   }}
-                                  className={`w-full min-w-[64px] rounded-lg border px-1.5 py-1.5 text-center font-mono text-sm focus:outline-none ${
+                                  className={`w-full min-w-[76px] rounded-lg border px-1.5 py-1.5 text-center font-mono text-sm focus:outline-none ${
                                     isSkors
                                       ? 'cursor-not-allowed border-yellow-400/60 bg-yellow-500/10 font-semibold text-yellow-600 dark:text-yellow-400'
                                       : isLowScore
@@ -1775,8 +1775,8 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                   <tfoot>
                     <tr className="border-t-2 border-[#d9ceb4] bg-[#f6f2e8] text-xs font-bold text-slate-800">
                       <td className="sticky left-0 z-10 bg-[#f6f2e8] px-2 py-2.5"></td>
-                      <td className="sticky left-12 z-10 bg-[#f6f2e8] px-3 py-2.5"></td>
-                      <td className="sticky left-40 z-10 border-r border-[#e6dcc6] bg-[#f6f2e8] px-3 py-2.5 text-slate-900">
+                      <td className="sticky left-14 z-10 bg-[#f6f2e8] px-3 py-2.5"></td>
+                      <td className="sticky left-[11.5rem] z-10 border-r border-[#e6dcc6] bg-[#f6f2e8] px-3 py-2.5 text-slate-900">
                         Rata² Mapel
                       </td>
                       {filteredSubjects.map((sub) => {
@@ -1991,7 +1991,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                 disabled={isArchiveYear}
                 onPaste={handleNotesQuickPaste}
                 placeholder={isArchiveYear ? 'Mode Arsip' : 'Tempel (Ctrl+V)...'}
-                className="w-36 cursor-text rounded-lg border border-dashed border-[#064e3b]/60 bg-emerald-50/40 px-2.5 py-1 text-xs font-medium text-slate-700 placeholder:text-slate-500 focus:border-[#064e3b] focus:bg-white focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                className="w-44 cursor-text rounded-lg border border-dashed border-[#064e3b]/60 bg-emerald-50/40 px-2.5 py-1 text-xs font-medium text-slate-700 placeholder:text-slate-500 focus:border-[#064e3b] focus:bg-white focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
               />
             </div>
 
@@ -2019,7 +2019,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                     onSort={(k, d) => setNotesSort((p) => toggleSort(p, k, d))}
                     defaultDir="desc"
                     align="center"
-                    className="w-16 px-2 py-2.5 text-center"
+                    className="w-20 px-2 py-2.5 text-center"
                   />
                   <SortableTh
                     label="Izin"
@@ -2028,7 +2028,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                     onSort={(k, d) => setNotesSort((p) => toggleSort(p, k, d))}
                     defaultDir="desc"
                     align="center"
-                    className="w-16 px-2 py-2.5 text-center"
+                    className="w-20 px-2 py-2.5 text-center"
                   />
                   <SortableTh
                     label="Alpha"
@@ -2037,7 +2037,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                     onSort={(k, d) => setNotesSort((p) => toggleSort(p, k, d))}
                     defaultDir="desc"
                     align="center"
-                    className="w-16 px-2 py-2.5 text-center"
+                    className="w-20 px-2 py-2.5 text-center"
                   />
                   <SortableTh
                     label="السلوك (Suluk)"
@@ -2045,7 +2045,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                     sort={notesSort}
                     onSort={(k, d) => setNotesSort((p) => toggleSort(p, k, d))}
                     align="center"
-                    className="w-32 px-2 py-2.5 text-center"
+                    className="w-40 px-2 py-2.5 text-center"
                   />
                   <SortableTh
                     label="النظافة (Nadhafah)"
@@ -2053,7 +2053,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                     sort={notesSort}
                     onSort={(k, d) => setNotesSort((p) => toggleSort(p, k, d))}
                     align="center"
-                    className="w-32 px-2 py-2.5 text-center"
+                    className="w-40 px-2 py-2.5 text-center"
                   />
                   <SortableTh
                     label="المواظبة (Muwazhabah)"
@@ -2061,7 +2061,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                     sort={notesSort}
                     onSort={(k, d) => setNotesSort((p) => toggleSort(p, k, d))}
                     align="center"
-                    className="w-32 px-2 py-2.5 text-center"
+                    className="w-40 px-2 py-2.5 text-center"
                   />
                   <SortableTh
                     label="Catatan Wali Kelas"

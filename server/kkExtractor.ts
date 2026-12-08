@@ -1,5 +1,10 @@
+import { createHash } from 'node:crypto';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import type { KkExtractedData, KkFamilyMember } from '../src/types.ts';
+
+const KK_CACHE_TTL_MS = 30 * 60 * 1000;
+const kkResultCache = new Map<string, { data: KkExtractedData; expiresAt: number }>();
+const kkInFlightMap = new Map<string, Promise<KkExtractedData>>();
 
 const ALLOWED_KK_MIMES = new Set([
   'image/jpeg',
@@ -372,6 +377,7 @@ interface ParsedGeminiError {
   code?: number;
   status?: string;
   message: string;
+  retryDelayMs?: number;
 }
 
 function parseGeminiApiError(err: unknown): ParsedGeminiError {
@@ -420,7 +426,26 @@ function parseGeminiApiError(err: unknown): ParsedGeminiError {
       ? inner.message.trim()
       : rawMessage.trim() || 'Gagal membaca dokumen Kartu Keluarga.';
 
-  return { code, status, message: upstreamMessage };
+  let retryDelayMs: number | undefined;
+  const details = inner && Array.isArray(inner.details) ? inner.details : [];
+  for (const d of details) {
+    if (d && typeof d === 'object' && 'retryDelay' in d) {
+      const rawDelay = String((d as { retryDelay?: unknown }).retryDelay || '');
+      const match = rawDelay.match(/^(\d+(?:\.\d+)?)s$/i);
+      if (match) {
+        retryDelayMs = Math.ceil(Number(match[1]) * 1000);
+        break;
+      }
+    }
+  }
+  if (!retryDelayMs) {
+    const msgDelayMatch = upstreamMessage.match(/retry(?:\s+in)?\s+(\d+(?:\.\d+)?)s/i);
+    if (msgDelayMatch) {
+      retryDelayMs = Math.ceil(Number(msgDelayMatch[1]) * 1000);
+    }
+  }
+
+  return { code, status, message: upstreamMessage, retryDelayMs };
 }
 
 function formatFriendlyKkError(parsed: ParsedGeminiError): { message: string; statusCode: number } {
@@ -520,72 +545,122 @@ export async function extractKartuKeluargaFromBase64(params: {
     throw err;
   }
 
-  const ai = new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: {
-        'User-Agent': 'aistudio-build',
-      },
-    },
-  });
+  const cacheKey = createHash('sha256')
+    .update(`${normalizedMime}:${cleanBase64}`)
+    .digest('hex');
 
-  const filePart = {
-    inlineData: {
-      mimeType: normalizedMime,
-      data: cleanBase64,
-    },
-  };
-  const textPart = {
-    text: 'Ekstrak seluruh informasi Kartu Keluarga ini ke dalam JSON terstruktur sesuai aturan. Gabungkan tabel atas dan tabel bawah berdasarkan nomor urut yang sama, format semua tanggal lahir menjadi DD/MM/YYYY, rapikan dengan Proper Case, dan isi "" untuk kolom yang buram, terpotong, kosong, atau bertanda "-".',
-  };
-
-  let lastError: unknown;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-      const response = await ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
-        contents: { parts: [filePart, textPart] },
-        config: {
-          systemInstruction: KK_SYSTEM_INSTRUCTION,
-          responseMimeType: 'application/json',
-          responseSchema: KK_RESPONSE_SCHEMA,
-          thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM },
-        },
-      });
-
-      const rawText = (response.text ?? '')
-        .trim()
-        .replace(/^```(?:json)?\s*/i, '')
-        .replace(/\s*```$/i, '')
-        .trim();
-      if (!rawText) {
-        throw new Error('Model tidak mengembalikan hasil ekstraksi dari dokumen.');
-      }
-
-      const parsed = JSON.parse(rawText) as Partial<KkExtractedData>;
-      return normalizeExtractedKk(parsed);
-    } catch (err) {
-      lastError = err;
-      const parsedErr = parseGeminiApiError(err);
-      const isTransient =
-        parsedErr.code === 429 ||
-        parsedErr.code === 500 ||
-        parsedErr.code === 503 ||
-        parsedErr.code === 504 ||
-        /429|500|502|503|504|unavailable|resource_exhausted|deadline_exceeded|internal|timeout|temporarily|fetch failed|econnreset/i.test(
-          `${parsedErr.status || ''} ${parsedErr.message}`
-        );
-      if (attempt < 2 && isTransient) {
-        await new Promise((r) => setTimeout(r, 1100 * (attempt + 1)));
-        continue;
-      }
-      break;
-    }
+  const cached = kkResultCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.data;
+  }
+  if (cached) {
+    kkResultCache.delete(cacheKey);
   }
 
-  const parsedErr = parseGeminiApiError(lastError);
-  const friendly = formatFriendlyKkError(parsedErr);
-  const finalErr = new Error(friendly.message);
-  (finalErr as Error & { statusCode?: number }).statusCode = friendly.statusCode;
-  throw finalErr;
+  const existingInFlight = kkInFlightMap.get(cacheKey);
+  if (existingInFlight) {
+    return existingInFlight;
+  }
+
+  const runExtraction = async (): Promise<KkExtractedData> => {
+    const ai = new GoogleGenAI({
+      apiKey,
+      httpOptions: {
+        headers: {
+          'User-Agent': 'aistudio-build',
+        },
+      },
+    });
+
+    const filePart = {
+      inlineData: {
+        mimeType: normalizedMime,
+        data: cleanBase64,
+      },
+    };
+    const textPart = {
+      text: 'Ekstrak seluruh informasi Kartu Keluarga ini ke dalam JSON terstruktur sesuai aturan. Gabungkan tabel atas dan tabel bawah berdasarkan nomor urut yang sama, format semua tanggal lahir menjadi DD/MM/YYYY, rapikan dengan Proper Case, dan isi "" untuk kolom yang buram, terpotong, kosong, atau bertanda "-".',
+    };
+
+    const attempts: Array<{ model: string; thinkingLevel: ThinkingLevel }> = [
+      { model: 'gemini-4-hydrogen', thinkingLevel: ThinkingLevel.LOW },
+      { model: 'gemini-3.1-flash-lite', thinkingLevel: ThinkingLevel.LOW },
+      { model: 'gemini-3.1-flash-lite', thinkingLevel: ThinkingLevel.MINIMAL },
+    ];
+
+    let lastError: unknown;
+    for (let i = 0; i < attempts.length; i++) {
+      const { model, thinkingLevel } = attempts[i];
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents: { parts: [filePart, textPart] },
+          config: {
+            systemInstruction: KK_SYSTEM_INSTRUCTION,
+            responseMimeType: 'application/json',
+            responseSchema: KK_RESPONSE_SCHEMA,
+            thinkingConfig: { thinkingLevel },
+          },
+        });
+
+        const rawText = (response.text ?? '')
+          .trim()
+          .replace(/^```(?:json)?\s*/i, '')
+          .replace(/\s*```$/i, '')
+          .trim();
+        if (!rawText) {
+          throw new Error('Model tidak mengembalikan hasil ekstraksi dari dokumen.');
+        }
+
+        const parsed = JSON.parse(rawText) as Partial<KkExtractedData>;
+        const normalized = normalizeExtractedKk(parsed);
+
+        if (kkResultCache.size >= 25) {
+          const oldestKey = kkResultCache.keys().next().value;
+          if (oldestKey) kkResultCache.delete(oldestKey);
+        }
+        kkResultCache.set(cacheKey, {
+          data: normalized,
+          expiresAt: Date.now() + KK_CACHE_TTL_MS,
+        });
+
+        return normalized;
+      } catch (err) {
+        lastError = err;
+        const parsedErr = parseGeminiApiError(err);
+        console.warn(
+          `[kkExtractor] Attempt ${i + 1} (${model}) failed: code=${parsedErr.code ?? 'n/a'} status=${parsedErr.status ?? 'n/a'} msg=${parsedErr.message}`
+        );
+        const isTransient =
+          parsedErr.code === 429 ||
+          parsedErr.code === 500 ||
+          parsedErr.code === 503 ||
+          parsedErr.code === 504 ||
+          /429|500|502|503|504|unavailable|resource_exhausted|deadline_exceeded|internal|timeout|temporarily|fetch failed|econnreset/i.test(
+            `${parsedErr.status || ''} ${parsedErr.message}`
+          );
+        if (i < attempts.length - 1 && isTransient) {
+          const waitMs = Math.min(
+            Math.max(parsedErr.retryDelayMs ?? 1200 * (i + 1), 800),
+            6500
+          );
+          await new Promise((r) => setTimeout(r, waitMs));
+          continue;
+        }
+        break;
+      }
+    }
+
+    const parsedErr = parseGeminiApiError(lastError);
+    const friendly = formatFriendlyKkError(parsedErr);
+    const finalErr = new Error(friendly.message);
+    (finalErr as Error & { statusCode?: number }).statusCode = friendly.statusCode;
+    throw finalErr;
+  };
+
+  const promise = runExtraction().finally(() => {
+    kkInFlightMap.delete(cacheKey);
+  });
+  kkInFlightMap.set(cacheKey, promise);
+  return promise;
 }

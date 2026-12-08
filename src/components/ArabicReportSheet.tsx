@@ -14,7 +14,12 @@ import {
   toArabicDigits,
 } from '../utils/arabic';
 import { formatDateDDMMYYYY } from '../utils/date';
-import { applyScoreRounding, formatScoreNumber } from '../utils/score';
+import {
+  applyScoreRounding,
+  convertGradeCategoriesForScale,
+  convertScore,
+  formatScoreNumber,
+} from '../utils/score';
 import { resolveStudentsForYear } from '../utils/students';
 
 interface ArabicReportSheetProps {
@@ -26,6 +31,7 @@ interface ArabicReportSheetProps {
   classSize: number;
   hideEmptySubjects?: boolean;
   thirdSignatureMode?: ReportThirdSignatureMode;
+  converted?: boolean;
 }
 
 function formatTahfidzTypeArabic(raw: string | undefined): string {
@@ -45,6 +51,7 @@ export const ArabicReportSheet: React.FC<ArabicReportSheetProps> = ({
   classSize,
   hideEmptySubjects = false,
   thirdSignatureMode,
+  converted = false,
 }) => {
   const activeThirdSignatureMode: ReportThirdSignatureMode =
     thirdSignatureMode || db.SETTINGS.REPORT_SIGNATURE_OPTION || 'WALI_KELAS';
@@ -56,6 +63,8 @@ export const ArabicReportSheet: React.FC<ArabicReportSheetProps> = ({
     '-';
   const isFemale = student.GENDER === 'P';
   const roundingMode = db.SETTINGS.SCORE_ROUNDING || 'DECIMAL';
+  const scoreRoundingMode = converted ? ('ROUND' as const) : roundingMode;
+  const convertedConfig = { ...db.SETTINGS, SCORE_ROUNDING: 'ROUND' as const };
 
   const scoreMap = new Map(
     db.SCORES.filter(
@@ -109,9 +118,12 @@ export const ArabicReportSheet: React.FC<ArabicReportSheetProps> = ({
         ? activeClassStudentIds.has(sc.STUDENT_ID)
         : sc.CLASS_ID === schoolClass.CLASS_ID;
     if (!belongsToClass) return;
+    const scoreVal = converted
+      ? convertScore(sc.FINAL_SCORE, convertedConfig)
+      : sc.FINAL_SCORE;
     const prev = classSubjectStats.get(sc.SUBJECT_ID) || { sum: 0, count: 0 };
     classSubjectStats.set(sc.SUBJECT_ID, {
-      sum: prev.sum + sc.FINAL_SCORE,
+      sum: prev.sum + scoreVal,
       count: prev.count + 1,
     });
   });
@@ -121,7 +133,7 @@ export const ArabicReportSheet: React.FC<ArabicReportSheetProps> = ({
     if (stat.count > 0) {
       classAverageBySubject.set(
         subjectId,
-        applyScoreRounding(stat.sum / stat.count, roundingMode)
+        applyScoreRounding(stat.sum / stat.count, scoreRoundingMode)
       );
     }
   });
@@ -157,22 +169,42 @@ export const ArabicReportSheet: React.FC<ArabicReportSheetProps> = ({
   );
 
   const scoredValues = subjects
-    .map((sub) => scoreMap.get(sub.SUBJECT_ID)?.FINAL_SCORE ?? null)
+    .map((sub) => {
+      const fin = scoreMap.get(sub.SUBJECT_ID)?.FINAL_SCORE ?? null;
+      if (fin === null) return null;
+      return converted ? convertScore(fin, convertedConfig) : fin;
+    })
     .filter((v): v is number => v !== null);
   const computedTotal = applyScoreRounding(
     scoredValues.reduce((acc, v) => acc + v, 0),
-    roundingMode
+    scoreRoundingMode
   );
   const computedAvg =
     scoredValues.length > 0
-      ? applyScoreRounding(computedTotal / scoredValues.length, roundingMode)
+      ? applyScoreRounding(computedTotal / scoredValues.length, scoreRoundingMode)
       : 0;
 
-  const totalScore = recap?.TOTAL_SCORE ?? computedTotal;
-  const averageScore = recap?.AVERAGE_SCORE ?? computedAvg;
+  const totalScore = converted ? computedTotal : (recap?.TOTAL_SCORE ?? computedTotal);
+  const averageScore = converted ? computedAvg : (recap?.AVERAGE_SCORE ?? computedAvg);
   const rank = recap?.RANK ?? 0;
-  const predicateCat = getGradeCategory(averageScore, db.SETTINGS.GRADE_CATEGORIES, student.GENDER);
-  const predicateArab = recap?.PREDICATE || predicateCat?.labelArab || '-';
+
+  const targetMax = Number(db.SETTINGS.CONVERSION_TARGET_MAX ?? 95);
+  const gradeCatsMax = Math.max(
+    0,
+    ...(db.SETTINGS.GRADE_CATEGORIES || []).map((c) => Number(c.max) || 0)
+  );
+  const effectiveGradeCategories = converted
+    ? targetMax > 10 && gradeCatsMax <= 10
+      ? convertGradeCategoriesForScale(db.SETTINGS.GRADE_CATEGORIES, 'PULUHAN')
+      : targetMax <= 10 && gradeCatsMax > 10
+        ? convertGradeCategoriesForScale(db.SETTINGS.GRADE_CATEGORIES, 'SATUAN')
+        : db.SETTINGS.GRADE_CATEGORIES
+    : db.SETTINGS.GRADE_CATEGORIES;
+
+  const predicateCat = getGradeCategory(averageScore, effectiveGradeCategories, student.GENDER);
+  const predicateArab = converted
+    ? predicateCat?.labelArab || '-'
+    : recap?.PREDICATE || predicateCat?.labelArab || '-';
 
   const tahfidzScore = note?.TAHFIDZ_SCORE ?? null;
   const tahfidzWords =
@@ -340,7 +372,11 @@ export const ArabicReportSheet: React.FC<ArabicReportSheetProps> = ({
                       );
                     }
                     const sc = scoreMap.get(sub.SUBJECT_ID);
-                    const fin = sc?.FINAL_SCORE ?? null;
+                    const rawFin = sc?.FINAL_SCORE ?? null;
+                    const fin =
+                      rawFin !== null && converted
+                        ? convertScore(rawFin, convertedConfig)
+                        : rawFin;
                     const classAvg = classAverageBySubject.get(sub.SUBJECT_ID);
                     return (
                       <tr key={sub.SUBJECT_ID}>
@@ -352,12 +388,12 @@ export const ArabicReportSheet: React.FC<ArabicReportSheetProps> = ({
                         </td>
                         <td className={`whitespace-nowrap border border-black px-1.5 ${cellPad} text-center font-bold`}>
                           {classAvg !== undefined
-                            ? toArabicDigits(formatScoreNumber(classAvg, roundingMode))
+                            ? toArabicDigits(formatScoreNumber(classAvg, scoreRoundingMode))
                             : '-'}
                         </td>
                         <td className={`whitespace-nowrap border border-black px-1.5 ${cellPad} text-center font-bold`}>
                           {fin !== null
-                            ? toArabicDigits(formatScoreNumber(fin, roundingMode))
+                            ? toArabicDigits(formatScoreNumber(fin, scoreRoundingMode))
                             : '-'}
                         </td>
                         <td
@@ -366,7 +402,7 @@ export const ArabicReportSheet: React.FC<ArabicReportSheetProps> = ({
                           }`}
                         >
                           {fin !== null
-                            ? numberToArabicWords(applyScoreRounding(fin, roundingMode))
+                            ? numberToArabicWords(applyScoreRounding(fin, scoreRoundingMode))
                             : '-'}
                         </td>
                       </tr>
@@ -388,13 +424,13 @@ export const ArabicReportSheet: React.FC<ArabicReportSheetProps> = ({
                   المجموع
                 </td>
                 <td className="w-[10%] border border-black px-2 py-1 text-center text-[15px] font-bold">
-                  {toArabicDigits(formatScoreNumber(totalScore, roundingMode))}
+                  {toArabicDigits(formatScoreNumber(totalScore, scoreRoundingMode))}
                 </td>
                 <td className="w-[10%] border border-black bg-neutral-100 px-2 py-1 font-bold">
                   المعدل
                 </td>
                 <td className="w-[10%] border border-black px-2 py-1 text-center text-[15px] font-bold">
-                  {toArabicDigits(formatScoreNumber(averageScore, roundingMode))}
+                  {toArabicDigits(formatScoreNumber(averageScore, scoreRoundingMode))}
                 </td>
                 <td className="w-[11%] border border-black bg-neutral-100 px-2 py-1 font-bold">
                   الترتيب
@@ -584,7 +620,19 @@ export const ArabicReportSheet: React.FC<ArabicReportSheetProps> = ({
 
           <div>
             <p className="relative z-10 text-[14.5px] font-bold">مدير المعادلة</p>
-            <div className={`my-0.5 ${isDense ? 'h-[64px]' : 'h-[76px]'}`} />
+            <div
+              className={`relative z-0 my-0.5 flex items-center justify-center overflow-hidden py-1 ${
+                isDense ? 'h-[64px]' : 'h-[76px]'
+              }`}
+            >
+              {db.SETTINGS.PRINCIPAL_SIGNATURE && (
+                <img
+                  src={db.SETTINGS.PRINCIPAL_SIGNATURE}
+                  alt="Tanda tangan Kepala Muadalah"
+                  className="max-h-full max-w-[155px] object-contain mix-blend-multiply"
+                />
+              )}
+            </div>
             <p dir="ltr" className="relative z-10 font-sans text-[12.5px] font-bold underline">
               {db.SETTINGS.PRINCIPAL_NAME}
             </p>

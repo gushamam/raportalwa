@@ -596,7 +596,19 @@ export const IndonesianReportSheet: React.FC<IndonesianReportSheetProps> = ({
 
           <div>
             <p className="relative z-10 text-[12.5px] font-bold">Kepala Muadalah</p>
-            <div className={`my-0.5 ${isDense ? 'h-[64px]' : 'h-[76px]'}`} />
+            <div
+              className={`relative z-0 my-0.5 flex items-center justify-center overflow-hidden py-1 ${
+                isDense ? 'h-[64px]' : 'h-[76px]'
+              }`}
+            >
+              {db.SETTINGS.PRINCIPAL_SIGNATURE && (
+                <img
+                  src={db.SETTINGS.PRINCIPAL_SIGNATURE}
+                  alt="Tanda tangan Kepala Muadalah"
+                  className="max-h-full max-w-[155px] object-contain mix-blend-multiply"
+                />
+              )}
+            </div>
             <p className="relative z-10 text-[12px] font-bold underline">{db.SETTINGS.PRINCIPAL_NAME}</p>
             {db.SETTINGS.PRINCIPAL_NIP && (
               <p className="relative z-10 text-[10.5px]">NIP. {db.SETTINGS.PRINCIPAL_NIP}</p>

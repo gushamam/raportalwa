@@ -68,6 +68,46 @@ function fileToBase64(file: File): Promise<string> {
   });
 }
 
+async function imageFileToBase64(file: File, maxBytes = 220000): Promise<string> {
+  const raw = await fileToBase64(file);
+  if (raw.length <= maxBytes) return raw;
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const maxDim = 640;
+      const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+      const w = Math.max(1, Math.round((img.width || 300) * scale));
+      const h = Math.max(1, Math.round((img.height || 150) * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        resolve(raw);
+        return;
+      }
+      ctx.drawImage(img, 0, 0, w, h);
+      const isPng = file.type === 'image/png' || raw.startsWith('data:image/png');
+      let out = isPng ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.85);
+      if (out.length > maxBytes) {
+        const canvasSmall = document.createElement('canvas');
+        canvasSmall.width = Math.max(1, Math.round(w * 0.65));
+        canvasSmall.height = Math.max(1, Math.round(h * 0.65));
+        const ctxSmall = canvasSmall.getContext('2d');
+        if (ctxSmall) {
+          ctxSmall.fillStyle = '#ffffff';
+          ctxSmall.fillRect(0, 0, canvasSmall.width, canvasSmall.height);
+          ctxSmall.drawImage(img, 0, 0, canvasSmall.width, canvasSmall.height);
+          out = canvasSmall.toDataURL('image/jpeg', 0.82);
+        }
+      }
+      resolve(out);
+    };
+    img.onerror = () => resolve(raw);
+    img.src = raw;
+  });
+}
+
 function downloadTextFile(filename: string, content: string) {
   const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
   const url = URL.createObjectURL(blob);
@@ -789,8 +829,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 accept="image/png,image/jpeg"
                 onChange={async (e) => {
                   const f = e.target.files?.[0];
+                  e.target.value = '';
                   if (!f) return;
-                  const b64 = await fileToBase64(f);
+                  const b64 = await imageFileToBase64(f);
                   setForm((p) => ({ ...p, SHEIKH_SIGNATURE: b64 }));
                 }}
                 className="text-xs text-slate-600 file:mr-2 file:rounded-lg file:border-0 file:bg-[#064e3b] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white"
@@ -811,6 +852,43 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-700">
+              Upload Tanda Tangan Kepala Muadalah (PNG/JPG)
+            </label>
+            <div className="flex items-center gap-3">
+              {form.PRINCIPAL_SIGNATURE && (
+                <div className="flex items-center gap-2 rounded-lg border border-[#d9ceb4] bg-white p-1.5">
+                  <img
+                    src={form.PRINCIPAL_SIGNATURE}
+                    alt="TTD Kepala Muadalah"
+                    className="h-10 max-w-[100px] object-contain"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setForm({ ...form, PRINCIPAL_SIGNATURE: '' })}
+                    className="text-red-600 hover:text-red-800"
+                    title="Hapus TTD"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              )}
+              <input
+                type="file"
+                accept="image/png,image/jpeg"
+                onChange={async (e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = '';
+                  if (!f) return;
+                  const b64 = await imageFileToBase64(f);
+                  setForm((p) => ({ ...p, PRINCIPAL_SIGNATURE: b64 }));
+                }}
+                className="text-xs text-slate-600 file:mr-2 file:rounded-lg file:border-0 file:bg-[#064e3b] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-slate-700">
               NIP Kepala Sekolah
             </label>
             <input
@@ -826,19 +904,30 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             </label>
             <div className="flex items-center gap-3">
               {form.LOGO_FILE_ID && (
-                <img
-                  src={form.LOGO_FILE_ID}
-                  alt="Logo"
-                  className="h-10 w-10 rounded border border-[#d9ceb4] object-contain"
-                />
+                <div className="flex items-center gap-2 rounded-lg border border-[#d9ceb4] bg-white p-1.5">
+                  <img
+                    src={form.LOGO_FILE_ID}
+                    alt="Logo"
+                    className="h-10 w-10 object-contain"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setForm({ ...form, LOGO_FILE_ID: '' })}
+                    className="text-red-600 hover:text-red-800"
+                    title="Hapus Logo"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
               )}
               <input
                 type="file"
                 accept="image/*"
                 onChange={async (e) => {
                   const f = e.target.files?.[0];
+                  e.target.value = '';
                   if (!f) return;
-                  const b64 = await fileToBase64(f);
+                  const b64 = await imageFileToBase64(f);
                   setForm((p) => ({ ...p, LOGO_FILE_ID: b64 }));
                 }}
                 className="text-xs text-slate-600 file:mr-2 file:rounded-lg file:border-0 file:bg-[#064e3b] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white"
@@ -882,10 +971,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   <table className="w-full text-left text-sm">
                     <thead className="sticky top-0 z-20 bg-[#064e3b] text-white">
                       <tr className="border-b border-[#042f24] bg-[#064e3b] text-xs font-semibold text-white">
-                        <th className="w-10 px-2.5 py-1.5 text-center">No</th>
+                        <th className="w-14 px-2.5 py-1.5 text-center">No</th>
                         <th className="px-2.5 py-1.5">Nama Kategori</th>
-                        <th className="w-32 px-2.5 py-1.5">Bobot (%)</th>
-                        <th className="w-24 px-2.5 py-1.5 text-right">Aksi</th>
+                        <th className="w-40 px-2.5 py-1.5">Bobot (%)</th>
+                        <th className="w-32 px-2.5 py-1.5 text-right">Aksi</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#e6dcc6]/70">
@@ -929,7 +1018,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                                       weight: Number(e.target.value),
                                     })
                                   }
-                                  className="w-20 rounded-lg border border-[#d9ceb4] bg-white px-2 py-1 font-mono text-xs font-semibold text-slate-900"
+                                  className="w-24 rounded-lg border border-[#d9ceb4] bg-white px-2 py-1 font-mono text-xs font-semibold text-slate-900"
                                 />
                                 <span className="font-mono text-xs font-semibold text-slate-500">
                                   %
@@ -1164,7 +1253,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                     value={sampleRawScore}
                     onChange={(e) => setSampleRawScore(e.target.value)}
                     aria-label="Coba Nilai Asli"
-                    className="w-20 rounded border border-[#d9ceb4] bg-white px-2 py-1 font-mono text-xs font-semibold text-slate-900"
+                    className="w-24 rounded border border-[#d9ceb4] bg-white px-2 py-1 font-mono text-xs font-semibold text-slate-900"
                   />
                   <span className="text-xs font-semibold text-slate-500">→</span>
                   <span className="rounded border border-emerald-300 bg-white px-2.5 py-1 font-mono text-xs font-bold text-[#064e3b] tabular-nums">
@@ -1218,7 +1307,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                         sort={gradeCatSort}
                         onSort={handleSortGradeCategories}
                         defaultDir="desc"
-                        className="w-24 px-2.5 py-1.5"
+                        className="w-28 px-2.5 py-1.5"
                       />
                       <SortableTh
                         label="Nilai Max"
@@ -1226,7 +1315,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                         sort={gradeCatSort}
                         onSort={handleSortGradeCategories}
                         defaultDir="desc"
-                        className="w-24 px-2.5 py-1.5"
+                        className="w-28 px-2.5 py-1.5"
                       />
                       <SortableTh
                         label="Predikat Arab"
@@ -1251,7 +1340,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                               next[idx] = { ...cat, min: Number(e.target.value) };
                               setForm({ ...form, GRADE_CATEGORIES: next });
                             }}
-                            className="w-20 rounded border border-[#d9ceb4] bg-white px-2 py-1 font-mono text-xs font-semibold"
+                            className="w-24 rounded border border-[#d9ceb4] bg-white px-2 py-1 font-mono text-xs font-semibold"
                           />
                         </td>
                         <td className="px-2.5 py-1.5">
@@ -1264,7 +1353,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                               next[idx] = { ...cat, max: Number(e.target.value) };
                               setForm({ ...form, GRADE_CATEGORIES: next });
                             }}
-                            className="w-20 rounded border border-[#d9ceb4] bg-white px-2 py-1 font-mono text-xs font-semibold"
+                            className="w-24 rounded border border-[#d9ceb4] bg-white px-2 py-1 font-mono text-xs font-semibold"
                           />
                         </td>
                         <td className="px-2.5 py-1.5">

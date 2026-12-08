@@ -4,7 +4,6 @@ import 'leaflet/dist/leaflet.css';
 import {
   ArrowLeft,
   Compass,
-  Globe2,
   Layers,
   MapPin,
   Mountain,
@@ -628,122 +627,50 @@ export const IndonesiaProvinceMap: React.FC<IndonesiaProvinceMapProps> = ({
 
   return (
     <div className="flex h-full flex-col">
-      {/* Header + Basemap Switcher */}
-      <div className="mb-3 flex flex-wrap items-start justify-between gap-2.5">
-        <div className="flex items-start gap-2.5">
-          <Globe2 className="mt-0.5 h-4 w-4 shrink-0 text-[#064e3b]" />
-          <div>
-            <h3 className="text-sm font-bold text-slate-900">
-              Peta Interaktif Sebaran Siswa Indonesia
-            </h3>
-            <p className="text-xs text-slate-600">
-              <span className="font-mono font-semibold tabular-nums">
-                {provinceStatsByCode.mappedProvinceCount}
-              </span>{' '}
-              provinsi terdata
-              {provinceStatsByCode.topProvince ? (
-                <>
-                  {' '}
-                  · Terbanyak:{' '}
-                  <span className="font-semibold text-slate-800">
-                    {provinceStatsByCode.topProvince.name}
-                  </span>{' '}
-                  <span className="font-mono tabular-nums">
-                    ({provinceStatsByCode.topProvince.total})
-                  </span>
-                </>
-              ) : null}
-            </p>
-          </div>
-        </div>
-
-        {/* Real-time Basemap Switcher & Reset */}
-        <div className="flex flex-wrap items-center gap-2">
+      {/* Quick Filter Berdasarkan Gugus Pulau & Reset */}
+      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pb-0.5">
+          <Compass className="mr-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
           <div
             role="group"
-            aria-label="Pilihan layer peta"
-            className="inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-[#e6dcc6] bg-white/80 p-0.5 dark:border-white/15 dark:bg-white/[0.05]"
+            aria-label="Filter cepat gugus pulau"
+            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#e6dcc6] bg-white/70 p-0.5 dark:border-white/15 dark:bg-white/[0.04]"
           >
-            <button
-              type="button"
-              onClick={() => setBasemap('hybrid')}
-              aria-pressed={basemap === 'hybrid'}
-              className={`no-hud inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
-                basemap === 'hybrid'
-                  ? isAstral
-                    ? 'bg-amber-400/25 text-white'
-                    : isDark
-                    ? 'bg-emerald-400/25 text-white'
-                    : 'bg-[#064e3b] text-white'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <Satellite className="h-3.5 w-3.5 shrink-0" />
-              <span>Satelit Hybrid</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setBasemap('topo')}
-              aria-pressed={basemap === 'topo'}
-              className={`no-hud inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
-                basemap === 'topo'
-                  ? isAstral
-                    ? 'bg-amber-400/25 text-white'
-                    : isDark
-                    ? 'bg-emerald-400/25 text-white'
-                    : 'bg-[#064e3b] text-white'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <Mountain className="h-3.5 w-3.5 shrink-0" />
-              <span>Topografi</span>
-            </button>
+            {ISLAND_GROUPS.map((group) => {
+              const active = activeIslandGroup === group.key;
+              return (
+                <button
+                  key={group.key}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => handleIslandSelect(group.key)}
+                  className={`no-hud shrink-0 whitespace-nowrap rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                    active
+                      ? isAstral
+                        ? 'bg-amber-400/25 text-white'
+                        : isDark
+                        ? 'bg-emerald-400/25 text-white'
+                        : 'bg-[#064e3b] text-white'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {group.label}
+                </button>
+              );
+            })}
           </div>
-
-          {(selectedProvGeo || selectedRegGeo || activeIslandGroup !== 'ALL') && (
-            <button
-              type="button"
-              onClick={handleResetView}
-              className="no-hud inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#064e3b] transition-colors hover:bg-[#f6f2e8]"
-            >
-              <RotateCcw className="h-3.5 w-3.5 shrink-0" />
-              <span>Reset Peta</span>
-            </button>
-          )}
         </div>
-      </div>
 
-      {/* Quick Filter Berdasarkan Gugus Pulau */}
-      <div className="mb-3 flex items-center gap-1.5 overflow-x-auto pb-0.5">
-        <Compass className="mr-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
-        <div
-          role="group"
-          aria-label="Filter cepat gugus pulau"
-          className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#e6dcc6] bg-white/70 p-0.5 dark:border-white/15 dark:bg-white/[0.04]"
-        >
-          {ISLAND_GROUPS.map((group) => {
-            const active = activeIslandGroup === group.key;
-            return (
-              <button
-                key={group.key}
-                type="button"
-                aria-pressed={active}
-                onClick={() => handleIslandSelect(group.key)}
-                className={`no-hud shrink-0 whitespace-nowrap rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                  active
-                    ? isAstral
-                      ? 'bg-amber-400/25 text-white'
-                      : isDark
-                      ? 'bg-emerald-400/25 text-white'
-                      : 'bg-[#064e3b] text-white'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {group.label}
-              </button>
-            );
-          })}
-        </div>
+        {(selectedProvGeo || selectedRegGeo || activeIslandGroup !== 'ALL') && (
+          <button
+            type="button"
+            onClick={handleResetView}
+            className="no-hud inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#064e3b] transition-colors hover:bg-[#f6f2e8] dark:border-white/15 dark:bg-white/10 dark:text-emerald-300 dark:hover:bg-white/15"
+          >
+            <RotateCcw className="h-3.5 w-3.5 shrink-0" />
+            <span>Reset</span>
+          </button>
+        )}
       </div>
 
       {/* Leaflet Map Viewport */}
@@ -822,6 +749,35 @@ export const IndonesiaProvinceMap: React.FC<IndonesiaProvinceMapProps> = ({
             </span>
           )}
         </div>
+
+        {/* Floating Basemap Toggle Button */}
+        <button
+          type="button"
+          onClick={() => setBasemap((prev) => (prev === 'hybrid' ? 'topo' : 'hybrid'))}
+          title={
+            basemap === 'hybrid'
+              ? 'Peta: Satelit Hybrid (klik untuk ganti ke Topografi)'
+              : 'Peta: Topografi (klik untuk ganti ke Satelit Hybrid)'
+          }
+          aria-label={
+            basemap === 'hybrid'
+              ? 'Ganti jenis peta ke Topografi'
+              : 'Ganti jenis peta ke Satelit Hybrid'
+          }
+          className={`no-hud absolute right-3 bottom-6 z-[450] inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold shadow-md backdrop-blur-md transition-colors ${controlSurfaceClass}`}
+        >
+          {basemap === 'hybrid' ? (
+            <>
+              <Satellite className="h-3.5 w-3.5 shrink-0" />
+              <span className="whitespace-nowrap">Satelit</span>
+            </>
+          ) : (
+            <>
+              <Mountain className="h-3.5 w-3.5 shrink-0" />
+              <span className="whitespace-nowrap">Topografi</span>
+            </>
+          )}
+        </button>
       </div>
 
       {/* Compact Footer Info (Active Location + Distance to Kebumen / Unassigned note) */}

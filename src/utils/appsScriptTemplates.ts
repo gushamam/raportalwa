@@ -10,7 +10,7 @@ export const SYNC_WEBHOOK_GS = `/**
 var SYNC_SECRET = ''; // Opsional: samakan dengan APPS_SCRIPT_SYNC_KEY di eRapor jika ingin kunci pengaman
 
 var TABLES = [
-  'SETTINGS', 'ACADEMIC_YEARS', 'USERS', 'CLASSES', 'STUDENTS',
+  'SETTINGS', 'ACADEMIC_YEARS', 'USERS', 'CLASSES', 'data_guru', 'STUDENTS',
   'ENROLLMENTS', 'SUBJECTS', 'SCORES', 'RECAP', 'EXTRACURRICULAR',
   'TEACHER_NOTES', 'REPORT_FILES', 'AUDIT_LOGS'
 ];

@@ -689,7 +689,7 @@ export const RecapPage: React.FC<RecapPageProps> = ({ db, workingYear }) => {
       <div className="space-y-4">
         <div className="relative z-30 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] p-4">
           {/* Searchable Student Selector */}
-          <div ref={studentDropdownRef} className="relative w-full max-w-md">
+          <div ref={studentDropdownRef} className="relative w-full max-w-xl">
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
               <input
@@ -1110,7 +1110,7 @@ export const RecapPage: React.FC<RecapPageProps> = ({ db, workingYear }) => {
                         <SortableTh
                           key={sub.SUBJECT_ID}
                           label={
-                            <span className="max-w-[70px] truncate" title={sub.SUBJECT_NAME}>
+                            <span className="max-w-[100px] truncate" title={sub.SUBJECT_NAME}>
                               {sub.CODE || sub.SUBJECT_NAME}
                             </span>
                           }

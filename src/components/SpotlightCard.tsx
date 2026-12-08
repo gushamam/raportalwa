@@ -84,7 +84,11 @@ export const SpotlightCard: React.FC<SpotlightCardProps> = ({
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
       data-hovered={hovered ? 'true' : 'false'}
-      className={`spotlight-card group relative overflow-hidden rounded-2xl border border-[#e6dcc6] bg-white/65 backdrop-blur-xl transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+      className={`spotlight-card group relative overflow-hidden rounded-2xl border ${
+        /\bborder-(?!t-|r-|b-|l-|x-|y-|0|2|4|8|dashed|dotted|double|none|solid)/.test(className)
+          ? ''
+          : 'border-[#e6dcc6]'
+      } bg-white/65 backdrop-blur-xl transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
         interactive && !isCyberHud ? 'hover:-translate-y-0.5' : ''
       } ${className}`}
       style={{ ...tiltStyle, ...style }}

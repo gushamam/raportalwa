@@ -224,7 +224,7 @@ service cloud.firestore {
       return data.keys().hasAll(['initialized', 'SCHOOL_NAME', 'SCHOOL_LEVEL', 'ACTIVE_YEAR', 'ACTIVE_SEMESTER', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly([
           'initialized', 'SCHOOL_NAME', 'SCHOOL_LEVEL', 'STATISTIC_NUMBER', 'NPSN', 'SCHOOL_ADDRESS', 'CITY',
-          'SHEIKH_NAME', 'SHEIKH_SIGNATURE', 'PRINCIPAL_NAME', 'PRINCIPAL_NIP',
+          'SHEIKH_NAME', 'SHEIKH_SIGNATURE', 'PRINCIPAL_NAME', 'PRINCIPAL_NIP', 'PRINCIPAL_SIGNATURE',
           'ACTIVE_YEAR', 'ACTIVE_SEMESTER', 'REPORT_DATE', 'REPORT_SIGNATURE_OPTION', 'LOGO_FILE_ID', 'IJAZAH_CONFIG',
           'PTS_WEIGHT', 'PAS_WEIGHT', 'ASSESSMENT_CATEGORIES', 'RANK_BASIS', 'SCORE_ROUNDING', 'SCORE_SCALE',
           'CONVERSION_ORIG_MIN', 'CONVERSION_ORIG_MAX', 'CONVERSION_TARGET_MIN', 'CONVERSION_TARGET_MAX',
@@ -245,7 +245,7 @@ service cloud.firestore {
         && isStrMax(data.get('GOOGLE_SHEET_NAME', ''), 200)
         && isStrMax(data.get('SCHOOL_ADDRESS', ''), 400)
         && isStrMax(data.get('GOOGLE_SHEET_URL', ''), 500)
-        && isStrMax2(data.get('SHEIKH_SIGNATURE', ''), data.get('LOGO_FILE_ID', ''), 450000)
+        && isStrMax3(data.get('SHEIKH_SIGNATURE', ''), data.get('PRINCIPAL_SIGNATURE', ''), data.get('LOGO_FILE_ID', ''), 450000)
         && data.get('REPORT_SIGNATURE_OPTION', 'WALI_KELAS') in ['WALI_KELAS', 'WALI_SISWA', 'KOSONG']
         && data.get('IJAZAH_CONFIG', {}) is map
         && data.get('PTS_WEIGHT', 0) is number && data.get('PTS_WEIGHT', 0) >= 0 && data.get('PTS_WEIGHT', 0) <= 100
@@ -337,6 +337,60 @@ service cloud.firestore {
         && isOptString(data, 'HOMEROOM_TEACHER', 150)
         && isReqString(data, 'ACADEMIC_YEAR', 4, 30)
         && data.ACTIVE is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function teacherAllowedKeys() {
+      return [
+        'TEACHER_ID', 'NIP', 'NIK', 'NUPTK', 'NAME', 'FRONT_TITLE', 'BACK_TITLE',
+        'GENDER', 'BIRTH_PLACE', 'BIRTH_DATE', 'ADDRESS', 'PHONE', 'EMAIL', 'SOCIAL_MEDIA', 'PHOTO',
+        'EMPLOYMENT_STATUS', 'RANK_GRADE', 'STRUCTURAL_POSITION', 'PROGRAM_STATUS', 'DOMICILE',
+        'LAST_EDUCATION', 'INSTITUTION', 'STUDY_PROGRAM', 'OTHER_EDUCATION', 'START_YEAR', 'STATUS',
+        'createdAt', 'updatedAt'
+      ];
+    }
+
+    function teacherUpdatableKeys() {
+      return [
+        'NIP', 'NIK', 'NUPTK', 'NAME', 'FRONT_TITLE', 'BACK_TITLE',
+        'GENDER', 'BIRTH_PLACE', 'BIRTH_DATE', 'ADDRESS', 'PHONE', 'EMAIL', 'SOCIAL_MEDIA', 'PHOTO',
+        'EMPLOYMENT_STATUS', 'RANK_GRADE', 'STRUCTURAL_POSITION', 'PROGRAM_STATUS', 'DOMICILE',
+        'LAST_EDUCATION', 'INSTITUTION', 'STUDY_PROGRAM', 'OTHER_EDUCATION', 'START_YEAR', 'STATUS',
+        'updatedAt'
+      ];
+    }
+
+    function isValidTeacher(data, teacherId) {
+      return data.keys().hasAll(['TEACHER_ID', 'NIP', 'NIK', 'NAME', 'GENDER', 'EMPLOYMENT_STATUS', 'DOMICILE', 'STATUS', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(teacherAllowedKeys())
+        && data.TEACHER_ID == teacherId
+        && isValidId(data.TEACHER_ID)
+        && isReqString(data, 'NIP', 1, 60)
+        && isReqString(data, 'NIK', 1, 40)
+        && isOptString(data, 'NUPTK', 40)
+        && isReqString(data, 'NAME', 1, 180)
+        && isOptString(data, 'FRONT_TITLE', 60)
+        && isOptString(data, 'BACK_TITLE', 60)
+        && data.GENDER in ['L', 'P']
+        && isOptString(data, 'BIRTH_PLACE', 120)
+        && isOptString(data, 'BIRTH_DATE', 30)
+        && isOptString(data, 'ADDRESS', 400)
+        && isOptString(data, 'PHONE', 40)
+        && isOptString(data, 'EMAIL', 200)
+        && isOptString(data, 'SOCIAL_MEDIA', 200)
+        && isStrMax(data.get('PHOTO', ''), 700000)
+        && data.EMPLOYMENT_STATUS in ['PNS', 'PPPK', 'GTY', 'GTT', 'Honorer']
+        && isOptString(data, 'RANK_GRADE', 80)
+        && isOptString(data, 'STRUCTURAL_POSITION', 120)
+        && data.get('PROGRAM_STATUS', '') in ['', 'M', 'T', 'MT']
+        && data.DOMICILE in ['MUKIM', 'NONMUKIM']
+        && isOptString(data, 'LAST_EDUCATION', 80)
+        && isOptString(data, 'INSTITUTION', 180)
+        && isOptString(data, 'STUDY_PROGRAM', 150)
+        && isOptString(data, 'OTHER_EDUCATION', 400)
+        && isOptString(data, 'START_YEAR', 20)
+        && data.STATUS in ['AKTIF', 'NONAKTIF']
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -824,6 +878,39 @@ service cloud.firestore {
           )
         );
       allow delete: if isWaliOrAdmin() && isValidId(classId);
+    }
+
+    // Data Guru (Admin CRUD, Staff & Publik Read)
+    match /data_guru/{teacherId} {
+      allow get: if canReadOverview() && isValidId(teacherId);
+      allow list: if canReadOverview();
+      allow create: if isAdmin()
+        && isValidId(teacherId)
+        && isValidTeacher(incoming(), teacherId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(teacherId)
+        && isValidTeacher(incoming(), teacherId)
+        && isImmutableIdMatch('TEACHER_ID', teacherId)
+        && isCreatedAtPreservedOrRepaired()
+        && incoming().updatedAt == request.time
+        && (
+          (hasValidCreatedAt(existing())
+            && 'TEACHER_ID' in existing()
+            && existing().TEACHER_ID == teacherId
+            && existing().keys().hasOnly(teacherAllowedKeys())
+            && incoming().diff(existing()).affectedKeys().hasOnly(teacherUpdatableKeys()))
+          || (
+            (!hasValidCreatedAt(existing())
+              || !('TEACHER_ID' in existing())
+              || existing().TEACHER_ID != teacherId
+              || !existing().keys().hasOnly(teacherAllowedKeys()))
+            && incoming().diff(existing()).addedKeys().hasOnly(teacherAllowedKeys())
+            && incoming().diff(existing()).changedKeys().hasOnly(teacherAllowedKeys())
+          )
+        );
+      allow delete: if isAdmin() && isValidId(teacherId);
     }
 
     // Students

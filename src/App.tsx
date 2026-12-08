@@ -6,7 +6,13 @@ import { Layout, NAV_ITEMS } from './components/Layout';
 import { LoginPage } from './components/LoginPage';
 import { SetupWizard } from './components/SetupWizard';
 import { ToastContainer, type ToastItem } from './components/ToastContainer';
-import { auth, db as firestoreDb, signOutGoogle } from './firebase';
+import {
+  auth,
+  db as firestoreDb,
+  FIREBASE_DATABASE_ID,
+  FIREBASE_PROJECT_ID,
+  signOutGoogle,
+} from './firebase';
 import { AcademicYearsPage } from './pages/AcademicYearsPage';
 import { ClassesPage } from './pages/ClassesPage';
 import { DashboardPage } from './pages/DashboardPage';
@@ -17,8 +23,10 @@ import { ReportCardPage } from './pages/ReportCardPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { StudentsPage } from './pages/StudentsPage';
 import { SubjectsPage } from './pages/SubjectsPage';
+import { TeachersPage } from './pages/TeachersPage';
 import { UsersAuditPage } from './pages/UsersAuditPage';
 import {
+  applySettingsSnapshotToCache,
   checkAppInitializedFromFirestore,
   fetchBootstrapFromFirestore,
   getLastLocalSettingsWriteAt,
@@ -30,6 +38,7 @@ import {
   apiFetch,
   extractReadableErrorMessage,
   getSheetsSyncBackup,
+  isFirestoreQuotaExceededError,
   saveSheetsSyncBackup,
 } from './utils/api';
 
@@ -173,6 +182,7 @@ export default function App() {
       }
 
       setChecking(true);
+      setBootstrapError(null);
       try {
         const access = await resolveCurrentUserAccess();
         if (!active) return;
@@ -215,9 +225,11 @@ export default function App() {
     };
   }, [loadBootstrapData, pushToast]);
 
+  const authUserId = authUser?.USER_ID || '';
+
   // Real-time listener on school settings when signed in & initialized (remote updates only)
   useEffect(() => {
-    if (!auth.currentUser || !authUser || !initialized) return;
+    if (!auth.currentUser || !authUserId || !initialized) return;
     let isFirst = true;
     const unsub = onSnapshot(
       doc(firestoreDb, 'app_config', 'settings'),
@@ -226,8 +238,21 @@ export default function App() {
           isFirst = false;
           return;
         }
-        if (snap.metadata.hasPendingWrites) return;
+        if (snap.metadata.hasPendingWrites || snap.metadata.fromCache) return;
         if (Date.now() - Math.max(lastBootstrapAtRef.current, getLastLocalSettingsWriteAt()) < 4000) return;
+        if (snap.exists()) {
+          const applied = applySettingsSnapshotToCache(snap.data() as Record<string, unknown>);
+          if (applied) {
+            setDb((prev) => (prev ? { ...prev, SETTINGS: applied.settings } : prev));
+            setStatusMeta({
+              schoolName: applied.settings.SCHOOL_NAME,
+              activeYear: applied.settings.ACTIVE_YEAR,
+            });
+            if (!applied.activeYearChanged) {
+              return;
+            }
+          }
+        }
         void loadBootstrapData(true).catch(() => {});
       },
       (error) => {
@@ -235,7 +260,17 @@ export default function App() {
       }
     );
     return () => unsub();
-  }, [authUser, initialized, loadBootstrapData]);
+  }, [authUserId, initialized, loadBootstrapData]);
+
+  useEffect(() => {
+    if (!bootstrapError || !authUserId || !initialized) return;
+    if (isFirestoreQuotaExceededError(bootstrapError)) return;
+    const handleOnline = () => {
+      void loadBootstrapData(true).catch(() => {});
+    };
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
+  }, [authUserId, bootstrapError, initialized, loadBootstrapData]);
 
   const handleLogout = async () => {
     try {
@@ -274,6 +309,64 @@ export default function App() {
   }
 
   if (!authUser) {
+    if (bootstrapError && isFirestoreQuotaExceededError(bootstrapError)) {
+      return (
+        <>
+          <div className="flex min-h-screen items-center justify-center bg-[#f6f2e8] p-4">
+            <div className="w-full max-w-md rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] px-8 py-6 text-center shadow-sm">
+              <p className="font-arabic text-xl font-bold text-[#064e3b]" dir="rtl">
+                نظام كشف الدرجات الإلكتروني
+              </p>
+              <p className="mt-2 text-sm font-bold text-rose-700">Kuota Harian Gratis Firestore Tercapai</p>
+              <p className="mt-1.5 break-words rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                {bootstrapError}
+              </p>
+              <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-left text-xs leading-relaxed text-amber-900">
+                <p>
+                  Kuota baca/tulis harian gratis Firestore (50.000 read units/hari pada paket Spark / Enterprise edition) telah habis dan akan direset otomatis keesokan harinya pada tengah malam waktu Pasifik (midnight Pacific).
+                </p>
+                <p className="mt-2 flex flex-wrap gap-3">
+                  <a
+                    href="https://firebase.google.com/pricing#cloud-firestore"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-semibold underline"
+                  >
+                    Lihat Detail Kuota Spark
+                  </a>
+                  <a
+                    href={`https://console.firebase.google.com/project/${FIREBASE_PROJECT_ID}/firestore/databases/${FIREBASE_DATABASE_ID}/data?openUpgradeDialog=true`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-semibold underline"
+                  >
+                    Upgrade Database di Firebase Console
+                  </a>
+                </p>
+              </div>
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => window.location.reload()}
+                  className="rounded-xl bg-[#064e3b] px-4 py-2 text-xs font-semibold text-white hover:bg-[#053e2f]"
+                >
+                  Muat Ulang Data
+                </button>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#d9ceb4] bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  <span>Keluar</span>
+                </button>
+              </div>
+            </div>
+          </div>
+          <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+        </>
+      );
+    }
     return (
       <>
         <LoginPage
@@ -341,14 +434,43 @@ export default function App() {
             </p>
             {bootstrapError ? (
               <>
-                <p className="mt-2 text-sm font-bold text-rose-700">Gagal memuat data dari Firebase</p>
+                <p className="mt-2 text-sm font-bold text-rose-700">
+                  {isFirestoreQuotaExceededError(bootstrapError)
+                    ? 'Kuota Harian Gratis Firestore Tercapai'
+                    : 'Gagal memuat data dari Firebase'}
+                </p>
                 <p className="mt-1.5 break-words rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
                   {bootstrapError}
                 </p>
+                {isFirestoreQuotaExceededError(bootstrapError) && (
+                  <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-left text-xs leading-relaxed text-amber-900">
+                    <p>
+                      Kuota baca/tulis harian gratis Firestore (50.000 read units/hari pada paket Spark / Enterprise edition) telah habis dan akan direset otomatis keesokan harinya pada tengah malam waktu Pasifik (midnight Pacific).
+                    </p>
+                    <p className="mt-2 flex flex-wrap gap-3">
+                      <a
+                        href="https://firebase.google.com/pricing#cloud-firestore"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-semibold underline"
+                      >
+                        Lihat Detail Kuota Spark
+                      </a>
+                      <a
+                        href={`https://console.firebase.google.com/project/${FIREBASE_PROJECT_ID}/firestore/databases/${FIREBASE_DATABASE_ID}/data?openUpgradeDialog=true`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-semibold underline"
+                      >
+                        Upgrade Database di Firebase Console
+                      </a>
+                    </p>
+                  </div>
+                )}
                 <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                   <button
                     type="button"
-                    onClick={() => void loadBootstrapData().catch(() => {})}
+                    onClick={() => void loadBootstrapData(true).catch(() => {})}
                     className="rounded-xl bg-[#064e3b] px-4 py-2 text-xs font-semibold text-white hover:bg-[#053e2f]"
                   >
                     Muat Ulang Data
@@ -384,7 +506,7 @@ export default function App() {
         workingYear={effectiveYear}
         onChangeWorkingYear={setWorkingYear}
         activePage={
-          user.ROLE === 'PUBLIK' && !['dashboard', 'students', 'classes'].includes(activePage)
+          user.ROLE === 'PUBLIK' && !['dashboard', 'students', 'teachers'].includes(activePage)
             ? 'dashboard'
             : activePage
         }
@@ -392,7 +514,7 @@ export default function App() {
         onLogout={handleLogout}
       >
         {(activePage === 'dashboard' ||
-          (user.ROLE === 'PUBLIK' && !['students', 'classes'].includes(activePage))) && (
+          (user.ROLE === 'PUBLIK' && !['students', 'teachers'].includes(activePage))) && (
           <DashboardPage
             db={db}
             user={user}
@@ -409,7 +531,15 @@ export default function App() {
             onToast={pushToast}
           />
         )}
-        {activePage === 'classes' && (
+        {activePage === 'teachers' && (
+          <TeachersPage
+            db={db}
+            user={user}
+            onRefresh={loadBootstrap}
+            onToast={pushToast}
+          />
+        )}
+        {activePage === 'classes' && user.ROLE !== 'PUBLIK' && (
           <ClassesPage
             db={db}
             user={user}

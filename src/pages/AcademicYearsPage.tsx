@@ -1608,7 +1608,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                             onChange={(e) => setEditingYearName(e.target.value)}
                             placeholder="Contoh: 2026/2027"
                             autoFocus
-                            className="w-40 rounded-lg border border-[#064e3b] bg-white px-2.5 py-1 font-mono text-sm font-bold text-slate-900 focus:outline-none"
+                            className="w-48 rounded-lg border border-[#064e3b] bg-white px-2.5 py-1 font-mono text-sm font-bold text-slate-900 focus:outline-none"
                           />
                           <button
                             type="button"
@@ -3639,7 +3639,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                           onChange={(e) =>
                             updateFieldConfig(activeField.id, { color: e.target.value })
                           }
-                          className="mt-0.5 h-7 w-full cursor-pointer rounded border border-[#d9ceb4] bg-white p-0.5"
+                          className="mt-0.5 h-10 w-full cursor-pointer rounded border border-[#d9ceb4] bg-white p-0.5"
                         />
                       </div>
                     </div>

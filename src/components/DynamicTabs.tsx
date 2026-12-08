@@ -62,7 +62,7 @@ export function DynamicTabs<T extends string>({
   const [trail, setTrail] = useState<TrailState | null>(null);
 
   const paddingClass =
-    size === 'sm' ? 'px-2.5 py-1 text-xs' : 'px-3.5 py-2 text-xs';
+    size === 'sm' ? 'px-3.5 py-1.5 text-base' : 'px-4 py-2 text-base';
 
   const measureActiveTab = useCallback(() => {
     const btn = tabButtonRefs.current[value];

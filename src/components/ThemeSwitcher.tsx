@@ -4,7 +4,7 @@ import { THEME_OPTIONS, useTheme, type AppThemeId } from '../context/ThemeContex
 import { SpotlightCard } from './SpotlightCard';
 
 interface ThemeSwitcherProps {
-  variant?: 'compact' | 'cards';
+  variant?: 'compact' | 'cards' | 'floating';
   className?: string;
 }
 
@@ -100,6 +100,68 @@ export const ThemeSwitcher: React.FC<ThemeSwitcherProps> = ({
     );
   }
 
+  if (variant === 'floating') {
+    return (
+      <div ref={containerRef} className={`relative ${className}`}>
+        {open && (
+          <div
+            role="listbox"
+            aria-label="Pilih Tema"
+            className="theme-popover absolute right-0 bottom-full z-50 mb-2 w-48 origin-bottom-right rounded-xl border border-[#e6dcc6] bg-[#fdfaf3]/95 p-1.5 shadow-2xl backdrop-blur-xl"
+          >
+            <div className="space-y-0.5">
+              {THEME_OPTIONS.map((opt) => {
+                const active = theme === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    role="option"
+                    aria-selected={active}
+                    onClick={() => {
+                      setTheme(opt.id as AppThemeId);
+                      setOpen(false);
+                    }}
+                    className={`theme-option flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold transition-colors ${
+                      active
+                        ? 'theme-option-active bg-[#064e3b]/10 text-[#064e3b]'
+                        : 'text-slate-700 hover:bg-white/80 dark:hover:bg-white/10'
+                    }`}
+                  >
+                    <span
+                      className="h-3.5 w-3.5 shrink-0 rounded-full border border-black/15"
+                      style={{
+                        background: `linear-gradient(135deg, ${opt.swatches[0]} 0%, ${opt.swatches[2]} 100%)`,
+                      }}
+                    />
+                    <span className="flex-1 truncate">{opt.shortName}</span>
+                    {active && <Check className="h-3.5 w-3.5 shrink-0" />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          title={`Tema: ${meta.shortName}`}
+          aria-label={`Pilih Tema (${meta.shortName})`}
+          className="theme-trigger inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[#d9ceb4] bg-white/95 text-[#064e3b] shadow-lg backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-[#064e3b]/50"
+        >
+          <Palette className="h-4 w-4 shrink-0" />
+          <span
+            className="absolute right-1 bottom-1 h-2 w-2 rounded-full border border-white"
+            style={{ backgroundColor: meta.swatches[2] }}
+          />
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div ref={containerRef} className={`relative ${className}`}>
       <button
@@ -129,7 +191,7 @@ export const ThemeSwitcher: React.FC<ThemeSwitcherProps> = ({
         <div
           role="listbox"
           aria-label="Pilihan Tema Desain"
-          className="theme-popover absolute right-0 z-50 mt-2 w-72 max-w-[calc(100vw-2rem)] origin-top-right rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] p-2 shadow-2xl backdrop-blur-xl"
+          className="theme-popover absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] origin-top-right rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] p-2.5 shadow-2xl backdrop-blur-xl sm:w-96"
         >
           <div className="mb-1.5 flex items-center justify-between px-2.5 py-1">
             <span className="text-[11px] font-bold tracking-wide text-slate-500 uppercase">
@@ -168,7 +230,7 @@ export const ThemeSwitcher: React.FC<ThemeSwitcherProps> = ({
 
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-1.5">
-                      <span className="truncate text-xs font-bold text-slate-900">
+                      <span className="text-sm font-bold text-slate-900">
                         {opt.name}
                       </span>
                     </div>

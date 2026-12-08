@@ -21,7 +21,7 @@ export const ToastContainer: React.FC<ToastContainerProps> = ({ toasts, onDismis
   if (toasts.length === 0) return null;
 
   return (
-    <div className="no-print fixed bottom-5 right-5 z-50 flex max-w-sm flex-col gap-2.5">
+    <div className="no-print fixed bottom-5 right-5 z-50 flex max-w-md flex-col gap-2.5">
       {toasts.map((t) => {
         const styles =
           t.type === 'success'

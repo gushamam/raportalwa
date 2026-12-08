@@ -630,6 +630,7 @@ const TEACHER_EXPORT_HEADERS = [
   'NIP_NIY',
   'NIK',
   'NUPTK',
+  'NO_KK',
   'GELAR_DEPAN',
   'NAMA_GURU',
   'GELAR_BELAKANG',
@@ -637,9 +638,14 @@ const TEACHER_EXPORT_HEADERS = [
   'TEMPAT_LAHIR',
   'TANGGAL_LAHIR',
   'ALAMAT_LENGKAP',
+  'KECAMATAN',
+  'KABUPATEN_KOTA',
   'NO_HP_WA',
   'EMAIL',
   'MEDSOS',
+  'NAMA_ISTRI',
+  'JUMLAH_ANAK',
+  'NAMA_ANAK',
   'STATUS_KEPEGAWAIAN',
   'PANGKAT_GOLONGAN',
   'JABATAN_STRUKTURAL',
@@ -657,6 +663,7 @@ export interface ImportedTeacherRow {
   NIP: string;
   NIK: string;
   NUPTK: string;
+  KK_NUMBER: string;
   FRONT_TITLE: string;
   NAME: string;
   BACK_TITLE: string;
@@ -664,9 +671,14 @@ export interface ImportedTeacherRow {
   BIRTH_PLACE: string;
   BIRTH_DATE: string;
   ADDRESS: string;
+  DISTRICT: string;
+  REGENCY: string;
   PHONE: string;
   EMAIL: string;
   SOCIAL_MEDIA: string;
+  SPOUSE_NAME: string;
+  CHILDREN_COUNT: string;
+  CHILDREN_NAMES: string;
   EMPLOYMENT_STATUS: TeacherEmploymentStatus;
   RANK_GRADE: string;
   STRUCTURAL_POSITION: string;
@@ -686,6 +698,7 @@ export function downloadTeacherTemplate() {
       NIP_NIY: "'198501012010011001",
       NIK: "'3302011505850001",
       NUPTK: "'1234567890123456",
+      NO_KK: "'3302011505850099",
       GELAR_DEPAN: 'Ust.',
       NAMA_GURU: 'Ahmad Hidayat',
       GELAR_BELAKANG: 'S.Pd.I',
@@ -693,9 +706,14 @@ export function downloadTeacherTemplate() {
       TEMPAT_LAHIR: 'Banyumas',
       TANGGAL_LAHIR: '15/05/1985',
       ALAMAT_LENGKAP: 'Jl. Pesantren No. 5, Purwokerto Selatan, Kabupaten Banyumas',
+      KECAMATAN: 'Purwokerto Selatan',
+      KABUPATEN_KOTA: 'Kabupaten Banyumas',
       NO_HP_WA: "'081234567890",
       EMAIL: 'ahmad@pesantren.sch.id',
       MEDSOS: '@ust.ahmad',
+      NAMA_ISTRI: 'Siti Aminah',
+      JUMLAH_ANAK: '2',
+      NAMA_ANAK: '1. Muhammad Ali, 2. Aisyah Zahra',
       STATUS_KEPEGAWAIAN: 'GTY',
       PANGKAT_GOLONGAN: 'Penata / IIIc',
       JABATAN_STRUKTURAL: 'Wali Kelas',
@@ -724,6 +742,7 @@ export function exportTeachersToExcel(
     NIP_NIY: t.NIP,
     NIK: t.NIK,
     NUPTK: t.NUPTK,
+    NO_KK: t.KK_NUMBER || '',
     GELAR_DEPAN: t.FRONT_TITLE,
     NAMA_GURU: t.NAME,
     GELAR_BELAKANG: t.BACK_TITLE,
@@ -731,9 +750,14 @@ export function exportTeachersToExcel(
     TEMPAT_LAHIR: t.BIRTH_PLACE,
     TANGGAL_LAHIR: formatDateDDMMYYYY(t.BIRTH_DATE),
     ALAMAT_LENGKAP: t.ADDRESS,
+    KECAMATAN: t.DISTRICT || '',
+    KABUPATEN_KOTA: t.REGENCY || '',
     NO_HP_WA: t.PHONE,
     EMAIL: t.EMAIL,
     MEDSOS: t.SOCIAL_MEDIA,
+    NAMA_ISTRI: t.SPOUSE_NAME || '',
+    JUMLAH_ANAK: t.CHILDREN_COUNT || '',
+    NAMA_ANAK: t.CHILDREN_NAMES || '',
     STATUS_KEPEGAWAIAN: t.EMPLOYMENT_STATUS,
     PANGKAT_GOLONGAN: t.RANK_GRADE,
     JABATAN_STRUKTURAL: t.STRUCTURAL_POSITION,
@@ -786,10 +810,12 @@ function normalizeTeacherStatusExcel(val: unknown): TeacherStatus {
 }
 
 const TEACHER_HEADER_ALIASES = new Set([
-  'NIP', 'NIY', 'NIPNIY', 'NIK', 'NOKTP', 'NUPTK', 'NAMAGURU', 'NAMA', 'NAMALENGKAP', 'NAME',
+  'NIP', 'NIY', 'NIPNIY', 'NIK', 'NOKTP', 'NUPTK', 'NOKK', 'KKNUMBER', 'NAMAGURU', 'NAMA', 'NAMALENGKAP', 'NAME',
   'GELARDEPAN', 'FRONTTITLE', 'GELARBELAKANG', 'BACKTITLE', 'JK', 'JENISKELAMIN', 'GENDER',
   'TEMPATLAHIR', 'TMPLAHIR', 'BIRTHPLACE', 'TANGGALLAHIR', 'TGLLAHIR', 'BIRTHDATE',
-  'ALAMAT', 'ALAMATLENGKAP', 'ADDRESS', 'NOHP', 'NOHPWA', 'NOWA', 'HP', 'WA', 'PHONE', 'EMAIL', 'MEDSOS', 'SOCIALMEDIA',
+  'ALAMAT', 'ALAMATLENGKAP', 'ADDRESS', 'KECAMATAN', 'DISTRICT', 'KABUPATEN', 'KABUPATENKOTA', 'KOTA', 'REGENCY',
+  'NOHP', 'NOHPWA', 'NOWA', 'HP', 'WA', 'PHONE', 'EMAIL', 'MEDSOS', 'SOCIALMEDIA',
+  'NAMAISTRI', 'SPOUSENAME', 'ISTRI', 'JUMLAHANAK', 'CHILDRENCOUNT', 'NAMAANAK', 'CHILDRENNAMES',
   'STATUSKEPEGAWAIAN', 'KEPEGAWAIAN', 'EMPLOYMENTSTATUS', 'PANGKATGOLONGAN', 'RANKGRADE',
   'JABATANSTRUKTURAL', 'JABATAN', 'STRUCTURALPOSITION', 'STATUSPROGRAM', 'STATUSMT', 'PROGRAMSTATUS',
   'DOMISILI', 'DOMICILE', 'PENDIDIKANTERAKHIR', 'PENDIDIKAN', 'LASTEDUCATION',
@@ -862,6 +888,7 @@ export async function parseTeachersExcelFile(file: File): Promise<ImportedTeache
       NIP: cleanIdentityDigits(pickVal(n, ['NIPNIY', 'NIP', 'NIY'])),
       NIK: cleanIdentityDigits(pickVal(n, ['NIK', 'NOKTP'])),
       NUPTK: cleanIdentityDigits(pickVal(n, ['NUPTK'])),
+      KK_NUMBER: cleanIdentityDigits(pickVal(n, ['NOKK', 'KKNUMBER', 'KK'])),
       FRONT_TITLE: cleanExcelString(pickVal(n, ['GELARDEPAN', 'FRONTTITLE'])),
       NAME: toTitleCase(String(pickVal(n, ['NAMAGURU', 'NAMALENGKAP', 'NAMA', 'NAME']))),
       BACK_TITLE: cleanExcelString(pickVal(n, ['GELARBELAKANG', 'BACKTITLE'])),
@@ -869,9 +896,14 @@ export async function parseTeachersExcelFile(file: File): Promise<ImportedTeache
       BIRTH_PLACE: toTitleCase(String(pickVal(n, ['TEMPATLAHIR', 'TMPLAHIR', 'BIRTHPLACE']))),
       BIRTH_DATE: normalizeDateToISO(pickVal(n, ['TANGGALLAHIR', 'TGLLAHIR', 'BIRTHDATE'])),
       ADDRESS: cleanExcelString(pickVal(n, ['ALAMATLENGKAP', 'ALAMAT', 'ADDRESS'])),
+      DISTRICT: cleanExcelString(pickVal(n, ['KECAMATAN', 'DISTRICT'])),
+      REGENCY: cleanExcelString(pickVal(n, ['KABUPATENKOTA', 'KABUPATEN', 'KOTA', 'REGENCY'])),
       PHONE: cleanIdentityDigits(pickVal(n, ['NOHPWA', 'NOHP', 'NOWA', 'HP', 'TELEPON', 'PHONE'])),
       EMAIL: cleanExcelString(pickVal(n, ['EMAIL', 'SUREL'])),
       SOCIAL_MEDIA: cleanExcelString(pickVal(n, ['MEDSOS', 'SOCIALMEDIA', 'SOSIALMEDIA'])),
+      SPOUSE_NAME: toTitleCase(String(pickVal(n, ['NAMAISTRI', 'ISTRI', 'SPOUSENAME']))),
+      CHILDREN_COUNT: cleanExcelString(pickVal(n, ['JUMLAHANAK', 'CHILDRENCOUNT'])),
+      CHILDREN_NAMES: cleanExcelString(pickVal(n, ['NAMAANAK', 'CHILDRENNAMES'])),
       EMPLOYMENT_STATUS: normalizeTeacherEmpExcel(pickVal(n, ['STATUSKEPEGAWAIAN', 'KEPEGAWAIAN', 'EMPLOYMENTSTATUS'])),
       RANK_GRADE: cleanExcelString(pickVal(n, ['PANGKATGOLONGAN', 'PANGKAT', 'GOLONGAN', 'RANKGRADE'])),
       STRUCTURAL_POSITION: cleanExcelString(pickVal(n, ['JABATANSTRUKTURAL', 'JABATAN', 'STRUCTURALPOSITION'])),

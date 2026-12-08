@@ -1,17 +1,25 @@
 import 'dotenv/config';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { parseNik } from '@lokal-id/core';
 import { getWilayah, listWilayah, wilayahName } from '@lokal-id/core/wilayah';
 import { extractKartuKeluargaFromBase64 } from './server/kkExtractor.ts';
 
+const SERVER_DIR = path.dirname(fileURLToPath(import.meta.url));
+
 let firebaseWebApiKey = '';
 try {
-  const cfgPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
-  const cfgRaw = fs.readFileSync(cfgPath, 'utf-8');
-  const cfgJson = JSON.parse(cfgRaw) as { apiKey?: string };
-  firebaseWebApiKey = String(cfgJson.apiKey || '').trim();
+  const cfgPath = [
+    path.resolve(SERVER_DIR, 'firebase-applet-config.json'),
+    path.resolve(process.cwd(), 'firebase-applet-config.json'),
+  ].find((p) => fs.existsSync(p));
+  if (cfgPath) {
+    const cfgRaw = fs.readFileSync(cfgPath, 'utf-8');
+    const cfgJson = JSON.parse(cfgRaw) as { apiKey?: string };
+    firebaseWebApiKey = String(cfgJson.apiKey || '').trim();
+  }
 } catch {
   firebaseWebApiKey = '';
 }
@@ -115,6 +123,10 @@ async function verifyFirebaseBearerToken(authHeader: string | undefined): Promis
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '25mb' }));
+
+  app.get('/api/health', (_req, res) => {
+    res.status(200).json({ ok: true });
+  });
 
   // 1. Offline Wilayah Endpoints (@lokal-id/core)
   app.get('/api/wilayah/parse-nik', (req, res) => {
@@ -269,7 +281,16 @@ async function startServer() {
   });
 
   // 3. Vite / Static Frontend
-  if (process.env.NODE_ENV !== 'production') {
+  const distDir =
+    [path.resolve(SERVER_DIR, 'dist'), path.resolve(process.cwd(), 'dist')].find((dir) =>
+      fs.existsSync(path.join(dir, 'index.html'))
+    ) || path.resolve(SERVER_DIR, 'dist');
+  const hasDistBuild = fs.existsSync(path.join(distDir, 'index.html'));
+  const isDevRuntime =
+    process.env.NODE_ENV === 'development' ||
+    process.env.npm_lifecycle_event === 'dev';
+
+  if (isDevRuntime || (!hasDistBuild && process.env.NODE_ENV !== 'production')) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
@@ -277,7 +298,6 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    const distDir = path.resolve(process.cwd(), 'dist');
     app.use(express.static(distDir));
     app.get('*', (_req, res) => {
       res.sendFile(path.join(distDir, 'index.html'));
@@ -285,8 +305,11 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`eRapor v2 server running on http://localhost:${PORT}`);
+    console.log(`eRapor v2 server running on http://0.0.0.0:${PORT} (static=${!isDevRuntime && hasDistBuild})`);
   });
 }
 
-void startServer();
+startServer().catch((err) => {
+  console.error('Failed to start server:', err);
+  process.exit(1);
+});

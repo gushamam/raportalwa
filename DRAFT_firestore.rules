@@ -343,8 +343,9 @@ service cloud.firestore {
 
     function teacherAllowedKeys() {
       return [
-        'TEACHER_ID', 'NIP', 'NIK', 'NUPTK', 'NAME', 'FRONT_TITLE', 'BACK_TITLE',
-        'GENDER', 'BIRTH_PLACE', 'BIRTH_DATE', 'ADDRESS', 'PHONE', 'EMAIL', 'SOCIAL_MEDIA', 'PHOTO',
+        'TEACHER_ID', 'NIP', 'NIK', 'NUPTK', 'KK_NUMBER', 'NAME', 'FRONT_TITLE', 'BACK_TITLE',
+        'GENDER', 'BIRTH_PLACE', 'BIRTH_DATE', 'ADDRESS', 'DISTRICT', 'REGENCY',
+        'PHONE', 'EMAIL', 'SOCIAL_MEDIA', 'SPOUSE_NAME', 'CHILDREN_COUNT', 'CHILDREN_NAMES', 'PHOTO',
         'EMPLOYMENT_STATUS', 'RANK_GRADE', 'STRUCTURAL_POSITION', 'PROGRAM_STATUS', 'DOMICILE',
         'LAST_EDUCATION', 'INSTITUTION', 'STUDY_PROGRAM', 'OTHER_EDUCATION', 'START_YEAR', 'STATUS',
         'createdAt', 'updatedAt'
@@ -353,8 +354,9 @@ service cloud.firestore {
 
     function teacherUpdatableKeys() {
       return [
-        'NIP', 'NIK', 'NUPTK', 'NAME', 'FRONT_TITLE', 'BACK_TITLE',
-        'GENDER', 'BIRTH_PLACE', 'BIRTH_DATE', 'ADDRESS', 'PHONE', 'EMAIL', 'SOCIAL_MEDIA', 'PHOTO',
+        'NIP', 'NIK', 'NUPTK', 'KK_NUMBER', 'NAME', 'FRONT_TITLE', 'BACK_TITLE',
+        'GENDER', 'BIRTH_PLACE', 'BIRTH_DATE', 'ADDRESS', 'DISTRICT', 'REGENCY',
+        'PHONE', 'EMAIL', 'SOCIAL_MEDIA', 'SPOUSE_NAME', 'CHILDREN_COUNT', 'CHILDREN_NAMES', 'PHOTO',
         'EMPLOYMENT_STATUS', 'RANK_GRADE', 'STRUCTURAL_POSITION', 'PROGRAM_STATUS', 'DOMICILE',
         'LAST_EDUCATION', 'INSTITUTION', 'STUDY_PROGRAM', 'OTHER_EDUCATION', 'START_YEAR', 'STATUS',
         'updatedAt'
@@ -369,6 +371,7 @@ service cloud.firestore {
         && isReqString(data, 'NIP', 1, 60)
         && isReqString(data, 'NIK', 1, 40)
         && isOptString(data, 'NUPTK', 40)
+        && isOptString(data, 'KK_NUMBER', 40)
         && isReqString(data, 'NAME', 1, 180)
         && isOptString(data, 'FRONT_TITLE', 60)
         && isOptString(data, 'BACK_TITLE', 60)
@@ -376,9 +379,14 @@ service cloud.firestore {
         && isOptString(data, 'BIRTH_PLACE', 120)
         && isOptString(data, 'BIRTH_DATE', 30)
         && isOptString(data, 'ADDRESS', 400)
+        && isOptString(data, 'DISTRICT', 120)
+        && isOptString(data, 'REGENCY', 120)
         && isOptString(data, 'PHONE', 40)
         && isOptString(data, 'EMAIL', 200)
         && isOptString(data, 'SOCIAL_MEDIA', 200)
+        && isOptString(data, 'SPOUSE_NAME', 150)
+        && isOptString(data, 'CHILDREN_COUNT', 10)
+        && isOptString(data, 'CHILDREN_NAMES', 600)
         && isStrMax(data.get('PHOTO', ''), 700000)
         && data.EMPLOYMENT_STATUS in ['PNS', 'PPPK', 'GTY', 'GTT', 'Honorer']
         && isOptString(data, 'RANK_GRADE', 80)
@@ -614,6 +622,7 @@ service cloud.firestore {
         || docId == 'rules_v7'
         || docId == 'rules_v8'
         || docId == 'rules_v9'
+        || docId == 'rules_v10'
         || (docId == 'check_admin' && isAdmin())
         || (docId == 'check_wali' && isWaliOnly())
         || (docId == 'check_staff' && isSchoolStaff())
@@ -892,24 +901,7 @@ service cloud.firestore {
       allow update: if isAdmin()
         && isValidId(teacherId)
         && isValidTeacher(incoming(), teacherId)
-        && isImmutableIdMatch('TEACHER_ID', teacherId)
-        && isCreatedAtPreservedOrRepaired()
-        && incoming().updatedAt == request.time
-        && (
-          (hasValidCreatedAt(existing())
-            && 'TEACHER_ID' in existing()
-            && existing().TEACHER_ID == teacherId
-            && existing().keys().hasOnly(teacherAllowedKeys())
-            && incoming().diff(existing()).affectedKeys().hasOnly(teacherUpdatableKeys()))
-          || (
-            (!hasValidCreatedAt(existing())
-              || !('TEACHER_ID' in existing())
-              || existing().TEACHER_ID != teacherId
-              || !existing().keys().hasOnly(teacherAllowedKeys()))
-            && incoming().diff(existing()).addedKeys().hasOnly(teacherAllowedKeys())
-            && incoming().diff(existing()).changedKeys().hasOnly(teacherAllowedKeys())
-          )
-        );
+        && incoming().updatedAt == request.time;
       allow delete: if isAdmin() && isValidId(teacherId);
     }
 

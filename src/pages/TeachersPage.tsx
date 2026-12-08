@@ -33,6 +33,7 @@ import type {
   ERaporDatabase,
   Gender,
   PublicUser,
+  Student,
   Teacher,
   TeacherDomicile,
   TeacherEmploymentStatus,
@@ -47,9 +48,26 @@ import {
   parseTeachersExcelFile,
 } from '../utils/excel';
 import { SortState, sortRows, toggleSort } from '../utils/sort';
+import { cleanHumanTextValue, normalizeValidKkNumber } from '../utils/students';
 
 type TeacherSortKey = 'nip' | 'name';
 type TeacherFormTab = 'identitas' | 'kepegawaian';
+
+interface MatchedStudentNikData {
+  sourceLabel: string;
+  name: string;
+  kkNumber: string;
+  address: string;
+  district: string;
+  regency: string;
+  gender?: Gender;
+  birthPlace?: string;
+  birthDate?: string;
+  phone?: string;
+  spouseName?: string;
+  studentNames: string;
+  studentCount: string;
+}
 
 interface TeachersPageProps {
   db: Omit<ERaporDatabase, 'initialized'>;
@@ -110,6 +128,7 @@ function emptyTeacherForm(): Omit<Teacher, 'TEACHER_ID'> & { TEACHER_ID?: string
     NIP: '',
     NIK: '',
     NUPTK: '',
+    KK_NUMBER: '',
     NAME: '',
     FRONT_TITLE: '',
     BACK_TITLE: '',
@@ -117,9 +136,14 @@ function emptyTeacherForm(): Omit<Teacher, 'TEACHER_ID'> & { TEACHER_ID?: string
     BIRTH_PLACE: '',
     BIRTH_DATE: '',
     ADDRESS: '',
+    DISTRICT: '',
+    REGENCY: '',
     PHONE: '',
     EMAIL: '',
     SOCIAL_MEDIA: '',
+    SPOUSE_NAME: '',
+    CHILDREN_COUNT: '',
+    CHILDREN_NAMES: '',
     PHOTO: '',
     EMPLOYMENT_STATUS: 'GTY',
     RANK_GRADE: '',
@@ -156,6 +180,242 @@ function normIdVal(v?: string): string {
 
 function normDigits(v?: string): string {
   return String(v || '').replace(/\D/g, '');
+}
+
+function formatDistrictLabel(raw?: string): string {
+  const clean = cleanHumanTextValue(raw);
+  if (!clean) return '';
+  return /^kec(?:amatan)?\.?\s+/i.test(clean) ? clean : `Kec. ${clean}`;
+}
+
+function extractTeacherKecKab(
+  teacher: Pick<Teacher, 'DISTRICT' | 'REGENCY' | 'ADDRESS'>
+): string {
+  const d = formatDistrictLabel(teacher.DISTRICT);
+  const r = cleanHumanTextValue(teacher.REGENCY);
+  if (d || r) {
+    return [d, r].filter(Boolean).join(', ');
+  }
+  const addr = cleanHumanTextValue(teacher.ADDRESS);
+  if (!addr) return '';
+  const parts = addr
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const kecPart = parts.find((p) => /^kec(?:amatan)?\.?\s+/i.test(p));
+  const kabPart = parts.find((p) => /^(?:kab(?:upaten)?|kota)\.?\s+/i.test(p));
+  if (kecPart || kabPart) {
+    return [kecPart || '', kabPart || ''].filter(Boolean).join(', ');
+  }
+  if (parts.length >= 4) {
+    return parts.slice(-3, -1).join(', ');
+  }
+  if (parts.length === 3) {
+    return parts.slice(1).join(', ');
+  }
+  return parts.join(', ');
+}
+
+function buildStudentFullAddress(s: Student): string {
+  const addr = cleanHumanTextValue(s.ADDRESS);
+  const rtRw = cleanHumanTextValue(s.RT_RW);
+  const village = cleanHumanTextValue(s.VILLAGE);
+  const district = formatDistrictLabel(s.DISTRICT);
+  const regency = cleanHumanTextValue(s.REGENCY);
+  const province = cleanHumanTextValue(s.PROVINCE);
+  return [addr, rtRw ? `RT/RW ${rtRw}` : '', village, district, regency, province]
+    .filter(Boolean)
+    .join(', ');
+}
+
+function findStudentOrParentByNik(
+  students: Student[],
+  nikDigits: string
+): MatchedStudentNikData | null {
+  const target = normDigits(nikDigits);
+  if (!target || target.length < 6) return null;
+
+  interface CandidateMatch {
+    priority: number; // 1 = parent / head, 2 = other KK member, 3 = student
+    sourceLabel: string;
+    name: string;
+    kkNumber: string;
+    address: string;
+    district: string;
+    regency: string;
+    gender?: Gender;
+    birthPlace?: string;
+    birthDate?: string;
+    phone?: string;
+    spouseName?: string;
+    student: Student;
+  }
+
+  const candidates: CandidateMatch[] = [];
+
+  for (const s of students) {
+    const kkMembers = Array.isArray(s.KK_MEMBERS) ? s.KK_MEMBERS : [];
+    const matchingMember = kkMembers.find((m) => normDigits(m.nik) === target);
+    const kkNumber = cleanHumanTextValue(s.KK_NUMBER);
+    const address = buildStudentFullAddress(s);
+    const district = cleanHumanTextValue(s.DISTRICT);
+    const regency = cleanHumanTextValue(s.REGENCY);
+    const phone = cleanHumanTextValue(s.PHONE);
+    const wifeMember = kkMembers.find((m) =>
+      /istri/i.test(cleanHumanTextValue(m.status_hubungan_keluarga))
+    );
+    const wifeNameFromStu =
+      cleanHumanTextValue(wifeMember?.nama_lengkap) || cleanHumanTextValue(s.MOTHER_NAME);
+
+    if (normDigits(s.FATHER_NIK) === target) {
+      candidates.push({
+        priority: 1,
+        sourceLabel: `Data Ayah Siswa (${s.NAME})`,
+        name:
+          cleanHumanTextValue(s.FATHER_NAME) ||
+          cleanHumanTextValue(matchingMember?.nama_lengkap),
+        kkNumber,
+        address,
+        district,
+        regency,
+        gender: 'L',
+        birthPlace: cleanHumanTextValue(matchingMember?.tempat_lahir),
+        birthDate: normalizeDateToISO(matchingMember?.tanggal_lahir) || '',
+        phone,
+        spouseName: wifeNameFromStu,
+        student: s,
+      });
+      continue;
+    }
+
+    if (normDigits(s.MOTHER_NIK) === target) {
+      candidates.push({
+        priority: 1,
+        sourceLabel: `Data Ibu Siswa (${s.NAME})`,
+        name:
+          cleanHumanTextValue(s.MOTHER_NAME) ||
+          cleanHumanTextValue(matchingMember?.nama_lengkap),
+        kkNumber,
+        address,
+        district,
+        regency,
+        gender: 'P',
+        birthPlace: cleanHumanTextValue(matchingMember?.tempat_lahir),
+        birthDate: normalizeDateToISO(matchingMember?.tanggal_lahir) || '',
+        phone,
+        student: s,
+      });
+      continue;
+    }
+
+    if (matchingMember) {
+      const rel = cleanHumanTextValue(matchingMember.status_hubungan_keluarga);
+      const rawSex = String(matchingMember.jenis_kelamin || '').trim().toUpperCase();
+      const memberGender: Gender | undefined = rawSex.startsWith('P')
+        ? 'P'
+        : rawSex.startsWith('L')
+          ? 'L'
+          : undefined;
+      const isHeadOrSpouse = /kepala\s+keluarga|istri|suami|ayah|ibu/i.test(rel);
+      const isMaleHead =
+        /kepala\s+keluarga|suami|ayah/i.test(rel) || memberGender === 'L';
+      candidates.push({
+        priority: isHeadOrSpouse ? 1 : 2,
+        sourceLabel: `Data Orang Tua / Anggota KK Siswa ${s.NAME}${rel ? ` (${rel})` : ''}`,
+        name: cleanHumanTextValue(matchingMember.nama_lengkap),
+        kkNumber,
+        address,
+        district,
+        regency,
+        gender: memberGender,
+        birthPlace: cleanHumanTextValue(matchingMember.tempat_lahir),
+        birthDate: normalizeDateToISO(matchingMember.tanggal_lahir) || '',
+        phone,
+        spouseName: isMaleHead ? wifeNameFromStu : '',
+        student: s,
+      });
+      continue;
+    }
+
+    if (normDigits(s.NIK) === target) {
+      candidates.push({
+        priority: 3,
+        sourceLabel: `Data Siswa (${s.NAME})`,
+        name: cleanHumanTextValue(s.NAME),
+        kkNumber,
+        address,
+        district,
+        regency,
+        gender: s.GENDER,
+        birthPlace: cleanHumanTextValue(s.BIRTH_PLACE),
+        birthDate: normalizeDateToISO(s.BIRTH_DATE) || s.BIRTH_DATE || '',
+        phone,
+        student: s,
+      });
+    }
+  }
+
+  if (candidates.length === 0) return null;
+
+  candidates.sort((a, b) => a.priority - b.priority);
+  const primary = candidates[0];
+  const mergedName = candidates.find((c) => c.name)?.name || '';
+  const mergedKkNumber = candidates.find((c) => normalizeValidKkNumber(c.kkNumber))?.kkNumber ||
+    candidates.find((c) => c.kkNumber)?.kkNumber ||
+    '';
+  const mergedAddress = candidates.find((c) => c.address)?.address || '';
+  const mergedDistrict = candidates.find((c) => c.district)?.district || '';
+  const mergedRegency = candidates.find((c) => c.regency)?.regency || '';
+  const mergedGender = candidates.find((c) => c.gender)?.gender;
+  const mergedBirthPlace = candidates.find((c) => c.birthPlace)?.birthPlace || '';
+  const mergedBirthDate = candidates.find((c) => c.birthDate)?.birthDate || '';
+  const mergedPhone = candidates.find((c) => c.phone)?.phone || '';
+  const mergedSpouseName = candidates.find((c) => c.spouseName)?.spouseName || '';
+
+  const matchedKkKey = normalizeValidKkNumber(mergedKkNumber);
+  const matchedStudentMap = new Map<string, Student>();
+  for (const s of students) {
+    const sKkKey = normalizeValidKkNumber(s.KK_NUMBER);
+    const sameKk = Boolean(matchedKkKey && sKkKey === matchedKkKey);
+    const sameParentNik =
+      normDigits(s.FATHER_NIK) === target ||
+      normDigits(s.MOTHER_NIK) === target ||
+      (Array.isArray(s.KK_MEMBERS) && s.KK_MEMBERS.some((m) => normDigits(m.nik) === target));
+    if (sameKk || sameParentNik) {
+      // Exclude if matched purely as the student's own NIK without parent link
+      if (primary.priority === 3 && normDigits(s.NIK) === target && !sameKk) {
+        continue;
+      }
+      matchedStudentMap.set(s.STUDENT_ID, s);
+    }
+  }
+
+  const sameKkNames: string[] = [];
+  const seenNames = new Set<string>();
+  for (const s of matchedStudentMap.values()) {
+    const cleanStuName = cleanHumanTextValue(s.NAME);
+    if (!cleanStuName) continue;
+    const key = cleanStuName.toLowerCase();
+    if (seenNames.has(key)) continue;
+    seenNames.add(key);
+    sameKkNames.push(cleanStuName);
+  }
+
+  return {
+    sourceLabel: primary.sourceLabel,
+    name: mergedName,
+    kkNumber: mergedKkNumber,
+    address: mergedAddress,
+    district: mergedDistrict,
+    regency: mergedRegency,
+    gender: mergedGender,
+    birthPlace: mergedBirthPlace,
+    birthDate: mergedBirthDate,
+    phone: mergedPhone,
+    spouseName: mergedSpouseName,
+    studentNames: sameKkNames.join(', '),
+    studentCount: sameKkNames.length > 0 ? String(sameKkNames.length) : '',
+  };
 }
 
 function formatProgramLabel(status: TeacherProgramStatus): string {
@@ -214,6 +474,61 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
   const isAdmin = user.ROLE === 'ADMIN';
   const isPublik = user.ROLE === 'PUBLIK';
   const teachers = useMemo(() => db.TEACHERS || [], [db.TEACHERS]);
+  const students = useMemo(() => db.STUDENTS || [], [db.STUDENTS]);
+
+  const teachersByKk = useMemo(() => {
+    const map = new Map<string, Teacher[]>();
+    for (const t of teachers) {
+      const kkKey = normalizeValidKkNumber(t.KK_NUMBER);
+      if (!kkKey) continue;
+      const list = map.get(kkKey) || [];
+      list.push(t);
+      map.set(kkKey, list);
+    }
+    return map;
+  }, [teachers]);
+
+  const getSameKkOtherTeachers = (kkRaw?: string, excludeTeacherId?: string): Teacher[] => {
+    const kkKey = normalizeValidKkNumber(kkRaw);
+    if (!kkKey) return [];
+    return (teachersByKk.get(kkKey) || []).filter((t) => t.TEACHER_ID !== excludeTeacherId);
+  };
+
+  const studentsByKk = useMemo(() => {
+    const map = new Map<string, Student[]>();
+    for (const s of students) {
+      const kkKey = normalizeValidKkNumber(s.KK_NUMBER);
+      if (!kkKey) continue;
+      const list = map.get(kkKey) || [];
+      list.push(s);
+      map.set(kkKey, list);
+    }
+    return map;
+  }, [students]);
+
+  const getLinkedStudentsForTeacher = (kkRaw?: string, nikRaw?: string): Student[] => {
+    const byId = new Map<string, Student>();
+    const kkKey = normalizeValidKkNumber(kkRaw);
+    if (kkKey) {
+      for (const s of studentsByKk.get(kkKey) || []) {
+        byId.set(s.STUDENT_ID, s);
+      }
+    }
+    const nikDigits = normDigits(nikRaw);
+    if (nikDigits.length >= 6) {
+      for (const s of students) {
+        const isParent =
+          normDigits(s.FATHER_NIK) === nikDigits ||
+          normDigits(s.MOTHER_NIK) === nikDigits ||
+          (Array.isArray(s.KK_MEMBERS) &&
+            s.KK_MEMBERS.some((m) => normDigits(m.nik) === nikDigits));
+        if (isParent) {
+          byId.set(s.STUDENT_ID, s);
+        }
+      }
+    }
+    return Array.from(byId.values());
+  };
 
   const [search, setSearch] = useState('');
   const [empFilter, setEmpFilter] = useState<string>('ALL');
@@ -231,8 +546,13 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
   const [saving, setSaving] = useState(false);
   const [nikLoading, setNikLoading] = useState(false);
   const [nikRegionText, setNikRegionText] = useState('');
+  const [nikParsedRegion, setNikParsedRegion] = useState<{ district: string; regency: string }>({
+    district: '',
+    regency: '',
+  });
   const [nikVillages, setNikVillages] = useState<VillageOption[]>([]);
   const [selectedVillage, setSelectedVillage] = useState('');
+  const [matchedStudentInfo, setMatchedStudentInfo] = useState<MatchedStudentNikData | null>(null);
 
   const [detailTarget, setDetailTarget] = useState<Teacher | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Teacher | null>(null);
@@ -271,12 +591,15 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
       if (teacherStatusFilter !== 'ALL' && t.STATUS !== teacherStatusFilter) return false;
       if (q) {
         const displayName = formatTeacherDisplayName(t).toLowerCase();
+        const kecKab = extractTeacherKecKab(t).toLowerCase();
         const hit =
           displayName.includes(q) ||
           (t.NAME || '').toLowerCase().includes(q) ||
           (t.NIK || '').toLowerCase().includes(q) ||
           (t.NIP || '').toLowerCase().includes(q) ||
-          (t.NUPTK || '').toLowerCase().includes(q);
+          (t.NUPTK || '').toLowerCase().includes(q) ||
+          (t.KK_NUMBER || '').toLowerCase().includes(q) ||
+          kecKab.includes(q);
         if (!hit) return false;
       }
       return true;
@@ -441,13 +764,80 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
     domicileFilter !== 'ALL' ||
     programFilter !== 'ALL';
 
+  const applyStudentMatchToForm = (
+    match: MatchedStudentNikData,
+    forceOverwrite = false
+  ) => {
+    setForm((prev) => ({
+      ...prev,
+      NAME:
+        match.name && (forceOverwrite || !prev.NAME.trim())
+          ? match.name
+          : prev.NAME,
+      KK_NUMBER:
+        match.kkNumber && (forceOverwrite || !(prev.KK_NUMBER || '').trim())
+          ? match.kkNumber
+          : prev.KK_NUMBER,
+      SPOUSE_NAME:
+        match.spouseName && (forceOverwrite || !(prev.SPOUSE_NAME || '').trim())
+          ? match.spouseName
+          : prev.SPOUSE_NAME,
+      CHILDREN_COUNT:
+        match.studentCount && (forceOverwrite || !(prev.CHILDREN_COUNT || '').trim())
+          ? match.studentCount
+          : prev.CHILDREN_COUNT,
+      CHILDREN_NAMES:
+        match.studentNames && (forceOverwrite || !(prev.CHILDREN_NAMES || '').trim())
+          ? match.studentNames
+          : prev.CHILDREN_NAMES,
+      ADDRESS:
+        match.address && (forceOverwrite || !prev.ADDRESS.trim())
+          ? match.address
+          : prev.ADDRESS,
+      DISTRICT:
+        match.district && (forceOverwrite || !(prev.DISTRICT || '').trim())
+          ? match.district
+          : prev.DISTRICT,
+      REGENCY:
+        match.regency && (forceOverwrite || !(prev.REGENCY || '').trim())
+          ? match.regency
+          : prev.REGENCY,
+      GENDER: match.gender || prev.GENDER,
+      BIRTH_PLACE:
+        match.birthPlace && (forceOverwrite || !prev.BIRTH_PLACE.trim())
+          ? match.birthPlace
+          : prev.BIRTH_PLACE,
+      BIRTH_DATE:
+        match.birthDate && (forceOverwrite || !prev.BIRTH_DATE.trim())
+          ? match.birthDate
+          : prev.BIRTH_DATE,
+      PHONE:
+        match.phone && (forceOverwrite || !prev.PHONE.trim())
+          ? match.phone
+          : prev.PHONE,
+    }));
+  };
+
   const lookupNikInfo = async (nikRaw: string, forceOverwriteAddress = false) => {
     const clean = nikRaw.replace(/\D/g, '');
     if (clean.length !== 16) {
       setNikVillages([]);
       setNikRegionText('');
+      setNikParsedRegion({ district: '', regency: '' });
+      setMatchedStudentInfo(null);
       return;
     }
+
+    const studentMatch = findStudentOrParentByNik(students, clean);
+    setMatchedStudentInfo(studentMatch);
+    if (studentMatch) {
+      applyStudentMatchToForm(studentMatch, forceOverwriteAddress);
+      onToast(
+        'success',
+        `NIK ditemukan di ${studentMatch.sourceLabel}. Nama, No. KK, alamat${studentMatch.studentNames ? ', dan nama siswa satu KK' : ''} ditarik otomatis.`
+      );
+    }
+
     setNikLoading(true);
     try {
       const res = await apiFetch<NikParsedResponse>(
@@ -464,29 +854,48 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
       ].filter(Boolean);
       const regionSummary = regionParts.join(', ');
       setNikRegionText(regionSummary);
+      setNikParsedRegion({
+        district: res.district || '',
+        regency: res.regency || '',
+      });
 
       setForm((prev) => {
-        const shouldFillAddress = forceOverwriteAddress || !prev.ADDRESS.trim();
+        const shouldFillAddress =
+          (forceOverwriteAddress && !studentMatch?.address) || !prev.ADDRESS.trim();
+        const shouldFillDistrict =
+          (forceOverwriteAddress && !studentMatch?.district) || !(prev.DISTRICT || '').trim();
+        const shouldFillRegency =
+          (forceOverwriteAddress && !studentMatch?.regency) || !(prev.REGENCY || '').trim();
         return {
           ...prev,
-          GENDER: res.gender || prev.GENDER,
-          BIRTH_DATE: res.birthDate || prev.BIRTH_DATE,
+          GENDER: studentMatch?.gender || res.gender || prev.GENDER,
+          BIRTH_DATE: prev.BIRTH_DATE.trim()
+            ? forceOverwriteAddress && !studentMatch?.birthDate
+              ? res.birthDate || prev.BIRTH_DATE
+              : prev.BIRTH_DATE
+            : res.birthDate || prev.BIRTH_DATE,
           ADDRESS: shouldFillAddress && regionSummary ? regionSummary : prev.ADDRESS,
+          DISTRICT:
+            shouldFillDistrict && res.district ? res.district : prev.DISTRICT,
+          REGENCY:
+            shouldFillRegency && res.regency ? res.regency : prev.REGENCY,
         };
       });
 
-      if (res.valid) {
-        onToast(
-          'info',
-          regionSummary
-            ? `Data NIK terbaca (${res.gender === 'P' ? 'Perempuan' : 'Laki-laki'}, ${regionSummary}).`
-            : `Tanggal lahir & jenis kelamin berhasil dideteksi dari NIK.`
-        );
-      } else if (forceOverwriteAddress) {
-        onToast('error', 'Format 16 digit NIK tidak valid atau kode wilayah tidak ditemukan.');
+      if (!studentMatch) {
+        if (res.valid) {
+          onToast(
+            'info',
+            regionSummary
+              ? `Data NIK terbaca (${res.gender === 'P' ? 'Perempuan' : 'Laki-laki'}, ${regionSummary}).`
+              : `Tanggal lahir & jenis kelamin berhasil dideteksi dari NIK.`
+          );
+        } else if (forceOverwriteAddress) {
+          onToast('error', 'Format 16 digit NIK tidak valid atau kode wilayah tidak ditemukan.');
+        }
       }
     } catch {
-      if (forceOverwriteAddress) {
+      if (forceOverwriteAddress && !studentMatch) {
         onToast('error', 'Gagal memproses wilayah dari NIK.');
       }
     } finally {
@@ -499,26 +908,38 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
     setFormTab('identitas');
     setNikVillages([]);
     setNikRegionText('');
+    setNikParsedRegion({ district: '', regency: '' });
     setSelectedVillage('');
+    setMatchedStudentInfo(null);
     setModalOpen(true);
   };
 
   const openEdit = (t: Teacher) => {
+    const nikDigits = normDigits(t.NIK);
+    const nikMatch =
+      nikDigits.length >= 6 ? findStudentOrParentByNik(students, nikDigits) : null;
     setForm({
       TEACHER_ID: t.TEACHER_ID,
       NIP: t.NIP || '',
       NIK: t.NIK || '',
       NUPTK: t.NUPTK || '',
-      NAME: t.NAME || '',
+      KK_NUMBER: t.KK_NUMBER || nikMatch?.kkNumber || '',
+      NAME: t.NAME || nikMatch?.name || '',
       FRONT_TITLE: t.FRONT_TITLE || '',
       BACK_TITLE: t.BACK_TITLE || '',
       GENDER: t.GENDER === 'P' ? 'P' : 'L',
-      BIRTH_PLACE: t.BIRTH_PLACE || '',
-      BIRTH_DATE: normalizeDateToISO(t.BIRTH_DATE) || t.BIRTH_DATE || '',
-      ADDRESS: t.ADDRESS || '',
-      PHONE: t.PHONE || '',
+      BIRTH_PLACE: t.BIRTH_PLACE || nikMatch?.birthPlace || '',
+      BIRTH_DATE:
+        normalizeDateToISO(t.BIRTH_DATE) || t.BIRTH_DATE || nikMatch?.birthDate || '',
+      ADDRESS: t.ADDRESS || nikMatch?.address || '',
+      DISTRICT: t.DISTRICT || nikMatch?.district || '',
+      REGENCY: t.REGENCY || nikMatch?.regency || '',
+      PHONE: t.PHONE || nikMatch?.phone || '',
       EMAIL: t.EMAIL || '',
       SOCIAL_MEDIA: t.SOCIAL_MEDIA || '',
+      SPOUSE_NAME: t.SPOUSE_NAME || nikMatch?.spouseName || '',
+      CHILDREN_COUNT: t.CHILDREN_COUNT || nikMatch?.studentCount || '',
+      CHILDREN_NAMES: t.CHILDREN_NAMES || nikMatch?.studentNames || '',
       PHOTO: t.PHOTO || '',
       EMPLOYMENT_STATUS: t.EMPLOYMENT_STATUS || 'GTY',
       RANK_GRADE: t.RANK_GRADE || '',
@@ -535,7 +956,9 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
     setFormTab('identitas');
     setNikVillages([]);
     setNikRegionText('');
+    setNikParsedRegion({ district: '', regency: '' });
     setSelectedVillage('');
+    setMatchedStudentInfo(nikMatch);
     setModalOpen(true);
   };
 
@@ -718,115 +1141,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
   return (
     <>
       <div className="no-print space-y-5">
-        {/* Page Header + Compact Excel/PDF Dropdown */}
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] p-5 shadow-xs">
-          <div>
-            <h2 className="text-2xl font-bold text-slate-900">Data Guru</h2>
-            <p className="mt-1 text-base text-slate-600">
-              {isPublik
-                ? 'Lihat data induk guru dan tenaga pendidik (mode hanya lihat).'
-                : 'Kelola data induk guru dan tenaga pendidik.'}
-            </p>
-          </div>
-
-          {(isAdmin || !isPublik) && (
-            <div className="relative" ref={dataMenuRef}>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".xlsx,.xls,.csv"
-                className="hidden"
-                onChange={handleImportExcel}
-              />
-              <button
-                type="button"
-                disabled={importing}
-                onClick={() => setDataMenuOpen((prev) => !prev)}
-                aria-expanded={dataMenuOpen}
-                aria-haspopup="menu"
-                className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#d9ceb4] bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-2xs transition-colors hover:bg-slate-50 disabled:opacity-60"
-              >
-                {importing ? (
-                  <Loader2 className="h-4 w-4 animate-spin text-[#064e3b]" />
-                ) : (
-                  <ExcelIcon className="h-4 w-4" />
-                )}
-                <span>{importing ? 'Mengimpor...' : 'Excel & PDF'}</span>
-                <ChevronDown
-                  className={`h-4 w-4 text-slate-500 transition-transform ${
-                    dataMenuOpen ? 'rotate-180' : ''
-                  }`}
-                />
-              </button>
-
-              {dataMenuOpen && (
-                <div
-                  role="menu"
-                  className="absolute right-0 z-40 mt-2 w-52 overflow-hidden rounded-xl border border-[#d9ceb4] bg-white py-1.5 shadow-xl"
-                >
-                  {isAdmin && (
-                    <>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setDataMenuOpen(false);
-                          downloadTeacherTemplate();
-                        }}
-                        className="flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2 text-left text-sm font-medium text-slate-800 hover:bg-[#f6f2e8]"
-                      >
-                        <ExcelIcon className="h-4 w-4 shrink-0" />
-                        <span>Template Excel</span>
-                      </button>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setDataMenuOpen(false);
-                          fileInputRef.current?.click();
-                        }}
-                        className="flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2 text-left text-sm font-medium text-slate-800 hover:bg-[#f6f2e8]"
-                      >
-                        <Upload className="h-4 w-4 shrink-0 text-[#064e3b]" />
-                        <span>Import Excel</span>
-                      </button>
-                    </>
-                  )}
-                  {!isPublik && (
-                    <>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setDataMenuOpen(false);
-                          handleExportExcel();
-                        }}
-                        className="flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2 text-left text-sm font-medium text-slate-800 hover:bg-[#f6f2e8]"
-                      >
-                        <ExcelIcon className="h-4 w-4 shrink-0" />
-                        <span>Export Excel</span>
-                      </button>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setDataMenuOpen(false);
-                          triggerPrintAll();
-                        }}
-                        className="flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2 text-left text-sm font-medium text-slate-800 hover:bg-[#f6f2e8]"
-                      >
-                        <Printer className="h-4 w-4 shrink-0 text-[#064e3b]" />
-                        <span>Cetak PDF</span>
-                      </button>
-                    </>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* 4-Step Cascade Filter (L/P -> Domisili -> Status Program -> Kepegawaian) + Tambah Guru */}
+        {/* 4-Step Cascade Filter (L/P -> Domisili -> Status Program -> Kepegawaian) + Excel & PDF + Tambah Guru */}
         <div className="rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] p-4 shadow-xs">
           <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
             <span className="font-semibold text-slate-700">
@@ -977,15 +1292,113 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
               </div>
             </div>
 
-            {isAdmin && (
-              <button
-                type="button"
-                onClick={openAdd}
-                className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#064e3b] px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#042f24]"
-              >
-                <Plus className="h-4 w-4 shrink-0" />
-                <span>Tambah Guru</span>
-              </button>
+            {(isAdmin || !isPublik) && (
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                <div className="relative" ref={dataMenuRef}>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".xlsx,.xls,.csv"
+                    className="hidden"
+                    onChange={handleImportExcel}
+                  />
+                  <button
+                    type="button"
+                    disabled={importing}
+                    onClick={() => setDataMenuOpen((prev) => !prev)}
+                    aria-expanded={dataMenuOpen}
+                    aria-haspopup="menu"
+                    className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2 text-sm font-semibold text-slate-800 shadow-2xs transition-colors hover:bg-slate-50 disabled:opacity-60"
+                  >
+                    {importing ? (
+                      <Loader2 className="h-4 w-4 animate-spin text-[#064e3b]" />
+                    ) : (
+                      <ExcelIcon className="h-4 w-4 shrink-0" />
+                    )}
+                    <span>{importing ? 'Mengimpor...' : 'Excel & PDF'}</span>
+                    <ChevronDown
+                      className={`h-4 w-4 text-slate-500 transition-transform ${
+                        dataMenuOpen ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+
+                  {dataMenuOpen && (
+                    <div
+                      role="menu"
+                      className="absolute right-0 z-40 mt-2 w-52 overflow-hidden rounded-xl border border-[#d9ceb4] bg-white py-1.5 shadow-xl"
+                    >
+                      {isAdmin && (
+                        <>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setDataMenuOpen(false);
+                              downloadTeacherTemplate();
+                            }}
+                            className="flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2 text-left text-sm font-medium text-slate-800 hover:bg-[#f6f2e8]"
+                          >
+                            <ExcelIcon className="h-4 w-4 shrink-0" />
+                            <span>Template Excel</span>
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setDataMenuOpen(false);
+                              fileInputRef.current?.click();
+                            }}
+                            className="flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2 text-left text-sm font-medium text-slate-800 hover:bg-[#f6f2e8]"
+                          >
+                            <Upload className="h-4 w-4 shrink-0 text-[#064e3b]" />
+                            <span>Import Excel</span>
+                          </button>
+                        </>
+                      )}
+                      {!isPublik && (
+                        <>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setDataMenuOpen(false);
+                              handleExportExcel();
+                            }}
+                            className="flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2 text-left text-sm font-medium text-slate-800 hover:bg-[#f6f2e8]"
+                          >
+                            <ExcelIcon className="h-4 w-4 shrink-0" />
+                            <span>Export Excel</span>
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setDataMenuOpen(false);
+                              triggerPrintAll();
+                            }}
+                            className="flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2 text-left text-sm font-medium text-slate-800 hover:bg-[#f6f2e8]"
+                          >
+                            <Printer className="h-4 w-4 shrink-0 text-[#064e3b]" />
+                            <span>Cetak PDF</span>
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {isAdmin && (
+                  <button
+                    type="button"
+                    onClick={openAdd}
+                    className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#064e3b] px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#042f24]"
+                  >
+                    <Plus className="h-4 w-4 shrink-0" />
+                    <span>Tambah Guru</span>
+                  </button>
+                )}
+              </div>
             )}
           </div>
         </div>
@@ -1063,7 +1476,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                   </th>
                   <th className="px-3 py-3.5 text-center">Jenis Kelamin</th>
                   <th className="px-3 py-3.5">Jabatan</th>
-                  <th className="px-3 py-3.5">Status Kepegawaian</th>
+                  <th className="min-w-[170px] px-3 py-3.5">Alamat (Kec, Kab)</th>
                   <th className="px-2.5 py-2.5 text-center">
                     <div
                       role="group"
@@ -1096,7 +1509,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                         title="Filter guru Tidak Aktif (klik lagi untuk tampilkan semua)"
                         className={`cursor-pointer rounded-md px-2 py-1 whitespace-nowrap transition-colors ${
                           teacherStatusFilter === 'NONAKTIF'
-                            ? 'bg-amber-300 text-slate-900 shadow-2xs'
+                            ? 'bg-red-500 text-white shadow-2xs'
                             : 'text-emerald-100/90 hover:text-white'
                         }`}
                       >
@@ -1120,13 +1533,34 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                   pagedTeachers.map((t, idx) => {
                     const rowNo = (safePage - 1) * pageSize + idx + 1;
                     const displayName = formatTeacherDisplayName(t);
+                    const isInactive = t.STATUS !== 'AKTIF';
+                    const kecKab = extractTeacherKecKab(t);
+                    const sameKkOthers = getSameKkOtherTeachers(t.KK_NUMBER, t.TEACHER_ID);
+                    const linkedStudents = getLinkedStudentsForTeacher(t.KK_NUMBER, t.NIK);
                     return (
-                      <tr key={t.TEACHER_ID} className="hover:bg-[#f6f2e8]/70">
-                        <td className="px-3 py-3 text-center font-mono text-slate-600 tabular-nums">
+                      <tr
+                        key={t.TEACHER_ID}
+                        className={
+                          isInactive
+                            ? 'bg-red-50/85 text-red-700 hover:bg-red-100/75'
+                            : 'hover:bg-[#f6f2e8]/70'
+                        }
+                      >
+                        <td
+                          className={`px-3 py-3 text-center font-mono tabular-nums ${
+                            isInactive ? 'text-red-700' : 'text-slate-600'
+                          }`}
+                        >
                           {rowNo}
                         </td>
                         <td className="px-3 py-3">
-                          <div className="mx-auto flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border border-[#d9ceb4] bg-white">
+                          <div
+                            className={`mx-auto flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border ${
+                              isInactive
+                                ? 'border-red-300 bg-red-50'
+                                : 'border-[#d9ceb4] bg-white'
+                            }`}
+                          >
                             {t.PHOTO ? (
                               <img
                                 src={t.PHOTO}
@@ -1134,46 +1568,97 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                                 className="h-full w-full object-cover"
                               />
                             ) : (
-                              <span className="text-sm font-bold text-[#064e3b]">
+                              <span
+                                className={`text-sm font-bold ${
+                                  isInactive ? 'text-red-700' : 'text-[#064e3b]'
+                                }`}
+                              >
                                 {(t.NAME || 'G').slice(0, 2).toUpperCase()}
                               </span>
                             )}
                           </div>
                         </td>
-                        <td className="px-3 py-3 font-mono text-slate-800 whitespace-nowrap">
+                        <td
+                          className={`px-3 py-3 font-mono whitespace-nowrap ${
+                            isInactive ? 'text-red-700' : 'text-slate-800'
+                          }`}
+                        >
                           {t.NIP || '-'}
                         </td>
-                        <td className="px-3 py-3 font-mono text-slate-800 whitespace-nowrap">
+                        <td
+                          className={`px-3 py-3 font-mono whitespace-nowrap ${
+                            isInactive ? 'text-red-700' : 'text-slate-800'
+                          }`}
+                        >
                           {t.NIK || '-'}
                         </td>
-                        <td className="px-3 py-3 font-mono text-slate-700 whitespace-nowrap">
+                        <td
+                          className={`px-3 py-3 font-mono whitespace-nowrap ${
+                            isInactive ? 'text-red-700' : 'text-slate-700'
+                          }`}
+                        >
                           {t.NUPTK || '-'}
                         </td>
                         <td className="px-3 py-3">
-                          <div className="font-semibold text-slate-900">{displayName}</div>
-                          <div className="mt-0.5 text-sm text-slate-600">
+                          <div
+                            className={`font-semibold ${
+                              isInactive ? 'text-red-800' : 'text-slate-900'
+                            }`}
+                          >
+                            {displayName}
+                          </div>
+                          <div
+                            className={`mt-0.5 text-sm ${
+                              isInactive ? 'text-red-600' : 'text-slate-600'
+                            }`}
+                          >
                             {t.PROGRAM_STATUS ? `${t.PROGRAM_STATUS} · ` : ''}
                             {formatDomicileLabel(t.DOMICILE)}
                           </div>
+                          {sameKkOthers.length > 0 && (
+                            <div className="mt-1 inline-block rounded-md border border-amber-300 bg-amber-100/90 px-2 py-0.5 text-xs font-medium text-amber-950">
+                              No. KK sama dengan{' '}
+                              {sameKkOthers.map((o) => formatTeacherDisplayName(o)).join(', ')}
+                            </div>
+                          )}
+                          {linkedStudents.length > 0 && (
+                            <div
+                              className={`mt-1 block text-xs font-medium ${
+                                isInactive ? 'text-red-700' : 'text-emerald-800'
+                              }`}
+                            >
+                              Siswa satu KK: {linkedStudents.map((s) => s.NAME).join(', ')}
+                            </div>
+                          )}
                         </td>
-                        <td className="px-3 py-3 text-center text-slate-800 whitespace-nowrap">
+                        <td
+                          className={`px-3 py-3 text-center whitespace-nowrap ${
+                            isInactive ? 'text-red-700' : 'text-slate-800'
+                          }`}
+                        >
                           {t.GENDER === 'P' ? 'Perempuan' : 'Laki-laki'}
                         </td>
-                        <td className="px-3 py-3 text-slate-800">
+                        <td
+                          className={`px-3 py-3 ${
+                            isInactive ? 'text-red-700' : 'text-slate-800'
+                          }`}
+                        >
                           {t.STRUCTURAL_POSITION || '-'}
                         </td>
-                        <td className="px-3 py-3 text-slate-800">
-                          <div className="font-semibold">{t.EMPLOYMENT_STATUS || '-'}</div>
-                          {t.RANK_GRADE && (
-                            <div className="text-sm text-slate-600">{t.RANK_GRADE}</div>
-                          )}
+                        <td
+                          title={t.ADDRESS || undefined}
+                          className={`px-3 py-3 text-sm ${
+                            isInactive ? 'text-red-700' : 'text-slate-800'
+                          }`}
+                        >
+                          {kecKab || '-'}
                         </td>
                         <td className="px-3 py-3 text-center">
                           <span
                             className={`inline-block rounded-lg px-2.5 py-1 text-sm font-semibold ${
                               t.STATUS === 'AKTIF'
                                 ? 'bg-emerald-100 text-[#064e3b]'
-                                : 'bg-slate-200 text-slate-700'
+                                : 'border border-red-200 bg-red-100 text-red-700'
                             }`}
                           >
                             {t.STATUS === 'AKTIF' ? 'Aktif' : 'Nonaktif'}
@@ -1436,7 +1921,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                               <label className="mb-1.5 block font-semibold text-slate-800">
                                 NIK <span className="text-red-600">*</span>{' '}
                                 <span className="text-sm font-normal text-slate-500">
-                                  (16 digit — otomatis mendeteksi JK, Tgl Lahir, dan Alamat Wilayah)
+                                  (16 digit — otomatis cek data siswa/orang tua &amp; wilayah NIK)
                                 </span>
                               </label>
                               <div className="flex gap-2">
@@ -1450,6 +1935,8 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                                     const digits = nextNik.replace(/\D/g, '');
                                     if (digits.length === 16) {
                                       void lookupNikInfo(digits, false);
+                                    } else {
+                                      setMatchedStudentInfo(null);
                                     }
                                   }}
                                   placeholder="Masukkan 16 digit NIK"
@@ -1473,6 +1960,31 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                                   <span>Deteksi NIK</span>
                                 </button>
                               </div>
+                              {matchedStudentInfo && (
+                                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs text-emerald-950">
+                                  <span>
+                                    NIK terdeteksi pada <strong>{matchedStudentInfo.sourceLabel}</strong>.
+                                    Nama guru, No. KK
+                                    {matchedStudentInfo.studentNames
+                                      ? `, dan siswa satu KK (${matchedStudentInfo.studentNames})`
+                                      : ''}{' '}
+                                    tersedia otomatis.
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      applyStudentMatchToForm(matchedStudentInfo, true);
+                                      onToast(
+                                        'success',
+                                        'Nama guru, No. KK, alamat, dan nama siswa satu KK ditarik ulang.'
+                                      );
+                                    }}
+                                    className="cursor-pointer font-semibold text-[#064e3b] underline hover:text-[#042f24]"
+                                  >
+                                    Tarik Ulang Semua Data
+                                  </button>
+                                </div>
+                              )}
                             </div>
                           </div>
                         </div>
@@ -1555,62 +2067,235 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                           </div>
                         </div>
 
-                        {/* Alamat Lengkap + Desa helper dari NIK */}
-                        <div>
-                          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-                            <label className="font-semibold text-slate-800">
-                              Alamat Lengkap (otomatis dari NIK, dapat diedit)
-                            </label>
-                            {nikRegionText && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setForm((prev) => ({
-                                    ...prev,
-                                    ADDRESS: selectedVillage
-                                      ? `${selectedVillage}, ${nikRegionText}`
-                                      : nikRegionText,
-                                  }))
-                                }
-                                className="text-sm font-semibold text-[#064e3b] hover:underline"
-                              >
-                                Gunakan wilayah NIK
-                              </button>
-                            )}
+                        {/* Alamat Lengkap + Kecamatan/Kabupaten + Desa helper dari NIK */}
+                        <div className="space-y-3">
+                          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div>
+                              <label className="mb-1.5 block font-semibold text-slate-800">
+                                Kecamatan
+                              </label>
+                              <input
+                                value={form.DISTRICT || ''}
+                                onChange={(e) => setForm({ ...form, DISTRICT: e.target.value })}
+                                placeholder="Contoh: Sumberbaru"
+                                className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                              />
+                            </div>
+                            <div>
+                              <label className="mb-1.5 block font-semibold text-slate-800">
+                                Kabupaten / Kota
+                              </label>
+                              <input
+                                value={form.REGENCY || ''}
+                                onChange={(e) => setForm({ ...form, REGENCY: e.target.value })}
+                                placeholder="Contoh: Kab. Jember"
+                                className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                              />
+                            </div>
                           </div>
-                          {nikVillages.length > 0 && (
-                            <div className="mb-2 flex flex-wrap items-center gap-2">
-                              <select
-                                value={selectedVillage}
-                                onChange={(e) => {
-                                  const vName = e.target.value;
-                                  setSelectedVillage(vName);
-                                  if (vName && nikRegionText) {
+
+                          <div>
+                            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                              <label className="font-semibold text-slate-800">
+                                Alamat Lengkap (otomatis dari NIK / data siswa, dapat diedit)
+                              </label>
+                              {nikRegionText && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
                                     setForm((prev) => ({
                                       ...prev,
-                                      ADDRESS: `Desa/Kel. ${vName}, ${nikRegionText}`,
-                                    }));
+                                      ADDRESS: selectedVillage
+                                        ? `${selectedVillage}, ${nikRegionText}`
+                                        : nikRegionText,
+                                      DISTRICT: nikParsedRegion.district || prev.DISTRICT,
+                                      REGENCY: nikParsedRegion.regency || prev.REGENCY,
+                                    }))
                                   }
-                                }}
-                                className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2 text-sm text-slate-800 sm:w-80"
-                              >
-                                <option value="">-- Pilih Desa/Kelurahan dari NIK (Opsional) --</option>
-                                {nikVillages.map((v) => (
-                                  <option key={v.code} value={v.name}>
-                                    {v.name}
-                                  </option>
-                                ))}
-                              </select>
-                              <span className="text-sm text-slate-500">{nikRegionText}</span>
+                                  className="text-sm font-semibold text-[#064e3b] hover:underline"
+                                >
+                                  Gunakan wilayah NIK
+                                </button>
+                              )}
                             </div>
-                          )}
-                          <textarea
-                            rows={2}
-                            value={form.ADDRESS}
-                            onChange={(e) => setForm({ ...form, ADDRESS: e.target.value })}
-                            placeholder="Jalan, RT/RW, Desa/Kelurahan, Kecamatan, Kabupaten/Kota, Provinsi"
-                            className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
-                          />
+                            {nikVillages.length > 0 && (
+                              <div className="mb-2 flex flex-wrap items-center gap-2">
+                                <select
+                                  value={selectedVillage}
+                                  onChange={(e) => {
+                                    const vName = e.target.value;
+                                    setSelectedVillage(vName);
+                                    if (vName && nikRegionText) {
+                                      setForm((prev) => ({
+                                        ...prev,
+                                        ADDRESS: `Desa/Kel. ${vName}, ${nikRegionText}`,
+                                        DISTRICT: nikParsedRegion.district || prev.DISTRICT,
+                                        REGENCY: nikParsedRegion.regency || prev.REGENCY,
+                                      }));
+                                    }
+                                  }}
+                                  className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2 text-sm text-slate-800 sm:w-80"
+                                >
+                                  <option value="">-- Pilih Desa/Kelurahan dari NIK (Opsional) --</option>
+                                  {nikVillages.map((v) => (
+                                    <option key={v.code} value={v.name}>
+                                      {v.name}
+                                    </option>
+                                  ))}
+                                </select>
+                                <span className="text-sm text-slate-500">{nikRegionText}</span>
+                              </div>
+                            )}
+                            <textarea
+                              rows={2}
+                              value={form.ADDRESS}
+                              onChange={(e) => setForm({ ...form, ADDRESS: e.target.value })}
+                              placeholder="Jalan, RT/RW, Desa/Kelurahan, Kecamatan, Kabupaten/Kota, Provinsi"
+                              className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                            />
+                          </div>
+                        </div>
+
+                        {/* Data Keluarga */}
+                        <div className="rounded-2xl border border-[#e6dcc6] bg-white p-4">
+                          <h4 className="mb-3 text-sm font-bold uppercase tracking-wide text-[#064e3b]">
+                            Data Keluarga (Kartu Keluarga)
+                          </h4>
+                          <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
+                            <div className="sm:col-span-5">
+                              <label className="mb-1.5 block font-semibold text-slate-800">
+                                No. KK
+                              </label>
+                              <input
+                                maxLength={40}
+                                value={form.KK_NUMBER || ''}
+                                onChange={(e) => {
+                                  const nextKk = e.target.value;
+                                  const kkKey = normalizeValidKkNumber(nextKk);
+                                  const sameKkStudents = kkKey ? studentsByKk.get(kkKey) || [] : [];
+                                  const studentNames = sameKkStudents
+                                    .map((s) => cleanHumanTextValue(s.NAME))
+                                    .filter(Boolean)
+                                    .join(', ');
+                                  setForm((prev) => ({
+                                    ...prev,
+                                    KK_NUMBER: nextKk,
+                                    CHILDREN_NAMES:
+                                      studentNames && !(prev.CHILDREN_NAMES || '').trim()
+                                        ? studentNames
+                                        : prev.CHILDREN_NAMES,
+                                    CHILDREN_COUNT:
+                                      sameKkStudents.length > 0 && !(prev.CHILDREN_COUNT || '').trim()
+                                        ? String(sameKkStudents.length)
+                                        : prev.CHILDREN_COUNT,
+                                  }));
+                                }}
+                                placeholder="16 digit No. Kartu Keluarga"
+                                className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 font-mono text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                              />
+                              {(() => {
+                                const sameKk = getSameKkOtherTeachers(
+                                  form.KK_NUMBER,
+                                  form.TEACHER_ID
+                                );
+                                if (sameKk.length === 0) return null;
+                                return (
+                                  <div className="mt-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-medium text-amber-950">
+                                    Keterangan: No. KK ini sama dengan data guru{' '}
+                                    <strong>
+                                      {sameKk.map((o) => formatTeacherDisplayName(o)).join(', ')}
+                                    </strong>
+                                    .
+                                  </div>
+                                );
+                              })()}
+                            </div>
+                            <div className="sm:col-span-5">
+                              <label className="mb-1.5 block font-semibold text-slate-800">
+                                Nama Istri
+                              </label>
+                              <input
+                                value={form.SPOUSE_NAME || ''}
+                                onChange={(e) =>
+                                  setForm({ ...form, SPOUSE_NAME: e.target.value })
+                                }
+                                placeholder="Nama lengkap istri"
+                                className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                              />
+                            </div>
+                            <div className="sm:col-span-2">
+                              <label className="mb-1.5 block font-semibold text-slate-800">
+                                Jumlah Anak
+                              </label>
+                              <input
+                                maxLength={10}
+                                value={form.CHILDREN_COUNT || ''}
+                                onChange={(e) =>
+                                  setForm({ ...form, CHILDREN_COUNT: e.target.value })
+                                }
+                                placeholder="0"
+                                className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 font-mono text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                              />
+                            </div>
+                            <div className="sm:col-span-12">
+                              <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                                <label className="block font-semibold text-slate-800">
+                                  Nama Anak
+                                </label>
+                                {(() => {
+                                  const linked = getLinkedStudentsForTeacher(
+                                    form.KK_NUMBER,
+                                    form.NIK
+                                  );
+                                  if (linked.length === 0) return null;
+                                  const joined = linked
+                                    .map((s) => cleanHumanTextValue(s.NAME))
+                                    .filter(Boolean)
+                                    .join(', ');
+                                  if (!joined || joined === (form.CHILDREN_NAMES || '').trim()) {
+                                    return null;
+                                  }
+                                  return (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setForm((prev) => ({
+                                          ...prev,
+                                          CHILDREN_NAMES: joined,
+                                          CHILDREN_COUNT: String(linked.length),
+                                        }))
+                                      }
+                                      className="cursor-pointer text-xs font-semibold text-[#064e3b] underline hover:text-[#042f24]"
+                                    >
+                                      Tarik Nama Siswa Satu KK ({linked.length})
+                                    </button>
+                                  );
+                                })()}
+                              </div>
+                              <textarea
+                                rows={2}
+                                value={form.CHILDREN_NAMES || ''}
+                                onChange={(e) =>
+                                  setForm({ ...form, CHILDREN_NAMES: e.target.value })
+                                }
+                                placeholder="Tuliskan nama anak (pisahkan dengan koma atau baris baru)"
+                                className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                              />
+                              {(() => {
+                                const linked = getLinkedStudentsForTeacher(
+                                  form.KK_NUMBER,
+                                  form.NIK
+                                );
+                                if (linked.length === 0) return null;
+                                return (
+                                  <div className="mt-1.5 text-xs text-emerald-800">
+                                    Siswa terdaftar satu No. KK:{' '}
+                                    <strong>{linked.map((s) => s.NAME).join(', ')}</strong>
+                                  </div>
+                                );
+                              })()}
+                            </div>
+                          </div>
                         </div>
 
                         {/* Kontak */}
@@ -1940,7 +2625,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                         className={`rounded-lg px-2.5 py-1 text-sm font-semibold ${
                           detailTarget.STATUS === 'AKTIF'
                             ? 'bg-emerald-100 text-[#064e3b]'
-                            : 'bg-slate-200 text-slate-700'
+                            : 'border border-red-200 bg-red-100 text-red-700'
                         }`}
                       >
                         {detailTarget.STATUS === 'AKTIF' ? 'Status: Aktif' : 'Status: Nonaktif'}
@@ -1961,7 +2646,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                 <div className="rounded-2xl border border-[#e6dcc6] bg-white p-5">
                   <h5 className="mb-3 flex items-center gap-2 border-b border-[#e6dcc6] pb-2 text-lg font-bold text-[#064e3b]">
                     <User className="h-5 w-5" />
-                    <span>Identitas Guru &amp; Kontak</span>
+                    <span>Identitas Guru, Keluarga &amp; Kontak</span>
                   </h5>
                   <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
                     <div>
@@ -1976,6 +2661,25 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                       <dt className="text-sm font-semibold text-slate-500">NUPTK</dt>
                       <dd className="font-mono text-base text-slate-900">
                         {detailTarget.NUPTK || '-'}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-sm font-semibold text-slate-500">No. KK</dt>
+                      <dd className="font-mono text-base text-slate-900">
+                        {detailTarget.KK_NUMBER || '-'}
+                        {(() => {
+                          const sameKk = getSameKkOtherTeachers(
+                            detailTarget.KK_NUMBER,
+                            detailTarget.TEACHER_ID
+                          );
+                          if (sameKk.length === 0) return null;
+                          return (
+                            <div className="mt-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 font-sans text-xs font-medium text-amber-950">
+                              Keterangan: No. KK sama dengan{' '}
+                              {sameKk.map((o) => formatTeacherDisplayName(o)).join(', ')}
+                            </div>
+                          );
+                        })()}
                       </dd>
                     </div>
                     <div>
@@ -2008,9 +2712,49 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                         {detailTarget.SOCIAL_MEDIA || '-'}
                       </dd>
                     </div>
+                    <div>
+                      <dt className="text-sm font-semibold text-slate-500">Kecamatan / Kabupaten</dt>
+                      <dd className="text-base text-slate-900">
+                        {extractTeacherKecKab(detailTarget) || '-'}
+                      </dd>
+                    </div>
                     <div className="sm:col-span-2">
                       <dt className="text-sm font-semibold text-slate-500">Alamat Lengkap</dt>
                       <dd className="text-base text-slate-900">{detailTarget.ADDRESS || '-'}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-sm font-semibold text-slate-500">Nama Istri</dt>
+                      <dd className="text-base text-slate-900">
+                        {detailTarget.SPOUSE_NAME || '-'}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-sm font-semibold text-slate-500">Jumlah Anak</dt>
+                      <dd className="font-mono text-base text-slate-900">
+                        {detailTarget.CHILDREN_COUNT || '-'}
+                      </dd>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <dt className="text-sm font-semibold text-slate-500">Nama Anak</dt>
+                      <dd className="whitespace-pre-line text-base text-slate-900">
+                        {(() => {
+                          const linked = getLinkedStudentsForTeacher(
+                            detailTarget.KK_NUMBER,
+                            detailTarget.NIK
+                          );
+                          const fallbackLinked = linked.map((s) => s.NAME).join(', ');
+                          return (
+                            <>
+                              <div>{detailTarget.CHILDREN_NAMES || fallbackLinked || '-'}</div>
+                              {linked.length > 0 && (
+                                <div className="mt-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-900">
+                                  Siswa satu No. KK: {fallbackLinked}
+                                </div>
+                              )}
+                            </>
+                          );
+                        })()}
+                      </dd>
                     </div>
                   </dl>
                 </div>
@@ -2174,6 +2918,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                     ['NIP. / NIY', printTeacher.NIP || '-'],
                     ['NIK', printTeacher.NIK || '-'],
                     ['NUPTK', printTeacher.NUPTK || '-'],
+                    ['No. KK', printTeacher.KK_NUMBER || '-'],
                     ['Jenis Kelamin', printTeacher.GENDER === 'P' ? 'Perempuan' : 'Laki-laki'],
                     [
                       'Tempat, Tanggal Lahir',
@@ -2181,7 +2926,11 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                         .filter(Boolean)
                         .join(', ') || '-',
                     ],
+                    ['Kecamatan / Kabupaten', extractTeacherKecKab(printTeacher) || '-'],
                     ['Alamat Lengkap', printTeacher.ADDRESS || '-'],
+                    ['Nama Istri', printTeacher.SPOUSE_NAME || '-'],
+                    ['Jumlah Anak', printTeacher.CHILDREN_COUNT || '-'],
+                    ['Nama Anak', printTeacher.CHILDREN_NAMES || '-'],
                     ['Nomor HP / WhatsApp', printTeacher.PHONE || '-'],
                     ['Email', printTeacher.EMAIL || '-'],
                     ['Medsos', printTeacher.SOCIAL_MEDIA || '-'],
@@ -2279,36 +3028,44 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                   <th className="border border-black px-1.5 py-1.5 text-left">Nama Guru</th>
                   <th className="border border-black px-1.5 py-1.5 text-center">JK</th>
                   <th className="border border-black px-1.5 py-1.5 text-left">Jabatan</th>
-                  <th className="border border-black px-1.5 py-1.5 text-left">Kepegawaian</th>
+                  <th className="border border-black px-1.5 py-1.5 text-left">Alamat (Kec, Kab)</th>
                   <th className="border border-black px-1.5 py-1.5 text-center">M/T</th>
                   <th className="border border-black px-1.5 py-1.5 text-center">Domisili</th>
                   <th className="border border-black px-1.5 py-1.5 text-center">Status</th>
                 </tr>
               </thead>
               <tbody>
-                {sortedTeachers.map((t, idx) => (
-                  <tr key={t.TEACHER_ID}>
-                    <td className="border border-black px-1.5 py-1 text-center">{idx + 1}</td>
-                    <td className="border border-black px-1.5 py-1 font-mono">{t.NIP || '-'}</td>
-                    <td className="border border-black px-1.5 py-1 font-mono">{t.NIK || '-'}</td>
-                    <td className="border border-black px-1.5 py-1 font-mono">{t.NUPTK || '-'}</td>
-                    <td className="border border-black px-1.5 py-1 font-semibold">
-                      {formatTeacherDisplayName(t)}
-                    </td>
-                    <td className="border border-black px-1.5 py-1 text-center">{t.GENDER}</td>
-                    <td className="border border-black px-1.5 py-1">{t.STRUCTURAL_POSITION || '-'}</td>
-                    <td className="border border-black px-1.5 py-1">{t.EMPLOYMENT_STATUS}</td>
-                    <td className="border border-black px-1.5 py-1 text-center">
-                      {t.PROGRAM_STATUS || '-'}
-                    </td>
-                    <td className="border border-black px-1.5 py-1 text-center">
-                      {formatDomicileLabel(t.DOMICILE)}
-                    </td>
-                    <td className="border border-black px-1.5 py-1 text-center">
-                      {t.STATUS === 'AKTIF' ? 'Aktif' : 'Nonaktif'}
-                    </td>
-                  </tr>
-                ))}
+                {sortedTeachers.map((t, idx) => {
+                  const isInactive = t.STATUS !== 'AKTIF';
+                  return (
+                    <tr
+                      key={t.TEACHER_ID}
+                      className={isInactive ? 'bg-red-50 text-red-700' : undefined}
+                    >
+                      <td className="border border-black px-1.5 py-1 text-center">{idx + 1}</td>
+                      <td className="border border-black px-1.5 py-1 font-mono">{t.NIP || '-'}</td>
+                      <td className="border border-black px-1.5 py-1 font-mono">{t.NIK || '-'}</td>
+                      <td className="border border-black px-1.5 py-1 font-mono">{t.NUPTK || '-'}</td>
+                      <td className="border border-black px-1.5 py-1 font-semibold">
+                        {formatTeacherDisplayName(t)}
+                      </td>
+                      <td className="border border-black px-1.5 py-1 text-center">{t.GENDER}</td>
+                      <td className="border border-black px-1.5 py-1">{t.STRUCTURAL_POSITION || '-'}</td>
+                      <td className="border border-black px-1.5 py-1">
+                        {extractTeacherKecKab(t) || '-'}
+                      </td>
+                      <td className="border border-black px-1.5 py-1 text-center">
+                        {t.PROGRAM_STATUS || '-'}
+                      </td>
+                      <td className="border border-black px-1.5 py-1 text-center">
+                        {formatDomicileLabel(t.DOMICILE)}
+                      </td>
+                      <td className="border border-black px-1.5 py-1 text-center font-semibold">
+                        {t.STATUS === 'AKTIF' ? 'Aktif' : 'Nonaktif'}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

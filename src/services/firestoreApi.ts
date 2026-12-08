@@ -2,6 +2,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  documentId,
   getDoc,
   getDocFromServer,
   getDocs,
@@ -10,11 +11,15 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  startAfter,
   Timestamp,
   updateDoc,
   writeBatch,
   type DocumentReference,
   type FieldValue,
+  type Query,
+  type QueryDocumentSnapshot,
+  type QuerySnapshot,
 } from 'firebase/firestore';
 import {
   auth,
@@ -329,8 +334,9 @@ const COLLECTION_ALLOWED_KEYS: Record<string, Set<string>> = {
     'CLASS_ID', 'LEVEL', 'GRADE', 'CLASS_NAME', 'HOMEROOM_TEACHER', 'ACADEMIC_YEAR', 'ACTIVE', 'createdAt', 'updatedAt',
   ]),
   data_guru: new Set([
-    'TEACHER_ID', 'NIP', 'NIK', 'NUPTK', 'NAME', 'FRONT_TITLE', 'BACK_TITLE',
-    'GENDER', 'BIRTH_PLACE', 'BIRTH_DATE', 'ADDRESS', 'PHONE', 'EMAIL', 'SOCIAL_MEDIA', 'PHOTO',
+    'TEACHER_ID', 'NIP', 'NIK', 'NUPTK', 'KK_NUMBER', 'NAME', 'FRONT_TITLE', 'BACK_TITLE',
+    'GENDER', 'BIRTH_PLACE', 'BIRTH_DATE', 'ADDRESS', 'DISTRICT', 'REGENCY',
+    'PHONE', 'EMAIL', 'SOCIAL_MEDIA', 'SPOUSE_NAME', 'CHILDREN_COUNT', 'CHILDREN_NAMES', 'PHOTO',
     'EMPLOYMENT_STATUS', 'RANK_GRADE', 'STRUCTURAL_POSITION', 'PROGRAM_STATUS', 'DOMICILE',
     'LAST_EDUCATION', 'INSTITUTION', 'STUDY_PROGRAM', 'OTHER_EDUCATION', 'START_YEAR', 'STATUS',
     'createdAt', 'updatedAt',
@@ -710,6 +716,97 @@ function validateStudentDoc(
   return bad;
 }
 
+function validateTeacherDoc(
+  obj: Record<string, unknown>,
+  teacherId: string,
+  requireTimestamps: boolean
+): string[] {
+  const bad: string[] = [];
+  const requiredKeys = [
+    'TEACHER_ID',
+    'NIP',
+    'NIK',
+    'NAME',
+    'GENDER',
+    'EMPLOYMENT_STATUS',
+    'DOMICILE',
+    'STATUS',
+    ...(requireTimestamps ? ['createdAt', 'updatedAt'] : []),
+  ];
+  for (const reqKey of requiredKeys) {
+    if (!(reqKey in obj)) bad.push(`missing:${reqKey}`);
+  }
+  for (const key of Object.keys(obj)) {
+    if (!COLLECTION_ALLOWED_KEYS.data_guru.has(key)) {
+      bad.push(`extra:${key}`);
+    }
+  }
+  if (obj.TEACHER_ID !== teacherId || !isValidDocIdFormat(obj.TEACHER_ID)) {
+    bad.push(`TEACHER_ID(${String(obj.TEACHER_ID ?? '')})`);
+  }
+  const reqStrCaps: Record<string, number> = {
+    NIP: 60,
+    NIK: 40,
+    NAME: 180,
+  };
+  for (const [k, max] of Object.entries(reqStrCaps)) {
+    const val = obj[k];
+    if (typeof val !== 'string' || utf8ByteLength(val) < 1 || utf8ByteLength(val) > max) {
+      bad.push(`${k}(${typeof val}:${typeof val === 'string' ? utf8ByteLength(val) : -1})`);
+    }
+  }
+  if (obj.GENDER !== 'L' && obj.GENDER !== 'P') {
+    bad.push(`GENDER(${String(obj.GENDER)})`);
+  }
+  if (!['PNS', 'PPPK', 'GTY', 'GTT', 'Honorer'].includes(String(obj.EMPLOYMENT_STATUS))) {
+    bad.push(`EMPLOYMENT_STATUS(${String(obj.EMPLOYMENT_STATUS)})`);
+  }
+  if ('PROGRAM_STATUS' in obj && !['', 'M', 'T', 'MT'].includes(String(obj.PROGRAM_STATUS))) {
+    bad.push(`PROGRAM_STATUS(${String(obj.PROGRAM_STATUS)})`);
+  }
+  if (obj.DOMICILE !== 'MUKIM' && obj.DOMICILE !== 'NONMUKIM') {
+    bad.push(`DOMICILE(${String(obj.DOMICILE)})`);
+  }
+  if (obj.STATUS !== 'AKTIF' && obj.STATUS !== 'NONAKTIF') {
+    bad.push(`STATUS(${String(obj.STATUS)})`);
+  }
+  const optStrCaps: Record<string, number> = {
+    NUPTK: 40,
+    KK_NUMBER: 40,
+    FRONT_TITLE: 60,
+    BACK_TITLE: 60,
+    BIRTH_PLACE: 120,
+    BIRTH_DATE: 30,
+    ADDRESS: 400,
+    DISTRICT: 120,
+    REGENCY: 120,
+    PHONE: 40,
+    EMAIL: 200,
+    SOCIAL_MEDIA: 200,
+    SPOUSE_NAME: 150,
+    CHILDREN_COUNT: 10,
+    CHILDREN_NAMES: 600,
+    PHOTO: 700000,
+    RANK_GRADE: 80,
+    STRUCTURAL_POSITION: 120,
+    LAST_EDUCATION: 80,
+    INSTITUTION: 180,
+    STUDY_PROGRAM: 150,
+    OTHER_EDUCATION: 400,
+    START_YEAR: 20,
+  };
+  for (const [k, max] of Object.entries(optStrCaps)) {
+    if (k in obj && (typeof obj[k] !== 'string' || utf8ByteLength(obj[k] as string) > max)) {
+      bad.push(`${k}(${typeof obj[k]}:${typeof obj[k] === 'string' ? utf8ByteLength(obj[k] as string) : -1})`);
+    }
+  }
+  if (requireTimestamps) {
+    if (!isValidFirestoreTimestamp(obj.createdAt)) bad.push('createdAt');
+    if (!isValidFirestoreTimestamp(obj.updatedAt)) bad.push('updatedAt');
+  }
+  return bad;
+}
+
 function inspectRawDoc(colName: string, docId: string, raw: Record<string, unknown>): DocInspection {
   const hasCreatedAtField = COLLECTIONS_WITH_CREATED_AT.has(colName);
   const validCreatedAt = !hasCreatedAtField || isValidFirestoreTimestamp(raw.createdAt);
@@ -723,6 +820,8 @@ function inspectRawDoc(colName: string, docId: string, raw: Record<string, unkno
     colName === 'app_config' ? validateAppSettingsDoc(raw, true).length > 0 : false;
   const invalidStudent =
     colName === 'students' ? validateStudentDoc(raw, docId, true).length > 0 : false;
+  const invalidTeacher =
+    colName === 'data_guru' ? validateTeacherDoc(raw, docId, true).length > 0 : false;
   const info: DocInspection = {
     createdAt: validCreatedAt ? raw.createdAt : undefined,
     needsFullReplace:
@@ -732,7 +831,8 @@ function inspectRawDoc(colName: string, docId: string, raw: Record<string, unkno
       !validSubjectId ||
       hasExtraKeys ||
       invalidAppSettings ||
-      invalidStudent,
+      invalidStudent ||
+      invalidTeacher,
   };
   docInspectionCache.set(`${colName}/${docId}`, info);
   return info;
@@ -977,6 +1077,47 @@ async function commitSingleOp(op: BatchOp): Promise<void> {
                 `set2Err=${repairErr2 || 'none'}`,
                 `reportSig=${String(fullData.REPORT_SIGNATURE_OPTION ?? '')}`,
                 `reportDate=${String(fullData.REPORT_DATE ?? '')}`,
+              ].join(' ');
+              errToReport = new Error(`${finalMsg} [${diagStr}]`);
+            } catch {
+              // keep original error
+            }
+          } else if (colName === 'data_guru' && /permission/i.test(finalMsg)) {
+            try {
+              const rawExisting = liveSnap.data() as Record<string, unknown>;
+              const extraExisting = Object.keys(rawExisting).filter((k) => !COLLECTION_ALLOWED_KEYS.data_guru.has(k));
+              const extraFull = Object.keys(fullData).filter((k) => !COLLECTION_ALLOWED_KEYS.data_guru.has(k));
+              const badExisting = validateTeacherDoc(rawExisting, docId, true);
+              const badFull = validateTeacherDoc(fullData, docId, false);
+              let rulesV10 = 'unknown';
+              let checkAdmin = 'unknown';
+              try {
+                await getDocFromServer(doc(db, 'test', 'rules_v10'));
+                rulesV10 = 'true';
+              } catch {
+                rulesV10 = 'false';
+              }
+              try {
+                await getDocFromServer(doc(db, 'test', 'check_admin'));
+                checkAdmin = 'true';
+              } catch {
+                checkAdmin = 'false';
+              }
+              const diagStr = [
+                `rulesV10=${rulesV10}`,
+                `checkAdmin=${checkAdmin}`,
+                `opType=${op.type}`,
+                `verified=${String(Boolean(auth.currentUser?.emailVerified))}`,
+                `emailLower=${String(auth.currentUser?.email || '').trim().toLowerCase()}`,
+                `teacherIdMatch=${String(rawExisting.TEACHER_ID === docId)}`,
+                `hasCreatedAt=${String(isValidFirestoreTimestamp(rawExisting.createdAt))}`,
+                `hasUpdatedAt=${String(isValidFirestoreTimestamp(rawExisting.updatedAt))}`,
+                `extraExisting=${extraExisting.join(',') || 'none'}`,
+                `extraFull=${extraFull.join(',') || 'none'}`,
+                `badExisting=${badExisting.join(',') || 'none'}`,
+                `badFull=${badFull.join(',') || 'none'}`,
+                `set1Err=${repairErr1 || 'none'}`,
+                `set2Err=${repairErr2 || 'none'}`,
               ].join(' ');
               errToReport = new Error(`${finalMsg} [${diagStr}]`);
             } catch {
@@ -1505,6 +1646,7 @@ function sanitizeTeacherDoc(teacher: Teacher, createdAtValue?: unknown): Record<
     NIP: nip,
     NIK: nik,
     NUPTK: trunc(String(teacher.NUPTK || '').trim().replace(/^'+/, ''), 40),
+    KK_NUMBER: trunc(String(teacher.KK_NUMBER || '').trim().replace(/^'+/, ''), 40),
     NAME: trunc(toProperCase(teacher.NAME) || 'Tanpa Nama', 180),
     FRONT_TITLE: trunc(String(teacher.FRONT_TITLE || '').trim(), 60),
     BACK_TITLE: trunc(String(teacher.BACK_TITLE || '').trim(), 60),
@@ -1512,9 +1654,14 @@ function sanitizeTeacherDoc(teacher: Teacher, createdAtValue?: unknown): Record<
     BIRTH_PLACE: trunc(String(teacher.BIRTH_PLACE || '').trim(), 120),
     BIRTH_DATE: trunc(normalizeDateToISO(teacher.BIRTH_DATE) || String(teacher.BIRTH_DATE || '').trim(), 30),
     ADDRESS: trunc(String(teacher.ADDRESS || '').trim(), 400),
+    DISTRICT: trunc(String(teacher.DISTRICT || '').trim(), 120),
+    REGENCY: trunc(String(teacher.REGENCY || '').trim(), 120),
     PHONE: trunc(String(teacher.PHONE || '').trim().replace(/^'+/, ''), 40),
     EMAIL: trunc(String(teacher.EMAIL || '').trim(), 200),
     SOCIAL_MEDIA: trunc(String(teacher.SOCIAL_MEDIA || '').trim(), 200),
+    SPOUSE_NAME: trunc(String(teacher.SPOUSE_NAME || '').trim(), 150),
+    CHILDREN_COUNT: trunc(String(teacher.CHILDREN_COUNT ?? '').trim(), 10),
+    CHILDREN_NAMES: trunc(String(teacher.CHILDREN_NAMES || '').trim(), 600),
     PHOTO: trunc(String(teacher.PHOTO || ''), 700000),
     EMPLOYMENT_STATUS: normalizeTeacherEmployment(teacher.EMPLOYMENT_STATUS),
     RANK_GRADE: trunc(String(teacher.RANK_GRADE || '').trim(), 80),
@@ -1732,6 +1879,8 @@ let bootstrapInFlight: Promise<BootstrapPayload> | null = null;
 let lastLocalSettingsWriteAt = 0;
 let cachedSettingsDocSnapshot: { fetchedAt: number; data: Record<string, unknown> | null } | null = null;
 
+const FIRESTORE_MAX_QUERY_LIMIT = 10000;
+
 const COLLECTION_READ_LIMITS: Record<string, number> = {
   academic_years: 200,
   classes: 500,
@@ -1743,7 +1892,7 @@ const COLLECTION_READ_LIMITS: Record<string, number> = {
   teacher_notes: 5000,
   report_files: 5000,
   recaps: 5000,
-  scores: 15000,
+  scores: 10000,
 };
 
 function normalizeMergedSettings(
@@ -2163,20 +2312,41 @@ export async function fetchBootstrapFromFirestore(forceRefresh = false): Promise
 
     const readCol = async <T>(colName: string): Promise<T[]> => {
       try {
-        const colLimit = COLLECTION_READ_LIMITS[colName] ?? 5000;
-        const snap = await withOfflineRetry(() =>
-          getDocs(query(collection(db, colName), limit(colLimit)))
+        const pageLimit = Math.min(
+          FIRESTORE_MAX_QUERY_LIMIT,
+          Math.max(1, COLLECTION_READ_LIMITS[colName] ?? 5000)
         );
+        const maxPages = colName === 'scores' ? 3 : 1;
         const primaryKey = COLLECTION_PRIMARY_ID_KEY[colName];
-        return snap.docs.map((d) => {
-          const data = d.data() as Record<string, unknown>;
-          inspectRawDoc(colName, d.id, data);
-          const cleaned = stripSystemMeta<Record<string, unknown>>(data);
-          if (primaryKey && !cleaned[primaryKey]) {
-            cleaned[primaryKey] = d.id;
+        const results: T[] = [];
+        let lastDoc: QueryDocumentSnapshot | null = null;
+
+        for (let page = 0; page < maxPages; page++) {
+          const q: Query = lastDoc
+            ? query(
+                collection(db, colName),
+                orderBy(documentId()),
+                startAfter(lastDoc),
+                limit(pageLimit)
+              )
+            : query(collection(db, colName), orderBy(documentId()), limit(pageLimit));
+          const snap: QuerySnapshot = await withOfflineRetry(() => getDocs(q));
+          snap.docs.forEach((d) => {
+            const data = d.data() as Record<string, unknown>;
+            inspectRawDoc(colName, d.id, data);
+            const cleaned = stripSystemMeta<Record<string, unknown>>(data);
+            if (primaryKey && !cleaned[primaryKey]) {
+              cleaned[primaryKey] = d.id;
+            }
+            results.push(cleaned as T);
+          });
+          if (snap.docs.length < pageLimit) {
+            break;
           }
-          return cleaned as T;
-        });
+          lastDoc = snap.docs[snap.docs.length - 1];
+        }
+
+        return results;
       } catch (err) {
         handleFirestoreError(err, OperationType.LIST, colName);
       }
@@ -3241,6 +3411,7 @@ function parseImportedTablesToSnapshot(
         NIP: String(item.NIP || '').trim().replace(/^'+/, ''),
         NIK: String(item.NIK || '').trim().replace(/^'+/, ''),
         NUPTK: String(item.NUPTK || '').trim().replace(/^'+/, ''),
+        KK_NUMBER: String(item.KK_NUMBER || '').trim().replace(/^'+/, ''),
         NAME: toProperCase(String(item.NAME || '').trim()) || 'Guru',
         FRONT_TITLE: String(item.FRONT_TITLE || '').trim(),
         BACK_TITLE: String(item.BACK_TITLE || '').trim(),
@@ -3248,9 +3419,14 @@ function parseImportedTablesToSnapshot(
         BIRTH_PLACE: String(item.BIRTH_PLACE || '').trim(),
         BIRTH_DATE: normalizeDateToISO(item.BIRTH_DATE) || String(item.BIRTH_DATE || '').trim(),
         ADDRESS: String(item.ADDRESS || '').trim(),
+        DISTRICT: String(item.DISTRICT || '').trim(),
+        REGENCY: String(item.REGENCY || '').trim(),
         PHONE: String(item.PHONE || '').trim().replace(/^'+/, ''),
         EMAIL: String(item.EMAIL || '').trim(),
         SOCIAL_MEDIA: String(item.SOCIAL_MEDIA || '').trim(),
+        SPOUSE_NAME: String(item.SPOUSE_NAME || '').trim(),
+        CHILDREN_COUNT: String(item.CHILDREN_COUNT ?? '').trim(),
+        CHILDREN_NAMES: String(item.CHILDREN_NAMES || '').trim(),
         PHOTO: String(item.PHOTO || ''),
         EMPLOYMENT_STATUS: normalizeTeacherEmployment(item.EMPLOYMENT_STATUS),
         RANK_GRADE: String(item.RANK_GRADE || '').trim(),
@@ -5276,12 +5452,16 @@ export async function saveTeacherInFirestore(body: Partial<Teacher>): Promise<{ 
   let gender: Gender =
     body.GENDER === 'P' ? 'P' : body.GENDER === 'L' ? 'L' : existing?.GENDER || 'L';
   let address = String(body.ADDRESS ?? existing?.ADDRESS ?? '').trim();
+  let district = String(body.DISTRICT ?? existing?.DISTRICT ?? '').trim();
+  let regency = String(body.REGENCY ?? existing?.REGENCY ?? '').trim();
 
-  if (nik.replace(/\D/g, '').length === 16 && (!birthDate || !address)) {
+  if (nik.replace(/\D/g, '').length === 16 && (!birthDate || !address || !district || !regency)) {
     const parsed = await parseNikOfflineClient(nik);
     if (parsed.valid) {
       if (!body.GENDER && parsed.gender) gender = parsed.gender;
       if (!birthDate && parsed.birthDate) birthDate = parsed.birthDate;
+      if (!district && parsed.district) district = parsed.district;
+      if (!regency && parsed.regency) regency = parsed.regency;
       if (!address) {
         address = [parsed.district, parsed.regency, parsed.province].filter(Boolean).join(', ');
       }
@@ -5294,6 +5474,7 @@ export async function saveTeacherInFirestore(body: Partial<Teacher>): Promise<{ 
     NIP: trunc(nip, 60),
     NIK: trunc(nik, 40),
     NUPTK: trunc(nuptk, 40),
+    KK_NUMBER: trunc(String(body.KK_NUMBER ?? existing?.KK_NUMBER ?? '').trim().replace(/^'+/, ''), 40),
     NAME: trunc(name, 180),
     FRONT_TITLE: trunc(String(body.FRONT_TITLE ?? existing?.FRONT_TITLE ?? '').trim(), 60),
     BACK_TITLE: trunc(String(body.BACK_TITLE ?? existing?.BACK_TITLE ?? '').trim(), 60),
@@ -5301,9 +5482,14 @@ export async function saveTeacherInFirestore(body: Partial<Teacher>): Promise<{ 
     BIRTH_PLACE: trunc(toProperCase(String(body.BIRTH_PLACE ?? existing?.BIRTH_PLACE ?? '').trim()), 120),
     BIRTH_DATE: trunc(birthDate, 30),
     ADDRESS: trunc(address, 400),
+    DISTRICT: trunc(district, 120),
+    REGENCY: trunc(regency, 120),
     PHONE: trunc(String(body.PHONE ?? existing?.PHONE ?? '').trim().replace(/^'+/, ''), 40),
     EMAIL: trunc(String(body.EMAIL ?? existing?.EMAIL ?? '').trim(), 200),
     SOCIAL_MEDIA: trunc(String(body.SOCIAL_MEDIA ?? existing?.SOCIAL_MEDIA ?? '').trim(), 200),
+    SPOUSE_NAME: trunc(toProperCase(String(body.SPOUSE_NAME ?? existing?.SPOUSE_NAME ?? '').trim()), 150),
+    CHILDREN_COUNT: trunc(String(body.CHILDREN_COUNT ?? existing?.CHILDREN_COUNT ?? '').trim(), 10),
+    CHILDREN_NAMES: trunc(String(body.CHILDREN_NAMES ?? existing?.CHILDREN_NAMES ?? '').trim(), 600),
     PHOTO: trunc(String(body.PHOTO ?? existing?.PHOTO ?? ''), 700000),
     EMPLOYMENT_STATUS: normalizeTeacherEmployment(body.EMPLOYMENT_STATUS ?? existing?.EMPLOYMENT_STATUS),
     RANK_GRADE: trunc(String(body.RANK_GRADE ?? existing?.RANK_GRADE ?? '').trim(), 80),
@@ -5458,6 +5644,8 @@ export async function importTeachersInFirestore(body: {
       ? [parsedNik.district, parsedNik.regency, parsedNik.province].filter(Boolean).join(', ')
       : '';
     const address = String(r.ADDRESS || '').trim() || regionFromNik;
+    const district = String(r.DISTRICT || '').trim() || (parsedNik?.valid && parsedNik.district ? parsedNik.district : '');
+    const regency = String(r.REGENCY || '').trim() || (parsedNik?.valid && parsedNik.regency ? parsedNik.regency : '');
 
     let newId = genDocId('GRU');
     while (usedIds.has(newId)) {
@@ -5470,6 +5658,7 @@ export async function importTeachersInFirestore(body: {
       NIP: trunc(nip, 60),
       NIK: trunc(nik, 40),
       NUPTK: trunc(nuptk, 40),
+      KK_NUMBER: trunc(String(r.KK_NUMBER || '').trim().replace(/^'+/, ''), 40),
       NAME: trunc(name, 180),
       FRONT_TITLE: trunc(String(r.FRONT_TITLE || '').trim(), 60),
       BACK_TITLE: trunc(String(r.BACK_TITLE || '').trim(), 60),
@@ -5477,9 +5666,14 @@ export async function importTeachersInFirestore(body: {
       BIRTH_PLACE: trunc(toProperCase(String(r.BIRTH_PLACE || '').trim()), 120),
       BIRTH_DATE: trunc(birthDate, 30),
       ADDRESS: trunc(address, 400),
+      DISTRICT: trunc(district, 120),
+      REGENCY: trunc(regency, 120),
       PHONE: trunc(String(r.PHONE || '').trim().replace(/^'+/, ''), 40),
       EMAIL: trunc(String(r.EMAIL || '').trim(), 200),
       SOCIAL_MEDIA: trunc(String(r.SOCIAL_MEDIA || '').trim(), 200),
+      SPOUSE_NAME: trunc(toProperCase(String(r.SPOUSE_NAME || '').trim()), 150),
+      CHILDREN_COUNT: trunc(String(r.CHILDREN_COUNT ?? '').trim(), 10),
+      CHILDREN_NAMES: trunc(String(r.CHILDREN_NAMES || '').trim(), 600),
       PHOTO: '',
       EMPLOYMENT_STATUS: normalizeTeacherEmployment(r.EMPLOYMENT_STATUS),
       RANK_GRADE: trunc(String(r.RANK_GRADE || '').trim(), 80),

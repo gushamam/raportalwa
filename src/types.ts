@@ -358,6 +358,7 @@ export interface Teacher {
   NIP: string;
   NIK: string;
   NUPTK: string;
+  KK_NUMBER?: string;
   NAME: string;
   FRONT_TITLE: string;
   BACK_TITLE: string;
@@ -365,9 +366,14 @@ export interface Teacher {
   BIRTH_PLACE: string;
   BIRTH_DATE: string; // YYYY-MM-DD
   ADDRESS: string;
+  DISTRICT?: string;
+  REGENCY?: string;
   PHONE: string;
   EMAIL: string;
   SOCIAL_MEDIA: string;
+  SPOUSE_NAME?: string;
+  CHILDREN_COUNT?: string;
+  CHILDREN_NAMES?: string;
   PHOTO: string; // base64
   EMPLOYMENT_STATUS: TeacherEmploymentStatus;
   RANK_GRADE: string;

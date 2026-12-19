@@ -43,10 +43,10 @@ export class ErrorBoundary extends React.Component<
     const upgradeUrl = `https://console.firebase.google.com/project/${FIREBASE_PROJECT_ID}/firestore/databases/${FIREBASE_DATABASE_ID}/data?openUpgradeDialog=true`;
 
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#f6f2e8] p-4">
-        <div className="w-full max-w-lg rounded-2xl border border-red-200 bg-[#fdfaf3] p-6 shadow-xl">
+      <div className="flex min-h-screen items-center justify-center bg-[#F4F1EA] p-4">
+        <div className="w-full max-w-lg rounded-xl border border-red-200 bg-white p-6 shadow-sm">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-100 text-red-700">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-red-50 text-red-600 border border-red-200">
               <AlertTriangle className="h-5 w-5" />
             </div>
             <div className="min-w-0 flex-1">
@@ -55,7 +55,7 @@ export class ErrorBoundary extends React.Component<
                 {this.state.message || 'Gagal memproses operasi database Firestore.'}
               </p>
               {this.state.isQuotaError && (
-                <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
                   <p>
                     Kuota harian gratis Firestore tercapai dan akan direset keesokan harinya pada tengah malam waktu Pasifik (midnight Pacific). Detail kuota tersedia di kolom Spark (Enterprise edition) pada{' '}
                     <a
@@ -83,7 +83,7 @@ export class ErrorBoundary extends React.Component<
                 <button
                   type="button"
                   onClick={() => window.location.reload()}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#064e3b] px-4 py-2 text-xs font-semibold text-white hover:bg-[#042f24]"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#0A5C43] px-4 py-2 text-xs font-semibold text-white hover:bg-[#074532]"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
                   <span>Muat Ulang</span>
@@ -97,7 +97,7 @@ export class ErrorBoundary extends React.Component<
                       window.location.reload();
                     }
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#d9ceb4] bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#DED7C8] bg-white px-4 py-2 text-xs font-semibold text-[#1B2421] hover:bg-[#FCFAF6]"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   <span>Keluar Akun</span>

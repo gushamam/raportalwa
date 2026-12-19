@@ -7,6 +7,7 @@
       "properties": {
         "initialized": { "type": "boolean" },
         "SCHOOL_NAME": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "INSTITUTION_NAME": { "type": "string", "maxLength": 300 },
         "SCHOOL_LEVEL": { "type": "string", "enum": ["WUSTHA", "ULYA", "'ALY"] },
         "STATISTIC_NUMBER": { "type": "string", "maxLength": 60 },
         "NPSN": { "type": "string", "maxLength": 40 },
@@ -33,6 +34,8 @@
         "CONVERSION_ORIG_MAX": { "type": "number" },
         "CONVERSION_TARGET_MIN": { "type": "number" },
         "CONVERSION_TARGET_MAX": { "type": "number" },
+        "SUBJECT_GROUPS": { "type": "array" },
+        "CONVERSION_BY_GROUP": { "type": "object" },
         "GRADE_CATEGORIES": { "type": "array" },
         "SYAKHSIYAH_CATEGORIES": { "type": "array" },
         "EXTRA_CATEGORIES": { "type": "array" },

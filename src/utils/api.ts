@@ -197,13 +197,18 @@ export async function apiFetch<T = unknown>(
   url: string,
   options: RequestInit = {}
 ): Promise<T> {
-  // Stateless backend helpers (offline NIK wilayah, Google Apps Script CORS proxy, & Gemini KK extractor)
-  if (url.startsWith('/api/wilayah/') || url.startsWith('/api/sheets-proxy/') || url.startsWith('/api/kk/')) {
+  // Stateless backend helpers (Admin TOTP 2FA, offline NIK wilayah, Google Apps Script CORS proxy, & Gemini KK extractor)
+  if (
+    url.startsWith('/api/admin-auth/') ||
+    url.startsWith('/api/wilayah/') ||
+    url.startsWith('/api/sheets-proxy/') ||
+    url.startsWith('/api/kk/')
+  ) {
     const headers = new Headers(options.headers || {});
     if (!headers.has('Content-Type') && options.body && typeof options.body === 'string') {
       headers.set('Content-Type', 'application/json');
     }
-    if (url.startsWith('/api/kk/') && auth.currentUser) {
+    if ((url.startsWith('/api/kk/') || url.startsWith('/api/admin-auth/')) && auth.currentUser) {
       try {
         const token = await auth.currentUser.getIdToken();
         if (token) {

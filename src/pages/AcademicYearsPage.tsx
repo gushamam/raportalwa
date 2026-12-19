@@ -1574,15 +1574,15 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
       <TabContentReveal activeKey={activeTab}>
       {activeTab === 'years' && (
         <div className="no-print grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <div className="rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] p-5 lg:col-span-7">
+          <div className="rounded-xl border border-[#DED7C8] bg-white p-5 shadow-[0_1px_3px_rgba(0,0,0,0.02)] lg:col-span-7">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-bold text-slate-900">
+              <h2 className="text-sm font-bold text-[#1B2421]">
                 Daftar Tahun Ajaran ({yearOrder === 'asc' ? 'Terendah → Tertinggi' : 'Tertinggi → Terendah'})
               </h2>
               <button
                 type="button"
                 onClick={() => setYearOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'))}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1 text-xs font-semibold text-[#064e3b] hover:bg-[#f6f2e8]"
+                className="inline-flex items-center gap-1 rounded-lg border border-[#DED7C8] bg-white px-2.5 py-1 text-xs font-semibold text-[#0A5C43] hover:bg-[#E8F3EE]"
               >
                 {yearOrder === 'asc' ? (
                   <ArrowUp className="h-3.5 w-3.5" />
@@ -1592,7 +1592,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                 <span>{yearOrder === 'asc' ? 'Asc' : 'Desc'}</span>
               </button>
             </div>
-            <div className="divide-y divide-[#e6dcc6]/70">
+            <div className="divide-y divide-[#ECE6DA]">
               {displayedAcademicYears.map((yr) => {
                 const isEditing = editingYearId === yr.YEAR_ID;
                 return (
@@ -1608,13 +1608,13 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                             onChange={(e) => setEditingYearName(e.target.value)}
                             placeholder="Contoh: 2026/2027"
                             autoFocus
-                            className="w-48 rounded-lg border border-[#064e3b] bg-white px-2.5 py-1 font-mono text-sm font-bold text-slate-900 focus:outline-none"
+                            className="w-48 rounded-lg border border-[#0A5C43] bg-white px-2.5 py-1 font-mono text-sm font-bold text-[#1B2421] focus:outline-none"
                           />
                           <button
                             type="button"
                             disabled={savingEditYear}
                             onClick={() => handleSaveEditYear(yr.YEAR_ID, yr.YEAR_NAME)}
-                            className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-60"
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#0A5C43] px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-[#074532] disabled:opacity-60"
                           >
                             <Check className="h-3.5 w-3.5" />
                             <span>{savingEditYear ? 'Menyimpan...' : 'Simpan'}</span>
@@ -1626,17 +1626,17 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                               setEditingYearId(null);
                               setEditingYearName('');
                             }}
-                            className="inline-flex items-center gap-1 rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#DED7C8] bg-white px-2.5 py-1 text-xs font-semibold text-[#1B2421] hover:bg-[#FCFAF6]"
                           >
                             <X className="h-3.5 w-3.5" />
                             <span>Batal</span>
                           </button>
                         </div>
                       ) : (
-                        <p className="font-mono text-sm font-bold text-slate-900">
+                        <p className="font-mono text-sm font-bold text-[#1B2421]">
                           {yr.YEAR_NAME}{' '}
                           {yr.IS_ACTIVE && (
-                            <span className="ml-2 font-sans text-xs font-semibold text-[#064e3b]">
+                            <span className="ml-2 font-sans text-xs font-semibold text-[#0A5C43]">
                               (Aktif · Semester {yr.ACTIVE_SEMESTER})
                             </span>
                           )}
@@ -1652,7 +1652,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                             setEditingYearName(yr.YEAR_NAME);
                           }}
                           title="Edit Tahun Ajaran"
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#DED7C8] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1B2421] hover:bg-[#FCFAF6]"
                         >
                           <Pencil className="h-3.5 w-3.5" />
                           <span>Edit</span>
@@ -1663,8 +1663,8 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                         onClick={() => handleActivateYear(yr.YEAR_ID, 1)}
                         className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
                           yr.IS_ACTIVE && yr.ACTIVE_SEMESTER === 1
-                            ? 'bg-[#064e3b] text-white'
-                            : 'border border-[#d9ceb4] bg-white text-slate-700 hover:bg-slate-50'
+                            ? 'bg-[#0A5C43] text-white'
+                            : 'border border-[#DED7C8] bg-white text-[#1B2421] hover:bg-[#FCFAF6]'
                         }`}
                       >
                         Aktifkan Sem 1
@@ -1674,8 +1674,8 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                         onClick={() => handleActivateYear(yr.YEAR_ID, 2)}
                         className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
                           yr.IS_ACTIVE && yr.ACTIVE_SEMESTER === 2
-                            ? 'bg-[#064e3b] text-white'
-                            : 'border border-[#d9ceb4] bg-white text-slate-700 hover:bg-slate-50'
+                            ? 'bg-[#0A5C43] text-white'
+                            : 'border border-[#DED7C8] bg-white text-[#1B2421] hover:bg-[#FCFAF6]'
                         }`}
                       >
                         Aktifkan Sem 2
@@ -1687,11 +1687,11 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
             </div>
           </div>
 
-          <div className="rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] p-5 lg:col-span-5">
-            <h2 className="mb-3 text-sm font-bold text-slate-900">Tambah Tahun Ajaran Baru</h2>
+          <div className="rounded-xl border border-[#DED7C8] bg-white p-5 shadow-[0_1px_3px_rgba(0,0,0,0.02)] lg:col-span-5">
+            <h2 className="mb-3 text-sm font-bold text-[#1B2421]">Tambah Tahun Ajaran Baru</h2>
             <form onSubmit={handleAddYear} className="space-y-3">
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                   Tahun Ajaran (contoh: 2027/2028)
                 </label>
                 <input
@@ -1699,17 +1699,17 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                   value={newYearName}
                   onChange={(e) => setNewYearName(e.target.value)}
                   placeholder="2027/2028"
-                  className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 font-mono text-sm text-slate-900"
+                  className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 font-mono text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                   Semester Awal
                 </label>
                 <select
                   value={newYearSem}
                   onChange={(e) => setNewYearSem(Number(e.target.value) as 1 | 2)}
-                  className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900"
+                  className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                 >
                   <option value={1}>Semester 1 (Ganjil)</option>
                   <option value={2}>Semester 2 (Genap)</option>
@@ -1718,7 +1718,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
               <button
                 type="submit"
                 disabled={adding}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-purple-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-purple-700"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#0A5C43] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#074532]"
               >
                 <Plus className="h-4 w-4" />
                 <span>{adding ? 'Menambahkan...' : 'Tambah Tahun Ajaran'}</span>
@@ -1730,25 +1730,25 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
 
       {/* TAB 2: Proses Kenaikan Kelas */}
       {activeTab === 'promotion' && (
-        <div className="no-print space-y-4 rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] p-5">
+        <div className="no-print space-y-4 rounded-xl border border-[#DED7C8] bg-white p-5 shadow-[0_1px_3px_rgba(0,0,0,0.02)]">
           {/* Header + Mode Switch */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e6dcc6] pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#DED7C8] pb-4">
             <div>
-              <h2 className="text-sm font-bold text-slate-900">
+              <h2 className="text-sm font-bold text-[#1B2421]">
                 Kenaikan Kelas &amp; Kelulusan (Evaluasi Semester 2 · {workingYear})
               </h2>
-              <p className="text-xs text-slate-600">
+              <p className="text-xs text-[#53625C]">
                 Pilihan <strong>LULUS</strong> hanya muncul untuk <strong>Tingkat 3 Wustha</strong> dan <strong>Tingkat 6 Ulya</strong>. Hanya keputusan <strong>PINDAH</strong> yang otomatis mengubah status siswa menjadi <strong>NON AKTIF</strong>.
               </p>
             </div>
-            <div className="inline-flex rounded-xl border border-[#d9ceb4] bg-white p-1">
+            <div className="inline-flex rounded-xl border border-[#DED7C8] bg-[#FCFAF6] p-1">
               <button
                 type="button"
                 onClick={() => setPromotionMode('per-class')}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition-colors ${
                   promotionMode === 'per-class'
-                    ? 'bg-[#064e3b] text-white shadow-xs'
-                    : 'text-slate-700 hover:bg-[#f6f2e8]'
+                    ? 'bg-[#0A5C43] text-white shadow-xs'
+                    : 'text-[#1B2421] hover:bg-white'
                 }`}
               >
                 <Layers className="h-3.5 w-3.5" />
@@ -1759,8 +1759,8 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                 onClick={() => setPromotionMode('per-student')}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition-colors ${
                   promotionMode === 'per-student'
-                    ? 'bg-[#064e3b] text-white shadow-xs'
-                    : 'text-slate-700 hover:bg-[#f6f2e8]'
+                    ? 'bg-[#0A5C43] text-white shadow-xs'
+                    : 'text-[#1B2421] hover:bg-white'
                 }`}
               >
                 <Users className="h-3.5 w-3.5" />
@@ -1775,13 +1775,13 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                       Filter Jenjang ({workingYear})
                     </label>
                     <select
                       value={classLevelFilter}
                       onChange={(e) => setClassLevelFilter(e.target.value as 'ALL' | SchoolLevel)}
-                      className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900"
+                      className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                     >
                       <option value="ALL">Semua Jenjang ({classesInYear.length} kelas)</option>
                       <option value="WUSTHA">WUSTHA</option>
@@ -1790,13 +1790,13 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                     </select>
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                       Tahun Ajaran Tujuan (Lebih Tinggi dari {workingYear})
                     </label>
                     <select
                       value={targetYear}
                       onChange={(e) => setTargetYear(e.target.value)}
-                      className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 font-mono text-sm text-slate-900"
+                      className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 font-mono text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                     >
                       {higherTargetYears.length === 0 ? (
                         <option value="">-- Belum ada tahun ajaran lebih tinggi --</option>
@@ -1811,7 +1811,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                   </div>
                   <div className="flex items-end gap-2">
                     <div className="flex-1">
-                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                      <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                         Tgl Lulus Massal (Opsional)
                       </label>
                       <DateInputDDMMYYYY value={bulkStatusDate} onChange={setBulkStatusDate} />
@@ -1819,7 +1819,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                     <button
                       type="button"
                       onClick={applyBulkDateToLulusClasses}
-                      className="rounded-lg border border-[#064e3b] bg-white px-3 py-2 text-xs font-semibold text-[#064e3b] hover:bg-emerald-50"
+                      className="rounded-lg border border-[#0A5C43] bg-white px-3 py-2 text-xs font-semibold text-[#0A5C43] hover:bg-[#E8F3EE]"
                     >
                       Terapkan
                     </button>
@@ -1837,7 +1837,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                     }
                     onClick={() => setUndoConfirmScope({ mode: 'per-class-batch' })}
                     title="Batalkan proses kenaikan/kelulusan per kelas"
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-red-300 bg-white px-3.5 py-2.5 text-xs font-bold text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-red-300 bg-white px-3.5 py-2.5 text-xs font-bold text-[#C53030] hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <RotateCcw className="h-4 w-4" />
                     <span>
@@ -1859,7 +1859,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                       ).length === 0
                     }
                     onClick={() => handleProcessClassRows()}
-                    className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition-colors hover:bg-blue-700 disabled:opacity-60"
+                    className="inline-flex items-center gap-2 rounded-xl bg-[#0A5C43] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition-colors hover:bg-[#074532] disabled:opacity-60"
                   >
                     <CheckCircle2 className="h-4 w-4" />
                     <span>
@@ -1878,9 +1878,9 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
               </div>
 
               {higherTargetYears.length === 0 && (
-                <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-[#EEDBB3] bg-[#FDF7E7] px-4 py-3 text-xs text-[#8A6112]">
                   <div className="flex items-center gap-2">
-                    <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700" />
+                    <AlertTriangle className="h-4 w-4 shrink-0 text-[#C28B1E]" />
                     <span>
                       Belum ada tahun ajaran tujuan yang lebih tinggi dari <strong>{workingYear}</strong>. Tambahkan tahun ajaran berikutnya pada tab <strong>Kelola Tahun Ajaran</strong> untuk memproses Naik / Tinggal Kelas.
                     </span>
@@ -1888,7 +1888,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                   <button
                     type="button"
                     onClick={() => setActiveTab('years')}
-                    className="shrink-0 rounded-lg bg-purple-600 px-3 py-1.5 font-semibold text-white transition-colors hover:bg-purple-700"
+                    className="shrink-0 rounded-lg bg-[#0A5C43] px-3 py-1.5 font-semibold text-white transition-colors hover:bg-[#074532]"
                   >
                     Tambah Tahun Ajaran
                   </button>
@@ -1896,10 +1896,10 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
               )}
 
               {/* Tabel Kenaikan Per Kelas */}
-              <div className="max-h-[65vh] overflow-auto rounded-xl border border-[#e6dcc6] bg-white">
+              <div className="max-h-[65vh] overflow-auto rounded-xl border border-[#DED7C8] bg-white">
                 <table className="w-full text-left text-xs">
-                  <thead className="sticky top-0 z-20 bg-[#064e3b] text-white">
-                    <tr className="border-b border-[#042f24] bg-[#064e3b] font-semibold text-white">
+                  <thead className="sticky top-0 z-20 bg-[#063828] text-white">
+                    <tr className="border-b border-[#042419] bg-[#063828] font-semibold text-white">
                       <th className="w-10 px-3 py-2.5 text-center">
                         <input
                           type="checkbox"
@@ -1924,7 +1924,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                               return next;
                             });
                           }}
-                          className="h-3.5 w-3.5 accent-[#eab308]"
+                          className="h-3.5 w-3.5 accent-[#C28B1E]"
                         />
                       </th>
                       <th className="px-3 py-2.5">Kelas Asal ({workingYear})</th>
@@ -1935,10 +1935,10 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                       <th className="px-3 py-2.5 text-right">Aksi</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#e6dcc6]/70">
+                  <tbody className="divide-y divide-[#ECE6DA]">
                     {classPromotionRows.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="py-8 text-center text-xs text-slate-500">
+                        <td colSpan={7} className="py-8 text-center text-xs text-[#53625C]">
                           Belum ada kelas terdaftar pada tahun ajaran {workingYear}.
                         </td>
                       </tr>
@@ -1968,7 +1968,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                           )?.CLASS_NAME;
 
                           return (
-                            <tr key={cls.CLASS_ID} className="hover:bg-[#f6f2e8]/50">
+                            <tr key={cls.CLASS_ID} className="hover:bg-[#FCFAF6]">
                               <td className="px-3 py-2.5 text-center">
                                 <input
                                   type="checkbox"
@@ -1980,28 +1980,28 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                                       [cls.CLASS_ID]: { ...dec, selected: e.target.checked },
                                     }))
                                   }
-                                  className="h-3.5 w-3.5 accent-[#064e3b] disabled:opacity-40"
+                                  className="h-3.5 w-3.5 accent-[#0A5C43] disabled:opacity-40"
                                 />
                               </td>
                               <td className="px-3 py-2.5">
                                 <div className="flex items-center gap-2">
-                                  <span className="font-bold text-slate-900">{cls.CLASS_NAME}</span>
-                                  <span className="rounded bg-[#f6f2e8] px-1.5 py-0.5 text-[10px] font-semibold text-[#064e3b]">
+                                  <span className="font-bold text-[#1B2421]">{cls.CLASS_NAME}</span>
+                                  <span className="rounded bg-[#E8F3EE] px-1.5 py-0.5 text-[10px] font-semibold text-[#0A5C43]">
                                     {cls.LEVEL} · Tkt {cls.GRADE}
                                   </span>
                                 </div>
                                 {cls.HOMEROOM_TEACHER && (
-                                  <div className="text-[11px] text-slate-500">
+                                  <div className="text-[11px] text-[#53625C]">
                                     Wali: {cls.HOMEROOM_TEACHER}
                                   </div>
                                 )}
                               </td>
                               <td className="px-3 py-2.5 whitespace-nowrap">
-                                <div className="font-semibold text-slate-900">
+                                <div className="font-semibold text-[#1B2421]">
                                   {activeStudents.length} siswa aktif
                                 </div>
                                 {inactiveCount > 0 && (
-                                  <div className="text-[10px] text-slate-500">
+                                  <div className="text-[10px] text-[#53625C]">
                                     +{inactiveCount} nonaktif dilewati
                                   </div>
                                 )}
@@ -2029,7 +2029,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                                       },
                                     }));
                                   }}
-                                  className="rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900"
+                                  className="rounded-lg border border-[#DED7C8] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1B2421]"
                                 >
                                   <option value="NAIK">NAIK KELAS</option>
                                   <option value="TINGGAL">TINGGAL KELAS</option>
@@ -2040,7 +2040,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                               <td className="px-3 py-2.5">
                                 {dec.result === 'NAIK' || dec.result === 'TINGGAL' ? (
                                   <div className="flex flex-wrap items-center gap-2">
-                                    <ArrowRightCircle className="h-4 w-4 shrink-0 text-[#064e3b]" />
+                                    <ArrowRightCircle className="h-4 w-4 shrink-0 text-[#0A5C43]" />
                                     <select
                                       value={dec.nextClassId}
                                       onChange={(e) =>
@@ -2049,7 +2049,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                                           [cls.CLASS_ID]: { ...dec, nextClassId: e.target.value },
                                         }))
                                       }
-                                      className="rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900"
+                                      className="rounded-lg border border-[#DED7C8] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1B2421]"
                                     >
                                       <option value="">
                                         {targetClasses.length === 0
@@ -2079,7 +2079,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                                           },
                                         }));
                                       }}
-                                      className="rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900"
+                                      className="rounded-lg border border-[#DED7C8] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1B2421]"
                                     >
                                       {cls.LEVEL === 'WUSTHA' ? (
                                         <>
@@ -2107,7 +2107,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                                               },
                                             }))
                                           }
-                                          className="rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1.5 text-xs text-slate-900"
+                                          className="rounded-lg border border-[#DED7C8] bg-white px-2.5 py-1.5 text-xs text-[#1B2421]"
                                         >
                                           <option value="">-- Kelas Ulya (Opsional) --</option>
                                           {ulyaTargetClasses.map((tc) => (
@@ -2141,19 +2141,19 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                                         }))
                                       }
                                       placeholder="Awalan No. Ijazah (opsional)"
-                                      className="w-44 rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900"
+                                      className="w-44 rounded-lg border border-[#DED7C8] bg-white px-2.5 py-1.5 font-mono text-xs text-[#1B2421]"
                                     />
 
                                     <span
                                       className={`text-[10px] font-bold ${
-                                        isAutoNonaktif ? 'text-red-700' : 'text-[#064e3b]'
+                                        isAutoNonaktif ? 'text-[#C53030]' : 'text-[#0A5C43]'
                                       }`}
                                     >
                                       {isAutoNonaktif ? 'Auto NON AKTIF' : 'Tetap AKTIF'}
                                     </span>
                                   </div>
                                 ) : (
-                                  <span className="text-xs text-slate-500">
+                                  <span className="text-xs text-[#53625C]">
                                     Direset ke BELUM DIPUTUSKAN
                                   </span>
                                 )}
@@ -2161,10 +2161,10 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                               <td className="px-3 py-2.5 whitespace-nowrap">
                                 {processedEnrollments.length > 0 ? (
                                   <div>
-                                    <span className="inline-flex rounded bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-[#064e3b]">
+                                    <span className="inline-flex rounded bg-[#E8F3EE] px-2 py-0.5 text-[10px] font-bold text-[#0A5C43]">
                                       Sudah Diproses ({processedEnrollments.length})
                                     </span>
-                                    <div className="mt-0.5 text-[10px] text-slate-600">
+                                    <div className="mt-0.5 text-[10px] text-[#53625C]">
                                       {processedEnrollments[0].PROMOTION_RESULT}
                                       {targetClsName ? ` → ${targetClsName}` : ''}
                                       {processedEnrollments[0].GRADUATION_PATH
@@ -2179,7 +2179,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                                     </div>
                                   </div>
                                 ) : (
-                                  <span className="inline-flex rounded bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                                  <span className="inline-flex rounded bg-[#ECE6DA] px-2 py-0.5 text-[10px] font-semibold text-[#53625C]">
                                     Belum Diproses
                                   </span>
                                 )}
@@ -2198,7 +2198,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                                         })
                                       }
                                       title={`Batalkan proses kelas ${cls.CLASS_NAME}`}
-                                      className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+                                      className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#C53030] hover:bg-red-50 disabled:opacity-50"
                                     >
                                       <RotateCcw className="h-3 w-3" />
                                       <span>Undo</span>
@@ -2213,7 +2213,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                                       activeStudents.length === 0
                                     }
                                     onClick={() => handleProcessClassRows([cls.CLASS_ID])}
-                                    className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
+                                    className="inline-flex items-center gap-1 rounded-lg bg-[#0A5C43] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#074532] disabled:opacity-50"
                                   >
                                     <Check className="h-3.5 w-3.5" />
                                     <span>
@@ -2231,14 +2231,14 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                 </table>
               </div>
 
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-[#53625C]">
                 Butuh pengecualian untuk 1-2 siswa tertentu (misal Tinggal Kelas, Pindah, atau edit No. Ijazah satuan)? Beralih ke tab <strong>Per Siswa (Rincian)</strong> di kanan atas.
               </p>
             </div>
           ) : (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-xs text-slate-600">
+                <p className="text-xs text-[#53625C]">
                   Atur keputusan per siswa (termasuk pengecualian <strong>Tinggal Kelas</strong>, <strong>Pindah</strong>, atau penomoran <strong>No. Ijazah</strong> individual).
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
@@ -2252,7 +2252,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                     }
                     onClick={() => setUndoConfirmScope({ mode: 'grade' })}
                     title="Batalkan proses kenaikan atau kelulusan"
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-red-300 bg-white px-3.5 py-2.5 text-xs font-bold text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-red-300 bg-white px-3.5 py-2.5 text-xs font-bold text-[#C53030] hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <RotateCcw className="h-4 w-4" />
                     <span>
@@ -2269,7 +2269,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                     type="button"
                     disabled={isArchiveYear || processing || undoing || displayedStudentRows.length === 0}
                     onClick={handleProcessPromotion}
-                    className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition-colors hover:bg-blue-700 disabled:opacity-60"
+                    className="inline-flex items-center gap-2 rounded-xl bg-[#0A5C43] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition-colors hover:bg-[#074532] disabled:opacity-60"
                   >
                     <CheckCircle2 className="h-4 w-4" />
                     <span>
@@ -2283,13 +2283,13 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
 
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                     Kelas Asal ({workingYear})
                   </label>
                   <select
                     value={sourceClassId}
                     onChange={(e) => setSourceClassId(e.target.value)}
-                    className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900"
+                    className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                   >
                     <option value="ALL">Semua Kelas ({classesInYear.length} kelas)</option>
                     {classesInYear.map((c) => (
@@ -2301,11 +2301,11 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                 </div>
 
                 <div ref={studentSearchRef} className="relative z-30">
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                     Cari / Pilih Nama Siswa
                   </label>
                   <div className="relative">
-                    <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                    <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#53625C]" />
                     <input
                       value={
                         studentSearchOpen
@@ -2321,7 +2321,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                         setStudentSearchOpen(true);
                       }}
                       placeholder={`Cari nama / NIS siswa (${studentRowsInSource.length})...`}
-                      className="w-full rounded-lg border border-[#d9ceb4] bg-white py-2 pl-9 pr-14 text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                      className="w-full rounded-lg border border-[#DED7C8] bg-white py-2 pl-9 pr-14 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                     />
                     <div className="absolute right-1.5 top-1.5 flex items-center gap-0.5">
                       {(selectedStudentFilterId || studentFilterQuery) && (
@@ -2333,7 +2333,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                             setStudentFilterQuery('');
                             setStudentSearchOpen(false);
                           }}
-                          className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                          className="rounded p-1 text-[#53625C] hover:bg-[#ECE6DA] hover:text-[#1B2421]"
                         >
                           <X className="h-3.5 w-3.5" />
                         </button>
@@ -2342,14 +2342,14 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                         type="button"
                         aria-label="Buka daftar siswa"
                         onClick={() => setStudentSearchOpen((o) => !o)}
-                        className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                        className="rounded p-1 text-[#53625C] hover:bg-[#ECE6DA] hover:text-[#1B2421]"
                       >
                         <ChevronDown className="h-4 w-4" />
                       </button>
                     </div>
                   </div>
                   {studentSearchOpen && (
-                    <div className="search-dropdown-popover absolute z-50 mt-1.5 max-h-64 w-full overflow-y-auto rounded-xl border border-[#d9ceb4] shadow-2xl">
+                    <div className="search-dropdown-popover absolute z-50 mt-1.5 max-h-64 w-full overflow-y-auto rounded-xl border border-[#DED7C8] shadow-2xl">
                       <button
                         type="button"
                         data-selected={!selectedStudentFilterId ? 'true' : undefined}
@@ -2359,7 +2359,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                           setStudentSearchOpen(false);
                         }}
                         className={`search-dropdown-item no-hud flex w-full items-center justify-between border-b px-3 py-2 text-left text-xs font-semibold ${
-                          !selectedStudentFilterId ? 'text-[#064e3b]' : 'text-slate-700'
+                          !selectedStudentFilterId ? 'text-[#0A5C43]' : 'text-[#53625C]'
                         }`}
                       >
                         <span>Tampilkan Semua Siswa ({studentRowsInSource.length})</span>
@@ -2377,20 +2377,20 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                           className="search-dropdown-item no-hud flex w-full items-center justify-between gap-2 border-b px-3 py-2 text-left text-xs last:border-b-0"
                         >
                           <span className="flex min-w-0 items-center gap-2">
-                            <span className="w-5 shrink-0 font-mono text-[11px] text-slate-600 tabular-nums">
+                            <span className="w-5 shrink-0 font-mono text-[11px] text-[#53625C] tabular-nums">
                               {idx + 1}.
                             </span>
-                            <span className="truncate font-semibold text-slate-900">
+                            <span className="truncate font-semibold text-[#1B2421]">
                               {toProperCase(r.student.NAME)}
                             </span>
                           </span>
-                          <span className="shrink-0 font-mono text-[11px] text-slate-600">
+                          <span className="shrink-0 font-mono text-[11px] text-[#53625C]">
                             {r.student.NIS || '-'} · {r.sourceClassName}
                           </span>
                         </button>
                       ))}
                       {studentDropdownOptions.length === 0 && (
-                        <div className="px-3 py-3 text-center text-xs text-slate-600">
+                        <div className="px-3 py-3 text-center text-xs text-[#53625C]">
                           Siswa tidak ditemukan.
                         </div>
                       )}
@@ -2399,13 +2399,13 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                     Tahun Ajaran Tujuan (Lebih Tinggi dari {workingYear})
                   </label>
                   <select
                     value={targetYear}
                     onChange={(e) => setTargetYear(e.target.value)}
-                    className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 font-mono text-sm text-slate-900"
+                    className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 font-mono text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                   >
                     {higherTargetYears.length === 0 ? (
                       <option value="">
@@ -2421,14 +2421,14 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                     Tingkat Tujuan Massal ({targetYear || '-'})
                   </label>
                   <select
                     value={bulkTargetGrade}
                     disabled={higherTargetYears.length === 0}
                     onChange={(e) => applyBulkTargetGrade(e.target.value)}
-                    className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900 disabled:bg-slate-100"
+                    className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none disabled:bg-[#ECE6DA]"
                   >
                     <option value="">-- Pilih Tingkat Tujuan --</option>
                     {targetGradeOptions.map((g) => (
@@ -2441,9 +2441,9 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
               </div>
 
               {higherTargetYears.length === 0 && (
-                <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-[#EEDBB3] bg-[#FDF7E7] px-4 py-3 text-xs text-[#8A6112]">
                   <div className="flex items-center gap-2">
-                    <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700" />
+                    <AlertTriangle className="h-4 w-4 shrink-0 text-[#C28B1E]" />
                     <span>
                       Belum ada tahun ajaran tujuan yang lebih tinggi dari <strong>{workingYear}</strong>. Tambahkan tahun ajaran berikutnya pada tab <strong>Kelola Tahun Ajaran</strong> untuk memproses Naik / Tinggal Kelas.
                     </span>
@@ -2451,7 +2451,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                   <button
                     type="button"
                     onClick={() => setActiveTab('years')}
-                    className="shrink-0 rounded-lg bg-purple-600 px-3 py-1.5 font-semibold text-white transition-colors hover:bg-purple-700"
+                    className="shrink-0 rounded-lg bg-[#0A5C43] px-3 py-1.5 font-semibold text-white transition-colors hover:bg-[#074532]"
                   >
                     Tambah Tahun Ajaran
                   </button>
@@ -2459,10 +2459,10 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
               )}
 
               {hasDateDecisions && (
-                <div className="space-y-2.5 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3">
+                <div className="space-y-2.5 rounded-xl border border-[#EEDBB3] bg-[#FDF7E7] px-4 py-3">
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-2 text-xs font-semibold text-slate-800">
-                      <CalendarCheck className="h-4 w-4 text-[#064e3b]" />
+                    <div className="flex items-center gap-2 text-xs font-semibold text-[#1B2421]">
+                      <CalendarCheck className="h-4 w-4 text-[#0A5C43]" />
                       <span>Terapkan Tanggal Lulus / Pindah ke Semua Siswa LULUS/PINDAH:</span>
                     </div>
                     <div className="flex items-center gap-2">
@@ -2472,7 +2472,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                       <button
                         type="button"
                         onClick={applyBulkDateToSelected}
-                        className="rounded-lg bg-[#064e3b] px-3 py-2 text-xs font-semibold text-white hover:bg-[#042f24]"
+                        className="rounded-lg bg-[#0A5C43] px-3 py-2 text-xs font-semibold text-white hover:bg-[#074532]"
                       >
                         Terapkan Tanggal
                       </button>
@@ -2480,9 +2480,9 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                   </div>
 
                   {hasLulusDecisions && (
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-amber-200/80 pt-2.5">
-                      <div className="flex items-center gap-2 text-xs font-semibold text-slate-800">
-                        <Sparkles className="h-4 w-4 text-[#064e3b]" />
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#EEDBB3] pt-2.5">
+                      <div className="flex items-center gap-2 text-xs font-semibold text-[#1B2421]">
+                        <Sparkles className="h-4 w-4 text-[#0A5C43]" />
                         <span>Isi Otomatis No. Ijazah Berurutan (Siswa LULUS):</span>
                       </div>
                       <div className="flex items-center gap-2">
@@ -2490,12 +2490,12 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                           value={bulkDiplomaPrefix}
                           onChange={(e) => setBulkDiplomaPrefix(e.target.value)}
                           placeholder="Awalan, misal: SPM-2026-"
-                          className="w-48 rounded-lg border border-[#d9ceb4] bg-white px-3 py-1.5 font-mono text-xs text-slate-900"
+                          className="w-48 rounded-lg border border-[#DED7C8] bg-white px-3 py-1.5 font-mono text-xs text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                         />
                         <button
                           type="button"
                           onClick={applyBulkDiplomaNumbers}
-                          className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-blue-700"
+                          className="rounded-lg bg-[#0A5C43] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#074532]"
                         >
                           Generate No. Ijazah
                         </button>
@@ -2505,10 +2505,10 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                 </div>
               )}
 
-          <div className="max-h-[70vh] overflow-auto rounded-xl border border-[#e6dcc6] bg-white">
+          <div className="max-h-[70vh] overflow-auto rounded-xl border border-[#DED7C8] bg-white">
             <table className="w-full text-left text-sm">
-              <thead className="sticky top-0 z-20 bg-[#064e3b] text-white">
-                <tr className="border-b border-[#042f24] bg-[#064e3b] text-xs font-semibold text-white">
+              <thead className="sticky top-0 z-20 bg-[#063828] text-white">
+                <tr className="border-b border-[#042419] bg-[#063828] text-xs font-semibold text-white">
                   <th className="w-12 px-3 py-2.5 text-center whitespace-nowrap">No</th>
                   <SortableTh
                     label="Nama Siswa"
@@ -2591,12 +2591,12 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                   )}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#e6dcc6]/70">
+              <tbody className="divide-y divide-[#ECE6DA]">
                 {sortedPromotionRows.length === 0 ? (
                   <tr>
                     <td
                       colSpan={hasLulusDecisions ? 11 : 10}
-                      className="py-8 text-center text-xs text-slate-500"
+                      className="py-8 text-center text-xs text-[#53625C]"
                     >
                       Pilih kelas asal atau nama siswa yang sesuai.
                     </td>
@@ -2642,18 +2642,18 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                       return (
                         <tr
                           key={s.STUDENT_ID}
-                          className={isSkors ? 'bg-yellow-500/10 hover:bg-yellow-500/15' : 'hover:bg-[#f6f2e8]/60'}
+                          className={isSkors ? 'bg-yellow-500/10 hover:bg-yellow-500/15' : 'hover:bg-[#FCFAF6]'}
                         >
-                          <td className={`px-3 py-2.5 text-center font-mono text-xs ${isSkors ? skorsTextClass : 'text-slate-500'}`}>
+                          <td className={`px-3 py-2.5 text-center font-mono text-xs ${isSkors ? skorsTextClass : 'text-[#53625C]'}`}>
                             {idx + 1}
                           </td>
-                          <td className={`px-3 py-2.5 font-semibold ${isSkors ? skorsTextClass : 'text-slate-900'}`}>
+                          <td className={`px-3 py-2.5 font-semibold ${isSkors ? skorsTextClass : 'text-[#1B2421]'}`}>
                             {toProperCase(s.NAME)}
                           </td>
-                          <td className={`px-3 py-2.5 text-xs font-medium whitespace-nowrap ${isSkors ? skorsTextClass : 'text-slate-700'}`}>
+                          <td className={`px-3 py-2.5 text-xs font-medium whitespace-nowrap ${isSkors ? skorsTextClass : 'text-[#53625C]'}`}>
                             {sourceClassName}
                           </td>
-                          <td className={`px-3 py-2.5 text-right font-mono tabular-nums ${isSkors ? skorsTextClass : 'text-slate-900'}`}>
+                          <td className={`px-3 py-2.5 text-right font-mono tabular-nums ${isSkors ? skorsTextClass : 'text-[#1B2421]'}`}>
                             {sem1?.avg !== null && sem1?.avg !== undefined
                               ? formatScoreNumber(sem1.avg, db.SETTINGS.SCORE_ROUNDING, true)
                               : '-'}
@@ -2661,18 +2661,18 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                           <td className="px-3 py-2.5 text-center whitespace-nowrap">
                             {sem1?.predArab ? (
                               <div>
-                                <div className={`font-arabic text-sm font-bold ${isSkors ? skorsTextClass : 'text-slate-900'}`} dir="rtl">
+                                <div className={`font-arabic text-sm font-bold ${isSkors ? skorsTextClass : 'text-[#1B2421]'}`} dir="rtl">
                                   {sem1.predArab}
                                 </div>
                                 {sem1.predIndo && (
-                                  <div className={`text-[10px] ${isSkors ? skorsTextClass : 'text-slate-500'}`}>{sem1.predIndo}</div>
+                                  <div className={`text-[10px] ${isSkors ? skorsTextClass : 'text-[#53625C]'}`}>{sem1.predIndo}</div>
                                 )}
                               </div>
                             ) : (
-                              <span className="text-xs text-slate-400">-</span>
+                              <span className="text-xs text-[#53625C]">-</span>
                             )}
                           </td>
-                          <td className={`px-3 py-2.5 text-right font-mono tabular-nums ${isSkors ? skorsTextClass : 'text-slate-900'}`}>
+                          <td className={`px-3 py-2.5 text-right font-mono tabular-nums ${isSkors ? skorsTextClass : 'text-[#1B2421]'}`}>
                             {sem2?.avg !== null && sem2?.avg !== undefined
                               ? formatScoreNumber(sem2.avg, db.SETTINGS.SCORE_ROUNDING, true)
                               : '-'}
@@ -2680,15 +2680,15 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                           <td className="px-3 py-2.5 text-center whitespace-nowrap">
                             {sem2?.predArab ? (
                               <div>
-                                <div className={`font-arabic text-sm font-bold ${isSkors ? skorsTextClass : 'text-slate-900'}`} dir="rtl">
+                                <div className={`font-arabic text-sm font-bold ${isSkors ? skorsTextClass : 'text-[#1B2421]'}`} dir="rtl">
                                   {sem2.predArab}
                                 </div>
                                 {sem2.predIndo && (
-                                  <div className={`text-[10px] ${isSkors ? skorsTextClass : 'text-slate-500'}`}>{sem2.predIndo}</div>
+                                  <div className={`text-[10px] ${isSkors ? skorsTextClass : 'text-[#53625C]'}`}>{sem2.predIndo}</div>
                                 )}
                               </div>
                             ) : (
-                              <span className="text-xs text-slate-400">-</span>
+                              <span className="text-xs text-[#53625C]">-</span>
                             )}
                           </td>
                           <td className="px-3 py-2.5">
@@ -2732,7 +2732,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                               className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold ${
                                 isSkors
                                   ? 'cursor-not-allowed border-yellow-400/60 bg-yellow-500/10 text-yellow-600 dark:text-yellow-400'
-                                  : 'border-[#d9ceb4] bg-white text-slate-900'
+                                  : 'border-[#DED7C8] bg-white text-[#1B2421]'
                               }`}
                             >
                               <option value="NAIK">NAIK KELAS</option>
@@ -2749,7 +2749,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                                   ? 'bg-red-100 text-red-700'
                                   : effectiveRowStatus === 'SKORS'
                                   ? 'bg-yellow-500/20 text-yellow-700 dark:text-yellow-400'
-                                  : 'bg-emerald-100 text-[#064e3b]'
+                                  : 'bg-[#E8F3EE] text-[#0A5C43]'
                               }`}
                             >
                               {effectiveRowStatus === 'NONAKTIF'
@@ -2763,11 +2763,11 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                                 Input &amp; proses dibekukan
                               </div>
                             ) : isAutoNonaktif ? (
-                              <div className="mt-0.5 text-[10px] font-semibold text-red-700">
+                              <div className="mt-0.5 text-[10px] font-semibold text-[#C53030]">
                                 Otomatis ({dec.result === 'LULUS' ? 'Lulus · Pindah' : 'Pindah'})
                               </div>
                             ) : dec.result === 'LULUS' ? (
-                              <div className="mt-0.5 text-[10px] font-semibold text-[#064e3b]">
+                              <div className="mt-0.5 text-[10px] font-semibold text-[#0A5C43]">
                                 {dec.graduationPath === 'KE_ULYA'
                                   ? 'Lulus · Ke Jenjang Ulya'
                                   : dec.graduationPath === 'KHIDMAH'
@@ -2798,7 +2798,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                                       },
                                     }));
                                   }}
-                                  className="rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900"
+                                  className="rounded-lg border border-[#DED7C8] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1B2421]"
                                 >
                                   <option value="">-- Pilih Tingkat Tujuan --</option>
                                   {targetGradeOptions.map((g) => (
@@ -2810,7 +2810,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
 
                                 {dec.targetGrade && (
                                   <div className="flex items-center gap-1.5">
-                                    <ArrowRightCircle className="h-4 w-4 shrink-0 text-[#064e3b]" />
+                                    <ArrowRightCircle className="h-4 w-4 shrink-0 text-[#0A5C43]" />
                                     <select
                                       value={dec.nextClassId}
                                       onChange={(e) =>
@@ -2819,7 +2819,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                                           [s.STUDENT_ID]: { ...dec, nextClassId: e.target.value },
                                         }))
                                       }
-                                      className="rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1.5 text-xs text-slate-900"
+                                      className="rounded-lg border border-[#DED7C8] bg-white px-2.5 py-1.5 text-xs text-[#1B2421]"
                                     >
                                       <option value="">-- Pilih Nama Kelas --</option>
                                       {classesInSelectedTargetGrade.map((tc) => (
@@ -2846,7 +2846,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                                       },
                                     }));
                                   }}
-                                  className="rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900"
+                                  className="rounded-lg border border-[#DED7C8] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1B2421]"
                                 >
                                   {sourceClassLevel === 'WUSTHA' ? (
                                     <>
@@ -2870,7 +2870,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                                         [s.STUDENT_ID]: { ...dec, nextClassId: e.target.value },
                                       }))
                                     }
-                                    className="rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1.5 text-xs text-slate-900"
+                                    className="rounded-lg border border-[#DED7C8] bg-white px-2.5 py-1.5 text-xs text-[#1B2421]"
                                   >
                                     <option value="">-- Kelas Ulya (Opsional) --</option>
                                     {ulyaTargetClasses.map((tc) => (
@@ -2895,7 +2895,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                                 </div>
                                 <span
                                   className={`text-[11px] font-semibold ${
-                                    isAutoNonaktif ? 'text-red-700' : 'text-[#064e3b]'
+                                    isAutoNonaktif ? 'text-[#C53030]' : 'text-[#0A5C43]'
                                   }`}
                                 >
                                   {isAutoNonaktif ? 'Tgl Lulus · Auto NONAKTIF' : 'Tgl Lulus · Tetap AKTIF'}
@@ -2915,12 +2915,12 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                                     }
                                   />
                                 </div>
-                                <span className="text-[11px] font-semibold text-red-700">
+                                <span className="text-[11px] font-semibold text-[#C53030]">
                                   Tgl Pindah · Auto NONAKTIF
                                 </span>
                               </div>
                             ) : (
-                              <span className="text-xs text-slate-500">Menunggu keputusan</span>
+                              <span className="text-xs text-[#53625C]">Menunggu keputusan</span>
                             )}
                           </td>
                           {hasLulusDecisions && (
@@ -2937,10 +2937,10 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                                     }))
                                   }
                                   placeholder="Contoh: SPM-2026-001"
-                                  className="w-44 rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-[#064e3b] focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                                  className="w-44 rounded-lg border border-[#DED7C8] bg-white px-2.5 py-1.5 font-mono text-xs text-[#1B2421] focus:border-[#0A5C43] focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                                 />
                               ) : (
-                                <span className="text-xs text-slate-400">-</span>
+                                <span className="text-xs text-[#53625C]">-</span>
                               )}
                             </td>
                           )}
@@ -2961,13 +2961,13 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
       {activeTab === 'ijazah' && (
         <div className="no-print space-y-5">
           {/* Student Selection & Diploma Number Table */}
-          <div className="rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] p-5">
+          <div className="rounded-xl border border-[#DED7C8] bg-white p-5 shadow-[0_1px_3px_rgba(0,0,0,0.02)]">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-sm font-bold text-slate-900">
+                <h2 className="text-sm font-bold text-[#1B2421]">
                   Cetak Ijazah Santri (Tahun Ajaran {workingYear})
                 </h2>
-                <p className="text-xs text-slate-600">
+                <p className="text-xs text-[#53625C]">
                   Pilih siswa lulusan, lengkapi atau sunting <strong>No. Ijazah</strong>, atur tata letak teks &amp; font pada pratinjau A4 di bawah, lalu cetak.
                 </p>
               </div>
@@ -2976,7 +2976,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                   type="button"
                   disabled={isArchiveYear || savingDiplomas || ijazahCandidates.length === 0}
                   onClick={handleSaveDiplomas}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-blue-700 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#0A5C43] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-[#074532] disabled:opacity-50"
                 >
                   <Save className="h-3.5 w-3.5" />
                   <span>{savingDiplomas ? 'Menyimpan...' : 'Simpan No. Ijazah'}</span>
@@ -2992,7 +2992,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                           : []
                     )
                   }
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#064e3b] px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-[#042f24]"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#0A5C43] bg-white px-4 py-2 text-xs font-bold text-[#0A5C43] shadow-sm hover:bg-[#E8F3EE]"
                 >
                   <Printer className="h-4 w-4" />
                   <span>
@@ -3006,26 +3006,26 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
 
             <div className="mb-4 grid grid-cols-1 gap-3 md:grid-cols-4">
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                   Tampilkan Siswa
                 </label>
                 <select
                   value={ijazahScope}
                   onChange={(e) => setIjazahScope(e.target.value as 'LULUS' | 'ALL')}
-                  className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-xs font-semibold text-slate-900"
+                  className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-xs font-semibold text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                 >
                   <option value="LULUS">Hanya Berstatus LULUS</option>
                   <option value="ALL">Semua Siswa ({workingYear})</option>
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                   Filter Kelas
                 </label>
                 <select
                   value={ijazahClassFilter}
                   onChange={(e) => setIjazahClassFilter(e.target.value)}
-                  className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-xs text-slate-900"
+                  className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-xs text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                 >
                   <option value="">-- Semua Kelas --</option>
                   {classesInYear.map((c) => (
@@ -3036,21 +3036,21 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                   Cari Nama / NIS / No. Ijazah
                 </label>
                 <div className="relative">
-                  <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
+                  <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[#53625C]" />
                   <input
                     value={ijazahSearch}
                     onChange={(e) => setIjazahSearch(e.target.value)}
                     placeholder="Ketik nama atau NIS..."
-                    className="w-full rounded-lg border border-[#d9ceb4] bg-white py-2 pl-8 pr-3 text-xs text-slate-900"
+                    className="w-full rounded-lg border border-[#DED7C8] bg-white py-2 pl-8 pr-3 text-xs text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                   />
                 </div>
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                   Override Tanggal Kelulusan (Opsional)
                 </label>
                 <DateInputDDMMYYYY
@@ -3060,16 +3060,16 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
               </div>
             </div>
 
-            <div className="max-h-64 overflow-auto rounded-xl border border-[#e6dcc6] bg-white">
+            <div className="max-h-64 overflow-auto rounded-xl border border-[#DED7C8] bg-white">
               <table className="w-full text-left text-xs">
-                <thead className="sticky top-0 z-20 border-b border-[#042f24] bg-[#064e3b] font-semibold text-white">
+                <thead className="sticky top-0 z-20 border-b border-[#042419] bg-[#063828] font-semibold text-white">
                   <tr>
                     <th className="w-10 px-3 py-2.5 text-center">
                       <input
                         type="checkbox"
                         checked={allSelectedChecked}
                         onChange={toggleSelectAllIjazah}
-                        className="h-3.5 w-3.5 accent-[#eab308]"
+                        className="h-3.5 w-3.5 accent-[#C28B1E]"
                       />
                     </th>
                     <th className="px-3 py-2.5">NIS / NISN</th>
@@ -3080,10 +3080,10 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                     <th className="px-3 py-2.5 text-right">Pratinjau</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#e6dcc6]/60">
+                <tbody className="divide-y divide-[#ECE6DA]">
                   {ijazahCandidates.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="py-6 text-center text-xs text-slate-500">
+                      <td colSpan={7} className="py-6 text-center text-xs text-[#53625C]">
                         Belum ada siswa berstatus <strong>LULUS</strong> di tahun ajaran {workingYear}. Proses kelulusan terlebih dahulu pada tab <strong>Proses Kenaikan Kelas</strong>, atau ubah filter ke <em>Semua Siswa</em>.
                       </td>
                     </tr>
@@ -3099,8 +3099,8 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                             isSkors
                               ? 'bg-yellow-500/10 hover:bg-yellow-500/15'
                               : isPreviewed
-                              ? 'bg-emerald-50/70'
-                              : 'hover:bg-[#f6f2e8]/40'
+                              ? 'bg-[#E8F3EE]'
+                              : 'hover:bg-[#FCFAF6]'
                           }
                         >
                           <td className="px-3 py-2 text-center">
@@ -3118,13 +3118,13 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                                   return next;
                                 });
                               }}
-                              className="h-3.5 w-3.5 accent-[#064e3b] disabled:cursor-not-allowed disabled:opacity-45"
+                              className="h-3.5 w-3.5 accent-[#0A5C43] disabled:cursor-not-allowed disabled:opacity-45"
                             />
                           </td>
-                          <td className={`px-3 py-2 font-mono ${isSkors ? skorsTextClass : 'text-slate-700'}`}>
+                          <td className={`px-3 py-2 font-mono ${isSkors ? skorsTextClass : 'text-[#53625C]'}`}>
                             {s.NIS || '-'} / {s.NISN || '-'}
                           </td>
-                          <td className={`px-3 py-2 font-semibold ${isSkors ? skorsTextClass : 'text-slate-900'}`}>
+                          <td className={`px-3 py-2 font-semibold ${isSkors ? skorsTextClass : 'text-[#1B2421]'}`}>
                             {s.NAME}
                             {isSkors && (
                               <span className="ml-2 rounded bg-yellow-500/20 px-1.5 py-0.5 text-[10px] font-bold text-yellow-700 dark:text-yellow-400">
@@ -3132,13 +3132,13 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                               </span>
                             )}
                             {!isSkors && enrollment?.PROMOTION_RESULT === 'LULUS' && (
-                              <span className="ml-2 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-[#064e3b]">
+                              <span className="ml-2 rounded bg-[#E8F3EE] px-1.5 py-0.5 text-[10px] font-bold text-[#0A5C43]">
                                 LULUS
                               </span>
                             )}
                           </td>
-                          <td className={`px-3 py-2 ${isSkors ? skorsTextClass : 'text-slate-700'}`}>{className}</td>
-                          <td className={`px-3 py-2 font-mono ${isSkors ? skorsTextClass : 'text-slate-600'}`}>
+                          <td className={`px-3 py-2 ${isSkors ? skorsTextClass : 'text-[#53625C]'}`}>{className}</td>
+                          <td className={`px-3 py-2 font-mono ${isSkors ? skorsTextClass : 'text-[#53625C]'}`}>
                             {ijazahDateOverride || s.STATUS_DATE || '-'}
                           </td>
                           <td className="px-3 py-2">
@@ -3157,7 +3157,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                               className={`w-44 rounded border px-2 py-1 font-mono text-xs focus:outline-none ${
                                 isSkors
                                   ? 'cursor-not-allowed border-yellow-400/60 bg-yellow-500/10 text-yellow-600 placeholder:text-yellow-600/70 dark:text-yellow-400 dark:placeholder:text-yellow-400/70'
-                                  : 'border-[#d9ceb4] bg-white text-slate-900 focus:border-[#064e3b]'
+                                  : 'border-[#DED7C8] bg-white text-[#1B2421] focus:border-[#0A5C43]'
                               }`}
                             />
                           </td>
@@ -3167,8 +3167,8 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                               onClick={() => setPreviewStudentId(s.STUDENT_ID)}
                               className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${
                                 isPreviewed
-                                  ? 'bg-[#064e3b] text-white'
-                                  : 'border border-[#d9ceb4] bg-white text-slate-700 hover:bg-slate-50'
+                                  ? 'bg-[#0A5C43] text-white'
+                                  : 'border border-[#DED7C8] bg-white text-[#1B2421] hover:bg-[#FCFAF6]'
                               }`}
                             >
                               {isPreviewed ? 'Sedang Dilihat' : 'Pilih'}
@@ -3186,11 +3186,11 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
           {/* Interactive Layout & Font Designer + Live A4 Preview */}
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
             {/* Left Designer Panel */}
-            <div className="space-y-4 rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] p-5 xl:col-span-5">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e6dcc6] pb-3">
+            <div className="space-y-4 rounded-xl border border-[#DED7C8] bg-white p-5 shadow-[0_1px_3px_rgba(0,0,0,0.02)] xl:col-span-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DED7C8] pb-3">
                 <div className="flex items-center gap-2">
-                  <Type className="h-4 w-4 text-[#064e3b]" />
-                  <h3 className="text-sm font-bold text-slate-900">
+                  <Type className="h-4 w-4 text-[#0A5C43]" />
+                  <h3 className="text-sm font-bold text-[#1B2421]">
                     Desainer Posisi &amp; Font Ijazah (A4)
                   </h3>
                 </div>
@@ -3201,7 +3201,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                       setIjazahConfig(createDefaultIjazahConfig(db.SETTINGS));
                       onToast('info', 'Tata letak dikembalikan ke setelan awal.');
                     }}
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#DED7C8] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1B2421] hover:bg-[#FCFAF6]"
                   >
                     <RotateCcw className="h-3 w-3" />
                     <span>Reset</span>
@@ -3210,7 +3210,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                     type="button"
                     disabled={savingLayout}
                     onClick={handleSaveIjazahLayout}
-                    className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-60"
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#0A5C43] px-3 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-[#074532] disabled:opacity-60"
                   >
                     <Save className="h-3 w-3" />
                     <span>{savingLayout ? 'Menyimpan...' : 'Simpan Tata Letak'}</span>
@@ -3219,9 +3219,9 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
               </div>
 
               {/* Layer Visibility & Blanko Options */}
-              <div className="rounded-xl border border-[#e6dcc6] bg-white p-3.5">
-                <p className="mb-2 text-xs font-bold text-slate-800">Opsi Tampilan &amp; Blangko</p>
-                <div className="grid grid-cols-2 gap-2 text-xs text-slate-700">
+              <div className="rounded-xl border border-[#DED7C8] bg-[#FCFAF6] p-3.5">
+                <p className="mb-2 text-xs font-bold text-[#1B2421]">Opsi Tampilan &amp; Blangko</p>
+                <div className="grid grid-cols-2 gap-2 text-xs text-[#1B2421]">
                   {[
                     { key: 'blankoOnly' as const, label: 'Hanya Data Isi (Blangko Asli)' },
                     { key: 'showBorder' as const, label: 'Bingkai Ornamen' },
@@ -3241,7 +3241,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                             [opt.key]: e.target.checked,
                           }))
                         }
-                        className="h-3.5 w-3.5 accent-[#064e3b]"
+                        className="h-3.5 w-3.5 accent-[#0A5C43]"
                       />
                       <span>{opt.label}</span>
                     </label>
@@ -3249,9 +3249,9 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                 </div>
 
                 {/* Emblem & Photo Position */}
-                <div className="mt-3 grid grid-cols-4 gap-2 border-t border-[#e6dcc6]/60 pt-3">
+                <div className="mt-3 grid grid-cols-4 gap-2 border-t border-[#ECE6DA] pt-3">
                   <div>
-                    <label className="block text-[10px] font-semibold text-slate-600">
+                    <label className="block text-[10px] font-semibold text-[#53625C]">
                       Y Garuda (mm)
                     </label>
                     <input
@@ -3261,11 +3261,11 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                       onChange={(e) =>
                         setIjazahConfig((p) => ({ ...p, emblemYMm: Number(e.target.value) || 0 }))
                       }
-                      className="mt-0.5 w-full rounded border border-[#d9ceb4] px-2 py-1 font-mono text-xs"
+                      className="mt-0.5 w-full rounded border border-[#DED7C8] bg-white px-2 py-1 font-mono text-xs"
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-semibold text-slate-600">
+                    <label className="block text-[10px] font-semibold text-[#53625C]">
                       Ukuran Garuda
                     </label>
                     <input
@@ -3277,11 +3277,11 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                       onChange={(e) =>
                         setIjazahConfig((p) => ({ ...p, emblemSizeMm: Number(e.target.value) || 22 }))
                       }
-                      className="mt-0.5 w-full rounded border border-[#d9ceb4] px-2 py-1 font-mono text-xs"
+                      className="mt-0.5 w-full rounded border border-[#DED7C8] bg-white px-2 py-1 font-mono text-xs"
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-semibold text-slate-600">
+                    <label className="block text-[10px] font-semibold text-[#53625C]">
                       X Pasfoto (mm)
                     </label>
                     <input
@@ -3291,11 +3291,11 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                       onChange={(e) =>
                         setIjazahConfig((p) => ({ ...p, photoBoxXMm: Number(e.target.value) || 0 }))
                       }
-                      className="mt-0.5 w-full rounded border border-[#d9ceb4] px-2 py-1 font-mono text-xs"
+                      className="mt-0.5 w-full rounded border border-[#DED7C8] bg-white px-2 py-1 font-mono text-xs"
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-semibold text-slate-600">
+                    <label className="block text-[10px] font-semibold text-[#53625C]">
                       Y Pasfoto (mm)
                     </label>
                     <input
@@ -3305,23 +3305,23 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                       onChange={(e) =>
                         setIjazahConfig((p) => ({ ...p, photoBoxYMm: Number(e.target.value) || 0 }))
                       }
-                      className="mt-0.5 w-full rounded border border-[#d9ceb4] px-2 py-1 font-mono text-xs"
+                      className="mt-0.5 w-full rounded border border-[#DED7C8] bg-white px-2 py-1 font-mono text-xs"
                     />
                   </div>
                 </div>
               </div>
 
               {/* Global Offset Nudge */}
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#e6dcc6] bg-white px-3.5 py-2.5">
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-800">
-                  <Move className="h-3.5 w-3.5 text-[#064e3b]" />
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#DED7C8] bg-white px-3.5 py-2.5">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1B2421]">
+                  <Move className="h-3.5 w-3.5 text-[#0A5C43]" />
                   <span>Geser Semua Elemen (0.5mm):</span>
                 </span>
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
                     onClick={() => nudgeAllFields(-0.5, 0)}
-                    className="rounded border border-[#d9ceb4] px-2 py-1 text-xs font-bold hover:bg-[#f6f2e8]"
+                    className="rounded border border-[#DED7C8] px-2 py-1 text-xs font-bold hover:bg-[#E8F3EE]"
                     title="Geser semua ke kiri 0.5mm"
                   >
                     ◀
@@ -3329,7 +3329,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                   <button
                     type="button"
                     onClick={() => nudgeAllFields(0.5, 0)}
-                    className="rounded border border-[#d9ceb4] px-2 py-1 text-xs font-bold hover:bg-[#f6f2e8]"
+                    className="rounded border border-[#DED7C8] px-2 py-1 text-xs font-bold hover:bg-[#E8F3EE]"
                     title="Geser semua ke kanan 0.5mm"
                   >
                     ▶
@@ -3337,7 +3337,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                   <button
                     type="button"
                     onClick={() => nudgeAllFields(0, -0.5)}
-                    className="rounded border border-[#d9ceb4] px-2 py-1 text-xs font-bold hover:bg-[#f6f2e8]"
+                    className="rounded border border-[#DED7C8] px-2 py-1 text-xs font-bold hover:bg-[#E8F3EE]"
                     title="Geser semua ke atas 0.5mm"
                   >
                     ▲
@@ -3345,7 +3345,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                   <button
                     type="button"
                     onClick={() => nudgeAllFields(0, 0.5)}
-                    className="rounded border border-[#d9ceb4] px-2 py-1 text-xs font-bold hover:bg-[#f6f2e8]"
+                    className="rounded border border-[#DED7C8] px-2 py-1 text-xs font-bold hover:bg-[#E8F3EE]"
                     title="Geser semua ke bawah 0.5mm"
                   >
                     ▼
@@ -3354,15 +3354,15 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
               </div>
 
               {/* Active Element Selector & Detailed Controls */}
-              <div className="space-y-3 rounded-xl border border-[#064e3b]/30 bg-white p-4">
+              <div className="space-y-3 rounded-xl border border-[#0A5C43]/30 bg-white p-4">
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-[#064e3b]">
+                  <label className="mb-1 block text-xs font-bold text-[#0A5C43]">
                     Pilih Elemen Teks yang Diatur (atau klik langsung di pratinjau)
                   </label>
                   <select
                     value={activeField?.id || ''}
                     onChange={(e) => setSelectedFieldId(e.target.value)}
-                    className="w-full rounded-lg border border-[#d9ceb4] bg-[#fdfaf3] px-3 py-2 text-xs font-semibold text-slate-900"
+                    className="w-full rounded-lg border border-[#DED7C8] bg-[#FCFAF6] px-3 py-2 text-xs font-semibold text-[#1B2421]"
                   >
                     {IJAZAH_FIELD_ORDER.map((fid) => {
                       const f = ijazahConfig.fields[fid];
@@ -3377,24 +3377,24 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                 </div>
 
                 {activeField && (
-                  <div className="space-y-3 border-t border-[#e6dcc6]/60 pt-3">
+                  <div className="space-y-3 border-t border-[#ECE6DA] pt-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-slate-800">{activeField.label}</span>
-                      <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                      <span className="text-xs font-bold text-[#1B2421]">{activeField.label}</span>
+                      <label className="flex items-center gap-1.5 text-xs font-semibold text-[#1B2421]">
                         <input
                           type="checkbox"
                           checked={activeField.visible !== false}
                           onChange={(e) =>
                             updateFieldConfig(activeField.id, { visible: e.target.checked })
                           }
-                          className="h-3.5 w-3.5 accent-[#064e3b]"
+                          className="h-3.5 w-3.5 accent-[#0A5C43]"
                         />
                         <span>Tampilkan</span>
                       </label>
                     </div>
 
                     <div>
-                      <label className="mb-1 block text-[11px] font-semibold text-slate-700">
+                      <label className="mb-1 block text-[11px] font-semibold text-[#1B2421]">
                         Isi Teks / Variabel
                       </label>
                       <input
@@ -3403,7 +3403,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                         onChange={(e) =>
                           updateFieldConfig(activeField.id, { text: e.target.value })
                         }
-                        className="w-full rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1.5 text-xs text-slate-900"
+                        className="w-full rounded-lg border border-[#DED7C8] bg-white px-2.5 py-1.5 text-xs text-[#1B2421]"
                       />
                       <div className="mt-1.5 flex flex-wrap gap-1">
                         {IJAZAH_PLACEHOLDER_TOKENS.map((tok) => (
@@ -3415,7 +3415,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                                 text: `${activeField.text || ''}${activeField.text ? ' ' : ''}${tok}`,
                               })
                             }
-                            className="rounded border border-[#e6dcc6] bg-[#fdfaf3] px-1.5 py-0.5 font-mono text-[10px] text-[#064e3b] hover:bg-emerald-50"
+                            className="rounded border border-[#DED7C8] bg-[#FCFAF6] px-1.5 py-0.5 font-mono text-[10px] text-[#0A5C43] hover:bg-[#E8F3EE]"
                           >
                             {tok}
                           </button>
@@ -3426,7 +3426,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                     {/* Horizontal, Vertical, Width */}
                     <div className="grid grid-cols-3 gap-2">
                       <div>
-                        <label className="block text-[11px] font-semibold text-slate-700">
+                        <label className="block text-[11px] font-semibold text-[#1B2421]">
                           Horizontal X (mm)
                         </label>
                         <div className="mt-0.5 flex items-center gap-1">
@@ -3437,7 +3437,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                                 xMm: Math.max(0, Math.round((activeField.xMm - 0.5) * 2) / 2),
                               })
                             }
-                            className="rounded border border-[#d9ceb4] px-1.5 py-1 text-xs"
+                            className="rounded border border-[#DED7C8] px-1.5 py-1 text-xs"
                           >
                             ◀
                           </button>
@@ -3452,7 +3452,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                                 xMm: Number(e.target.value) || 0,
                               })
                             }
-                            className="w-full rounded border border-[#d9ceb4] px-1.5 py-1 font-mono text-xs"
+                            className="w-full rounded border border-[#DED7C8] px-1.5 py-1 font-mono text-xs"
                           />
                           <button
                             type="button"
@@ -3461,7 +3461,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                                 xMm: Math.min(200, Math.round((activeField.xMm + 0.5) * 2) / 2),
                               })
                             }
-                            className="rounded border border-[#d9ceb4] px-1.5 py-1 text-xs"
+                            className="rounded border border-[#DED7C8] px-1.5 py-1 text-xs"
                           >
                             ▶
                           </button>
@@ -3469,7 +3469,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-semibold text-slate-700">
+                        <label className="block text-[11px] font-semibold text-[#1B2421]">
                           Vertikal Y (mm)
                         </label>
                         <div className="mt-0.5 flex items-center gap-1">
@@ -3480,7 +3480,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                                 yMm: Math.max(0, Math.round((activeField.yMm - 0.5) * 2) / 2),
                               })
                             }
-                            className="rounded border border-[#d9ceb4] px-1.5 py-1 text-xs"
+                            className="rounded border border-[#DED7C8] px-1.5 py-1 text-xs"
                           >
                             ▲
                           </button>
@@ -3495,7 +3495,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                                 yMm: Number(e.target.value) || 0,
                               })
                             }
-                            className="w-full rounded border border-[#d9ceb4] px-1.5 py-1 font-mono text-xs"
+                            className="w-full rounded border border-[#DED7C8] px-1.5 py-1 font-mono text-xs"
                           />
                           <button
                             type="button"
@@ -3504,7 +3504,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                                 yMm: Math.min(290, Math.round((activeField.yMm + 0.5) * 2) / 2),
                               })
                             }
-                            className="rounded border border-[#d9ceb4] px-1.5 py-1 text-xs"
+                            className="rounded border border-[#DED7C8] px-1.5 py-1 text-xs"
                           >
                             ▼
                           </button>
@@ -3512,7 +3512,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-semibold text-slate-700">
+                        <label className="block text-[11px] font-semibold text-[#1B2421]">
                           Lebar Area (mm)
                         </label>
                         <input
@@ -3526,7 +3526,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                               widthMm: Math.max(10, Number(e.target.value) || 40),
                             })
                           }
-                          className="mt-0.5 w-full rounded border border-[#d9ceb4] px-2 py-1 font-mono text-xs"
+                          className="mt-0.5 w-full rounded border border-[#DED7C8] px-2 py-1 font-mono text-xs"
                         />
                       </div>
                     </div>
@@ -3534,7 +3534,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                     {/* Font Family & Size */}
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                       <div className="sm:col-span-2">
-                        <label className="block text-[11px] font-semibold text-slate-700">
+                        <label className="block text-[11px] font-semibold text-[#1B2421]">
                           Jenis Font
                         </label>
                         <select
@@ -3544,7 +3544,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                               fontFamily: e.target.value as IjazahFontFamily,
                             })
                           }
-                          className="mt-0.5 w-full rounded border border-[#d9ceb4] bg-white px-2 py-1.5 text-xs text-slate-900"
+                          className="mt-0.5 w-full rounded border border-[#DED7C8] bg-white px-2 py-1.5 text-xs text-[#1B2421]"
                         >
                           {IJAZAH_FONT_OPTIONS.map((opt) => (
                             <option key={opt.id} value={opt.id}>
@@ -3554,7 +3554,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                         </select>
                       </div>
                       <div>
-                        <label className="block text-[11px] font-semibold text-slate-700">
+                        <label className="block text-[11px] font-semibold text-[#1B2421]">
                           Ukuran Font (pt)
                         </label>
                         <input
@@ -3568,7 +3568,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                               fontSizePt: Math.max(5, Math.min(48, Number(e.target.value) || 10.5)),
                             })
                           }
-                          className="mt-0.5 w-full rounded border border-[#d9ceb4] px-2 py-1.5 font-mono text-xs"
+                          className="mt-0.5 w-full rounded border border-[#DED7C8] px-2 py-1.5 font-mono text-xs"
                         />
                       </div>
                     </div>
@@ -3576,7 +3576,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                     {/* Alignment, Weight, Italic, Color */}
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                       <div>
-                        <label className="block text-[11px] font-semibold text-slate-700">
+                        <label className="block text-[11px] font-semibold text-[#1B2421]">
                           Perataan
                         </label>
                         <select
@@ -3586,7 +3586,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                               align: e.target.value as 'left' | 'center' | 'right',
                             })
                           }
-                          className="mt-0.5 w-full rounded border border-[#d9ceb4] bg-white px-2 py-1 text-xs"
+                          className="mt-0.5 w-full rounded border border-[#DED7C8] bg-white px-2 py-1 text-xs"
                         >
                           <option value="left">Kiri</option>
                           <option value="center">Tengah</option>
@@ -3594,7 +3594,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                         </select>
                       </div>
                       <div>
-                        <label className="block text-[11px] font-semibold text-slate-700">
+                        <label className="block text-[11px] font-semibold text-[#1B2421]">
                           Ketebalan
                         </label>
                         <select
@@ -3604,7 +3604,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                               fontWeight: e.target.value as 'normal' | 'semibold' | 'bold',
                             })
                           }
-                          className="mt-0.5 w-full rounded border border-[#d9ceb4] bg-white px-2 py-1 text-xs"
+                          className="mt-0.5 w-full rounded border border-[#DED7C8] bg-white px-2 py-1 text-xs"
                         >
                           <option value="normal">Normal</option>
                           <option value="semibold">SemiBold</option>
@@ -3612,7 +3612,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                         </select>
                       </div>
                       <div>
-                        <label className="block text-[11px] font-semibold text-slate-700">
+                        <label className="block text-[11px] font-semibold text-[#1B2421]">
                           Gaya
                         </label>
                         <button
@@ -3622,15 +3622,15 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                           }
                           className={`mt-0.5 w-full rounded border px-2 py-1 text-xs font-semibold italic ${
                             activeField.italic
-                              ? 'border-[#064e3b] bg-[#064e3b] text-white'
-                              : 'border-[#d9ceb4] bg-white text-slate-700'
+                              ? 'border-[#0A5C43] bg-[#0A5C43] text-white'
+                              : 'border-[#DED7C8] bg-white text-[#1B2421]'
                           }`}
                         >
                           Italic
                         </button>
                       </div>
                       <div>
-                        <label className="block text-[11px] font-semibold text-slate-700">
+                        <label className="block text-[11px] font-semibold text-[#1B2421]">
                           Warna Teks
                         </label>
                         <input
@@ -3639,7 +3639,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                           onChange={(e) =>
                             updateFieldConfig(activeField.id, { color: e.target.value })
                           }
-                          className="mt-0.5 h-10 w-full cursor-pointer rounded border border-[#d9ceb4] bg-white p-0.5"
+                          className="mt-0.5 h-10 w-full cursor-pointer rounded border border-[#DED7C8] bg-white p-0.5"
                         />
                       </div>
                     </div>
@@ -3649,7 +3649,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
             </div>
 
             {/* Right Live Scaled A4 Preview */}
-            <div className="flex flex-col rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] p-4 xl:col-span-7">
+            <div className="flex flex-col rounded-xl border border-[#DED7C8] bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.02)] xl:col-span-7">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <button
@@ -3659,12 +3659,12 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                       previewIndex > 0 &&
                       setPreviewStudentId(ijazahCandidates[previewIndex - 1].student.STUDENT_ID)
                     }
-                    className="rounded-lg border border-[#d9ceb4] bg-white p-1.5 text-slate-700 disabled:opacity-40"
+                    className="rounded-lg border border-[#DED7C8] bg-white p-1.5 text-[#1B2421] disabled:opacity-40"
                     title="Siswa Sebelumnya"
                   >
                     <ArrowLeft className="h-3.5 w-3.5" />
                   </button>
-                  <span className="text-xs font-bold text-slate-900">
+                  <span className="text-xs font-bold text-[#1B2421]">
                     {activeCandidate
                       ? `${activeCandidate.student.NAME} (${previewIndex + 1}/${ijazahCandidates.length})`
                       : 'Contoh Pratinjau Template Ijazah'}
@@ -3677,7 +3677,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                       previewIndex < ijazahCandidates.length - 1 &&
                       setPreviewStudentId(ijazahCandidates[previewIndex + 1].student.STUDENT_ID)
                     }
-                    className="rounded-lg border border-[#d9ceb4] bg-white p-1.5 text-slate-700 disabled:opacity-40"
+                    className="rounded-lg border border-[#DED7C8] bg-white p-1.5 text-[#1B2421] disabled:opacity-40"
                     title="Siswa Berikutnya"
                   >
                     <ArrowRight className="h-3.5 w-3.5" />
@@ -3685,13 +3685,13 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <span className="text-[11px] text-slate-500">
+                  <span className="text-[11px] text-[#53625C]">
                     Klik atau seret teks pada kertas untuk mengatur posisi
                   </span>
                   <select
                     value={previewScale}
                     onChange={(e) => setPreviewScale(Number(e.target.value))}
-                    className="rounded-lg border border-[#d9ceb4] bg-white px-2 py-1 text-xs font-semibold text-slate-800"
+                    className="rounded-lg border border-[#DED7C8] bg-white px-2 py-1 text-xs font-semibold text-[#1B2421]"
                   >
                     <option value={0.55}>Zoom 55%</option>
                     <option value={0.72}>Zoom 72%</option>
@@ -3701,7 +3701,7 @@ export const AcademicYearsPage: React.FC<AcademicYearsPageProps> = ({
                 </div>
               </div>
 
-              <div className="flex-1 overflow-auto rounded-xl border border-[#d9ceb4] bg-slate-200/70 p-4">
+              <div className="flex-1 overflow-auto rounded-xl border border-[#DED7C8] bg-[#ECE6DA] p-4">
                 <div
                   className="mx-auto shadow-2xl"
                   style={{

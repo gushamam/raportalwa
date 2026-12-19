@@ -249,100 +249,15 @@ export const MosqueBackdrop: React.FC = () => {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none"
+      className="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none bg-[#F4F1EA]"
     >
-      {/* Warm golden-emerald atmospheric sky gradient */}
       <div
         className="absolute inset-0"
         style={{
           background:
-            'radial-gradient(ellipse 80% 60% at 75% 18%, rgba(212, 175, 55, 0.24) 0%, rgba(6, 78, 59, 0.08) 52%, rgba(246, 242, 232, 0.96) 100%)',
+            'radial-gradient(ellipse 70% 45% at 85% 0%, rgba(10, 92, 67, 0.055) 0%, transparent 65%)',
         }}
       />
-
-      {/* Subtle Islamic geometric star lattice overlay */}
-      <svg
-        className="absolute inset-0 h-full w-full opacity-[0.045]"
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        <defs>
-          <pattern id="islamic-lattice" width="80" height="80" patternUnits="userSpaceOnUse">
-            <path
-              d="M40 0 L50 30 L80 40 L50 50 L40 80 L30 50 L0 40 L30 30 Z"
-              fill="none"
-              stroke="#064e3b"
-              strokeWidth="1.2"
-            />
-            <circle cx="40" cy="40" r="14" fill="none" stroke="#b58923" strokeWidth="0.9" />
-          </pattern>
-        </defs>
-        <rect width="100%" height="100%" fill="url(#islamic-lattice)" />
-      </svg>
-
-      {/* Architectural Mosque Silhouette (Emerald & Gold) anchored bottom-right */}
-      <svg
-        viewBox="0 0 1440 520"
-        preserveAspectRatio="xMidYMax slice"
-        className="absolute bottom-0 left-0 right-0 h-[72%] w-full opacity-35"
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        <defs>
-          <linearGradient id="dome-gold" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#eab308" stopOpacity="0.85" />
-            <stop offset="55%" stopColor="#c89b2b" stopOpacity="0.7" />
-            <stop offset="100%" stopColor="#064e3b" stopOpacity="0.9" />
-          </linearGradient>
-          <linearGradient id="mosque-emerald" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#065f46" stopOpacity="0.88" />
-            <stop offset="100%" stopColor="#022c22" stopOpacity="0.96" />
-          </linearGradient>
-          <linearGradient id="arch-cream" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#f6f2e8" stopOpacity="0.7" />
-            <stop offset="100%" stopColor="#d4af37" stopOpacity="0.3" />
-          </linearGradient>
-        </defs>
-
-        {/* Distant golden sun halo */}
-        <circle cx="1040" cy="180" r="150" fill="#d4af37" fillOpacity="0.18" />
-        <circle cx="1040" cy="180" r="95" fill="#eab308" fillOpacity="0.16" />
-
-        {/* Left Minaret */}
-        <rect x="640" y="130" width="24" height="390" fill="url(#mosque-emerald)" />
-        <path d="M634 130 L670 130 L652 74 Z" fill="url(#dome-gold)" />
-        <rect x="632" y="195" width="40" height="10" rx="2" fill="#d4af37" />
-        <rect x="632" y="275" width="40" height="10" rx="2" fill="#d4af37" />
-
-        {/* Right Minaret */}
-        <rect x="1310" y="110" width="28" height="410" fill="url(#mosque-emerald)" />
-        <path d="M1303 110 L1345 110 L1324 46 Z" fill="url(#dome-gold)" />
-        <rect x="1302" y="185" width="44" height="11" rx="2" fill="#d4af37" />
-        <rect x="1302" y="270" width="44" height="11" rx="2" fill="#d4af37" />
-
-        {/* Side Domes */}
-        <path d="M710 310 C710 235, 810 235, 810 310 Z" fill="url(#dome-gold)" />
-        <path d="M1160 310 C1160 235, 1260 235, 1260 310 Z" fill="url(#dome-gold)" />
-
-        {/* Central Grand Dome */}
-        <path d="M845 300 C845 135, 1125 135, 1125 300 Z" fill="url(#dome-gold)" />
-        <rect x="983" y="128" width="4" height="32" fill="#b58923" />
-        <circle cx="985" cy="122" r="7" fill="#eab308" />
-
-        {/* Main Mosque Facade & Courtyard Arches */}
-        <rect x="670" y="300" width="635" height="220" fill="url(#mosque-emerald)" />
-        <rect x="670" y="300" width="635" height="8" fill="#d4af37" />
-
-        {/* Arched Arcade Windows */}
-        {[715, 795, 875, 965, 1055, 1135, 1215].map((x) => (
-          <path
-            key={x}
-            d={`M${x} 520 L${x} 395 C${x} 355, ${x + 54} 355, ${x + 54} 395 L${x + 54} 520 Z`}
-            fill="url(#arch-cream)"
-          />
-        ))}
-      </svg>
-
-      {/* Translucent cream-white veil for effortless text legibility */}
-      <div className="absolute inset-0 bg-[#f6f2e8]/55" />
     </div>
   );
 };

@@ -9,10 +9,19 @@ import {
   signOut,
   type User as FirebaseUser,
 } from 'firebase/auth';
-import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
+import {
+  doc,
+  getDocFromServer,
+  getFirestore,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+  type Firestore,
+} from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 
-export const BOOTSTRAP_ADMIN_EMAIL = 'gushamam1981@gmail.com';
+export const BOOTSTRAP_ADMIN_EMAIL = 'spmalihsanwattaqwa@gmail.com';
+export const ADMIN_AUTH_EMAIL = 'admin.alwa@erapor.local';
 export const PASSWORD_GURU_EMAIL = 'guru.alwa@erapor.local';
 export const PASSWORD_WALI_EMAIL = 'wali.alwa@erapor.local';
 export const PUBLIC_ACCESS_EMAIL = 'publik.alwa@erapor.local';
@@ -21,7 +30,24 @@ export const FIREBASE_PROJECT_ID = firebaseConfig.projectId;
 export const FIREBASE_DATABASE_ID = firebaseConfig.firestoreDatabaseId;
 
 const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+
+function createFirestoreInstance(): Firestore {
+  try {
+    return initializeFirestore(
+      app,
+      {
+        localCache: persistentLocalCache({
+          tabManager: persistentMultipleTabManager(),
+        }),
+      },
+      firebaseConfig.firestoreDatabaseId
+    );
+  } catch {
+    return getFirestore(app, firebaseConfig.firestoreDatabaseId);
+  }
+}
+
+export const db = createFirestoreInstance();
 export const auth = getAuth(app);
 
 const googleProvider = new GoogleAuthProvider();
@@ -30,6 +56,49 @@ googleProvider.setCustomParameters({ prompt: 'select_account' });
 export async function signInWithGoogle(): Promise<FirebaseUser> {
   const credential = await signInWithPopup(auth, googleProvider);
   return credential.user;
+}
+
+export async function signInWithAdminAuthenticator(
+  authEmail: string,
+  authCredential: string
+): Promise<FirebaseUser> {
+  const targetEmail = String(authEmail || ADMIN_AUTH_EMAIL).trim().toLowerCase();
+  const secretPass = String(authCredential || '').trim();
+  if (!secretPass) {
+    throw new Error('Kredensial autentikasi Admin tidak valid.');
+  }
+
+  try {
+    const cred = await signInWithEmailAndPassword(auth, targetEmail, secretPass);
+    return cred.user;
+  } catch (err: unknown) {
+    const code = (err as { code?: string })?.code || '';
+    if (code === 'auth/operation-not-allowed') {
+      throw new Error(
+        'auth/operation-not-allowed: Aktifkan metode Email/Password di Firebase Console untuk login Admin Authenticator.'
+      );
+    }
+    if (code === 'auth/user-not-found' || code === 'auth/invalid-credential') {
+      try {
+        const created = await createUserWithEmailAndPassword(auth, targetEmail, secretPass);
+        return created.user;
+      } catch (createErr: unknown) {
+        const createCode = (createErr as { code?: string })?.code || '';
+        if (createCode === 'auth/email-already-in-use') {
+          throw new Error(
+            'Akun Admin Authenticator di Firebase terikat pada ADMIN_TOTP_SECRET sebelumnya. Gunakan ADMIN_TOTP_SECRET yang sama atau login via Email Google spmalihsanwattaqwa@gmail.com.'
+          );
+        }
+        if (createCode === 'auth/operation-not-allowed') {
+          throw new Error(
+            'auth/operation-not-allowed: Aktifkan metode Email/Password di Firebase Console.'
+          );
+        }
+        throw createErr;
+      }
+    }
+    throw err;
+  }
 }
 
 export async function signInWithStaffPassword(passwordInput: string): Promise<FirebaseUser> {

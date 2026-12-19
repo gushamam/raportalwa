@@ -78,7 +78,7 @@ export const ScanlineSpeedButton: React.FC<ScanlineSpeedButtonProps> = ({
         aria-expanded={open}
         title={`Kecepatan Sapuan Scanline: ${formatSpeed(scanlineSpeed)} (${durationMs}ms)`}
         aria-label={`Atur kecepatan sapuan scanline, saat ini ${formatSpeed(scanlineSpeed)}`}
-        className="theme-trigger inline-flex items-center gap-1.5 rounded-xl border border-[#d9ceb4] bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 shadow-2xs whitespace-nowrap shrink-0 transition-all duration-200 hover:-translate-y-[1px] hover:border-[#064e3b]/50 active:scale-95"
+        className="theme-trigger inline-flex items-center gap-1.5 rounded-lg border border-[#DED7C8] bg-[#FCFAF6] px-2.5 py-1.5 text-xs font-semibold text-[#1B2421] whitespace-nowrap shrink-0 transition-all duration-200 hover:-translate-y-[1px] hover:border-[#0A5C43]/50 hover:bg-white active:scale-95"
       >
         <ScanLine className={`h-3.5 w-3.5 shrink-0 ${iconColorClass}`} />
         <span className="hidden md:inline text-[11px] font-semibold">Scanline</span>
@@ -96,18 +96,18 @@ export const ScanlineSpeedButton: React.FC<ScanlineSpeedButtonProps> = ({
         <div
           role="dialog"
           aria-label="Pengaturan Kecepatan Sapuan Scanline"
-          className="theme-popover absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] origin-top-right rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] p-3.5 shadow-2xl backdrop-blur-xl sm:w-96"
+          className="theme-popover absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] origin-top-right rounded-xl border border-[#DED7C8] bg-white p-3.5 shadow-xl backdrop-blur-xl sm:w-96"
         >
           <div className="mb-2.5 flex items-center justify-between">
             <div>
-              <p className="text-[11px] font-bold tracking-wide text-slate-700 uppercase">
+              <p className="text-[11px] font-bold tracking-wide text-[#1B2421] uppercase">
                 Kecepatan Sapuan Scanline
               </p>
-              <p className="text-[10px] text-slate-500">
+              <p className="text-[10px] text-[#53625C]">
                 Durasi sapuan: <span className="font-mono font-semibold">{durationMs} ms</span>
               </p>
             </div>
-            <span className="rounded-lg border border-[#d9ceb4] bg-white/80 px-2 py-0.5 font-mono text-xs font-bold text-[#064e3b]">
+            <span className="rounded-lg border border-[#DED7C8] bg-[#FCFAF6] px-2 py-0.5 font-mono text-xs font-bold text-[#0A5C43]">
               {formatSpeed(scanlineSpeed)}
             </span>
           </div>
@@ -126,7 +126,7 @@ export const ScanlineSpeedButton: React.FC<ScanlineSpeedButtonProps> = ({
                       ? isAstral
                         ? 'border-amber-400/70 bg-amber-500/25 text-amber-100 shadow-sm'
                         : 'border-emerald-400/70 bg-emerald-500/25 text-emerald-50 shadow-sm'
-                      : 'border-[#e6dcc6] bg-white/80 text-slate-700 hover:border-[#064e3b]/50 hover:bg-white'
+                      : 'border-[#DED7C8] bg-[#FCFAF6] text-[#1B2421] hover:border-[#0A5C43]/50 hover:bg-white'
                   }`}
                 >
                   <span className="font-mono text-xs font-bold leading-none">
@@ -141,13 +141,13 @@ export const ScanlineSpeedButton: React.FC<ScanlineSpeedButtonProps> = ({
           </div>
 
           {/* Fine Slider + Replay Button */}
-          <div className="mt-3 rounded-xl border border-[#e6dcc6] bg-white/80 p-2.5">
+          <div className="mt-3 rounded-xl border border-[#DED7C8] bg-[#FCFAF6] p-2.5">
             <div className="mb-1.5 flex items-center justify-between text-[11px]">
-              <span className="font-semibold text-slate-600">Atur Halus (0.3× – 2.5×)</span>
+              <span className="font-semibold text-[#53625C]">Atur Halus (0.3× – 2.5×)</span>
               <button
                 type="button"
                 onClick={handleReplay}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#064e3b]/30 bg-[#064e3b]/10 px-2 py-0.5 text-[10px] font-bold text-[#064e3b] transition hover:bg-[#064e3b]/20"
+                className="inline-flex items-center gap-1 rounded-lg border border-[#0A5C43]/30 bg-[#E8F3EE] px-2 py-0.5 text-[10px] font-bold text-[#0A5C43] transition hover:bg-[#E8F3EE]/80"
               >
                 <Play className="h-2.5 w-2.5 fill-current" />
                 Uji Sapuan

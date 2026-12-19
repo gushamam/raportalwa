@@ -5,7 +5,15 @@ import type {
   ScoreRoundingMode,
   ScoreScaleMode,
   SchoolSettings,
+  Subject,
+  SubjectGroupConversionRule,
 } from '../types.ts';
+
+export const DEFAULT_SUBJECT_GROUPS = [
+  'Dirosah Islamiyah',
+  'Dirosah Lughowiyah',
+  'Umum',
+] as const;
 
 export type ConversionConfig = Pick<
   SchoolSettings,
@@ -231,6 +239,137 @@ export function calculateFinalScoreFromCategories(
   if (!hasAny) return null;
   const denom = totalWeight > 0 ? totalWeight : 100;
   return applyScoreRounding(weightedSum / denom, roundingMode);
+}
+
+export function normalizeSubjectGroups(
+  settings?: Partial<SchoolSettings> | null,
+  subjects?: Array<Pick<Subject, 'GROUP_NAME'>> | null
+): string[] {
+  const rawList = settings?.SUBJECT_GROUPS;
+  if (Array.isArray(rawList)) {
+    const out: string[] = [];
+    const seen = new Set<string>();
+    for (const item of rawList) {
+      const cleaned = String(item || '').trim().slice(0, 100);
+      if (!cleaned) continue;
+      const lower = cleaned.toLowerCase();
+      if (seen.has(lower)) continue;
+      seen.add(lower);
+      out.push(cleaned);
+      if (out.length >= 30) break;
+    }
+    return out;
+  }
+
+  const out: string[] = [...DEFAULT_SUBJECT_GROUPS];
+  const seen = new Set(out.map((g) => g.toLowerCase()));
+  if (Array.isArray(subjects)) {
+    for (const sub of subjects) {
+      const cleaned = String(sub?.GROUP_NAME || '').trim().slice(0, 100);
+      if (!cleaned) continue;
+      const lower = cleaned.toLowerCase();
+      if (seen.has(lower)) continue;
+      seen.add(lower);
+      out.push(cleaned);
+      if (out.length >= 30) break;
+    }
+  }
+  return out;
+}
+
+export function normalizeConversionByGroup(
+  raw: unknown,
+  fallbackSettings?: Partial<SchoolSettings> | null
+): Record<string, SubjectGroupConversionRule> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return {};
+  }
+  const fallbackOrigMin = Number.isFinite(Number(fallbackSettings?.CONVERSION_ORIG_MIN))
+    ? Number(fallbackSettings!.CONVERSION_ORIG_MIN)
+    : 0;
+  const fallbackOrigMax = Number.isFinite(Number(fallbackSettings?.CONVERSION_ORIG_MAX))
+    ? Number(fallbackSettings!.CONVERSION_ORIG_MAX)
+    : 100;
+  const fallbackTargetMin = Number.isFinite(Number(fallbackSettings?.CONVERSION_TARGET_MIN))
+    ? Number(fallbackSettings!.CONVERSION_TARGET_MIN)
+    : 75;
+  const fallbackTargetMax = Number.isFinite(Number(fallbackSettings?.CONVERSION_TARGET_MAX))
+    ? Number(fallbackSettings!.CONVERSION_TARGET_MAX)
+    : 95;
+
+  const out: Record<string, SubjectGroupConversionRule> = {};
+  const entries = Object.entries(raw as Record<string, unknown>);
+  for (const [key, val] of entries) {
+    if (Object.keys(out).length >= 30) break;
+    const cleanKey = String(key || '').trim().slice(0, 100);
+    if (!cleanKey || !val || typeof val !== 'object' || Array.isArray(val)) continue;
+    const rec = val as Record<string, unknown>;
+    const origMin = Number(rec.origMin);
+    const origMax = Number(rec.origMax);
+    const targetMin = Number(rec.targetMin);
+    const targetMax = Number(rec.targetMax);
+    out[cleanKey] = {
+      origMin: Number.isFinite(origMin) ? origMin : fallbackOrigMin,
+      origMax: Number.isFinite(origMax) ? origMax : fallbackOrigMax,
+      targetMin: Number.isFinite(targetMin) ? targetMin : fallbackTargetMin,
+      targetMax: Number.isFinite(targetMax) ? targetMax : fallbackTargetMax,
+    };
+  }
+  return out;
+}
+
+export function getConversionConfigForSubjectGroup(
+  settings: Partial<SchoolSettings> | null | undefined,
+  groupName?: string | null,
+  roundingOverride?: ScoreRoundingMode
+): ConversionConfig {
+  const rounding: ScoreRoundingMode =
+    roundingOverride || (settings?.SCORE_ROUNDING === 'ROUND' ? 'ROUND' : 'DECIMAL');
+  const fallback: ConversionConfig = {
+    SCORE_ROUNDING: rounding,
+    CONVERSION_ORIG_MIN: Number.isFinite(Number(settings?.CONVERSION_ORIG_MIN))
+      ? Number(settings!.CONVERSION_ORIG_MIN)
+      : 0,
+    CONVERSION_ORIG_MAX: Number.isFinite(Number(settings?.CONVERSION_ORIG_MAX))
+      ? Number(settings!.CONVERSION_ORIG_MAX)
+      : 100,
+    CONVERSION_TARGET_MIN: Number.isFinite(Number(settings?.CONVERSION_TARGET_MIN))
+      ? Number(settings!.CONVERSION_TARGET_MIN)
+      : 75,
+    CONVERSION_TARGET_MAX: Number.isFinite(Number(settings?.CONVERSION_TARGET_MAX))
+      ? Number(settings!.CONVERSION_TARGET_MAX)
+      : 95,
+  };
+
+  const targetKey = String(groupName || '').trim();
+  const byGroup = settings?.CONVERSION_BY_GROUP;
+  if (!targetKey || !byGroup || typeof byGroup !== 'object') {
+    return fallback;
+  }
+
+  let matched: SubjectGroupConversionRule | undefined = byGroup[targetKey];
+  if (!matched) {
+    const lowerTarget = targetKey.toLowerCase();
+    for (const [k, rule] of Object.entries(byGroup)) {
+      if (k.trim().toLowerCase() === lowerTarget) {
+        matched = rule;
+        break;
+      }
+    }
+  }
+
+  if (!matched) return fallback;
+  const origMin = Number(matched.origMin);
+  const origMax = Number(matched.origMax);
+  const targetMin = Number(matched.targetMin);
+  const targetMax = Number(matched.targetMax);
+  return {
+    SCORE_ROUNDING: rounding,
+    CONVERSION_ORIG_MIN: Number.isFinite(origMin) ? origMin : fallback.CONVERSION_ORIG_MIN,
+    CONVERSION_ORIG_MAX: Number.isFinite(origMax) ? origMax : fallback.CONVERSION_ORIG_MAX,
+    CONVERSION_TARGET_MIN: Number.isFinite(targetMin) ? targetMin : fallback.CONVERSION_TARGET_MIN,
+    CONVERSION_TARGET_MAX: Number.isFinite(targetMax) ? targetMax : fallback.CONVERSION_TARGET_MAX,
+  };
 }
 
 export function convertScore(rawScore: number, config: ConversionConfig): number {

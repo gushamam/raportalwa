@@ -623,18 +623,18 @@ export const IndonesiaProvinceMap: React.FC<IndonesiaProvinceMapProps> = ({
     ? 'border-amber-400/35 bg-[#291807]/90 text-amber-50 hover:bg-[#3d2309]'
     : isDark
     ? 'border-emerald-400/35 bg-[#04241b]/90 text-emerald-50 hover:bg-[#073a2c]'
-    : 'border-[#d9ceb4] bg-white/95 text-slate-800 hover:bg-[#fdfaf3]';
+    : 'border-[#DED7C8] bg-white/95 text-[#1B2421] hover:bg-[#FCFAF6]';
 
   return (
     <div className="flex h-full flex-col">
       {/* Quick Filter Berdasarkan Gugus Pulau & Reset */}
       <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pb-0.5">
-          <Compass className="mr-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
+          <Compass className="mr-0.5 h-3.5 w-3.5 shrink-0 text-[#53625C]" aria-hidden="true" />
           <div
             role="group"
             aria-label="Filter cepat gugus pulau"
-            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#e6dcc6] bg-white/70 p-0.5 dark:border-white/15 dark:bg-white/[0.04]"
+            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#DED7C8] bg-[#ECE6DA] p-0.5 dark:border-white/15 dark:bg-white/[0.04]"
           >
             {ISLAND_GROUPS.map((group) => {
               const active = activeIslandGroup === group.key;
@@ -650,8 +650,8 @@ export const IndonesiaProvinceMap: React.FC<IndonesiaProvinceMapProps> = ({
                         ? 'bg-amber-400/25 text-white'
                         : isDark
                         ? 'bg-emerald-400/25 text-white'
-                        : 'bg-[#064e3b] text-white'
-                      : 'text-slate-600 hover:text-slate-900'
+                        : 'bg-[#0A5C43] text-white'
+                      : 'text-[#53625C] hover:text-[#1B2421]'
                   }`}
                 >
                   {group.label}
@@ -665,7 +665,7 @@ export const IndonesiaProvinceMap: React.FC<IndonesiaProvinceMapProps> = ({
           <button
             type="button"
             onClick={handleResetView}
-            className="no-hud inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#064e3b] transition-colors hover:bg-[#f6f2e8] dark:border-white/15 dark:bg-white/10 dark:text-emerald-300 dark:hover:bg-white/15"
+            className="no-hud inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#DED7C8] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0A5C43] transition-colors hover:bg-[#FCFAF6] dark:border-white/15 dark:bg-white/10 dark:text-emerald-300 dark:hover:bg-white/15"
           >
             <RotateCcw className="h-3.5 w-3.5 shrink-0" />
             <span>Reset</span>
@@ -674,7 +674,7 @@ export const IndonesiaProvinceMap: React.FC<IndonesiaProvinceMapProps> = ({
       </div>
 
       {/* Leaflet Map Viewport */}
-      <div className="relative flex-1 overflow-hidden rounded-2xl border border-[#cbbda0] bg-slate-900 dark:border-white/15">
+      <div className="relative flex-1 overflow-hidden rounded-xl border border-[#DED7C8] bg-slate-900 dark:border-white/15">
         <div
           ref={mapContainerRef}
           className="h-[360px] w-full sm:h-[420px]"
@@ -782,34 +782,34 @@ export const IndonesiaProvinceMap: React.FC<IndonesiaProvinceMapProps> = ({
 
       {/* Compact Footer Info (Active Location + Distance to Kebumen / Unassigned note) */}
       {(activeLocationDetail || (provinceStatsByCode.unassignedTotal > 0 && !selectedProvGeo)) && (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#e6dcc6]/70 pt-2.5 text-xs dark:border-white/10">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#DED7C8] pt-2.5 text-xs dark:border-white/10">
           {activeLocationDetail ? (
             <>
               <div className="flex min-w-0 items-center gap-2">
                 <MapPin className="h-3.5 w-3.5 shrink-0 text-red-500" />
-                <span className="truncate font-bold text-slate-900">
+                <span className="truncate font-bold text-[#1B2421]">
                   {activeLocationDetail.title}
                 </span>
-                <span className="text-slate-400" aria-hidden="true">
+                <span className="text-[#53625C]" aria-hidden="true">
                   ·
                 </span>
-                <span className="truncate text-slate-600">
+                <span className="truncate text-[#53625C]">
                   {activeLocationDetail.scopeLabel}
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] tabular-nums">
-                <span className="font-semibold text-[#064e3b]">
+                <span className="font-semibold text-[#0A5C43]">
                   {activeLocationDetail.students.total} siswa (L {activeLocationDetail.students.male} / P{' '}
                   {activeLocationDetail.students.female})
                 </span>
-                <span className="inline-flex items-center gap-1 text-slate-600">
+                <span className="inline-flex items-center gap-1 text-[#53625C]">
                   <Navigation className="h-3 w-3 shrink-0" />
                   <span>{formatDistanceKm(activeLocationDetail.distanceToKebumenKm)} ke Kebumen</span>
                 </span>
               </div>
             </>
           ) : (
-            <p className="font-mono text-[11px] text-slate-500 tabular-nums">
+            <p className="font-mono text-[11px] text-[#53625C] tabular-nums">
               Catatan: {provinceStatsByCode.unassignedTotal} siswa aktif belum memiliki data provinsi terisi.
             </p>
           )}

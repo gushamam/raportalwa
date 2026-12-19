@@ -26,22 +26,22 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
 
   return (
     <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-lg rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] p-6 shadow-2xl">
+      <div className="w-full max-w-lg rounded-xl border border-[#DED7C8] bg-white p-6 shadow-xl">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
             <div
               className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                danger ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800'
+                danger ? 'bg-red-100 text-[#C53030]' : 'bg-[#E8F3EE] text-[#0A5C43]'
               }`}
             >
               <AlertTriangle className="h-5 w-5" />
             </div>
-            <h3 className="text-base font-bold text-slate-900">{title}</h3>
+            <h3 className="text-base font-bold text-[#1B2421]">{title}</h3>
           </div>
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-lg p-1 text-slate-500 hover:bg-slate-200/60 hover:text-slate-800"
+            className="rounded-lg p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
           >
             <X className="h-4 w-4" />
           </button>
@@ -53,7 +53,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-lg border border-[#e6dcc6] bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            className="rounded-lg border border-[#DED7C8] bg-white px-4 py-2 text-sm font-medium text-[#1B2421] hover:bg-[#FCFAF6]"
           >
             {cancelLabel}
           </button>
@@ -62,8 +62,8 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
             onClick={onConfirm}
             className={`rounded-lg px-4 py-2 text-sm font-semibold text-white transition-colors ${
               danger
-                ? 'bg-red-700 hover:bg-red-800'
-                : 'bg-[#064e3b] hover:bg-[#042f24]'
+                ? 'bg-[#C53030] hover:bg-red-800'
+                : 'bg-[#0A5C43] hover:bg-[#074532]'
             }`}
           >
             {confirmLabel}

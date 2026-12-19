@@ -13,7 +13,6 @@ import {
   UserCheck,
   Users,
 } from 'lucide-react';
-import { DynamicTabs } from '../components/DynamicTabs';
 import { IndonesiaProvinceMap } from '../components/IndonesiaProvinceMap';
 import { MosqueBackdrop } from '../components/MosqueBackdrop';
 import { SortableTh } from '../components/SortableTh';
@@ -388,9 +387,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 
   const [hoveredGradeKey, setHoveredGradeKey] = useState<string | null>(null);
   const [hoveredClassId, setHoveredClassId] = useState<string | null>(null);
-  const [studentAnalyticsTab, setStudentAnalyticsTab] = useState<'total' | 'masuk'>('total');
-  const [hoveredYearBar, setHoveredYearBar] = useState<string | null>(null);
-  const [hoveredIntakeYear, setHoveredIntakeYear] = useState<string | null>(null);
+  const [hoveredAnalyticsYear, setHoveredAnalyticsYear] = useState<string | null>(null);
 
   const allAcademicYears = useMemo(() => {
     const yearSet = new Set<string>();
@@ -507,6 +504,38 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     return { rows, axisMax, rawMax, totalIntakeAllYears };
   }, [allAcademicYears, db.STUDENTS, db.ENROLLMENTS, db.SETTINGS.ACTIVE_YEAR]);
 
+  const yearlyCombinedStats = useMemo(() => {
+    const incomingMap = new Map(incomingPerYearStats.rows.map((r) => [r.year, r]));
+    const rows = yearlyTotalStats.rows.map((r) => {
+      const inc = incomingMap.get(r.year) || { total: 0, male: 0, female: 0 };
+      return {
+        year: r.year,
+        total: r.total,
+        totalMale: r.male,
+        totalFemale: r.female,
+        active: r.active,
+        incoming: inc.total,
+        incomingMale: inc.male,
+        incomingFemale: inc.female,
+      };
+    });
+    const rawMax = Math.max(0, ...rows.map((r) => Math.max(r.total, r.incoming)));
+    const axisMax =
+      rawMax === 0
+        ? 4
+        : rawMax <= 10
+        ? rawMax % 2 === 0
+          ? rawMax
+          : rawMax + 1
+        : Math.ceil(rawMax / 10) * 10;
+    return {
+      rows,
+      rawMax,
+      axisMax,
+      totalIntakeAllYears: incomingPerYearStats.totalIntakeAllYears,
+    };
+  }, [yearlyTotalStats.rows, incomingPerYearStats]);
+
   const isLumina = theme === 'emerald-lumina';
   const isAstral = theme === 'midnight-astral';
   const isDark = theme === 'emerald-cyber' || isAstral;
@@ -517,7 +546,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     ? 'bg-gradient-to-r from-[#042c22] via-[#064e3b] to-[#0a5a44] border-b border-emerald-400/25'
     : isLumina
     ? 'bg-gradient-to-r from-[#064e3b] via-[#0b644e] to-[#0f766e]'
-    : 'bg-gradient-to-r from-[#064e3b] via-[#065f46] to-[#0f766e]';
+    : 'bg-[#063828] border-b border-[#042419]';
 
   const groupedBarColors = useMemo(
     () => [
@@ -531,43 +560,65 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     []
   );
 
-  const arrowPalette = isAstral
+  const combinedChartPalette = isAstral
     ? {
-        baseTop: '#fbbf24',
-        baseBottom: '#92400e',
-        activeTop: '#fde047',
-        activeBottom: '#d97706',
-        stroke: '#fef3c7',
+        totalTop: '#fbbf24',
+        totalBottom: '#92400e',
+        totalActiveTop: '#fde047',
+        totalActiveBottom: '#d97706',
+        incomingTop: '#38bdf8',
+        incomingBottom: '#0369a1',
+        incomingActiveTop: '#7dd3fc',
+        incomingActiveBottom: '#0284c7',
+        trendStroke: '#34d399',
+        incomingTrendStroke: '#fb7185',
+        trendNodeFill: '#0f172a',
+        axisStroke: '#fde68a',
       }
     : theme === 'emerald-cyber'
     ? {
-        baseTop: '#34d399',
-        baseBottom: '#064e3b',
-        activeTop: '#6ee7b7',
-        activeBottom: '#059669',
-        stroke: '#a7f3d0',
+        totalTop: '#34d399',
+        totalBottom: '#065f46',
+        totalActiveTop: '#6ee7b7',
+        totalActiveBottom: '#059669',
+        incomingTop: '#38bdf8',
+        incomingBottom: '#0369a1',
+        incomingActiveTop: '#7dd3fc',
+        incomingActiveBottom: '#0284c7',
+        trendStroke: '#fbbf24',
+        incomingTrendStroke: '#fb7185',
+        trendNodeFill: '#042c22',
+        axisStroke: '#a7f3d0',
       }
     : isLumina
     ? {
-        baseTop: '#14b8a6',
-        baseBottom: '#064e3b',
-        activeTop: '#2dd4bf',
-        activeBottom: '#0F766E',
-        stroke: '#0F766E',
+        totalTop: '#14b8a6',
+        totalBottom: '#064e3b',
+        totalActiveTop: '#2dd4bf',
+        totalActiveBottom: '#0f766e',
+        incomingTop: '#38bdf8',
+        incomingBottom: '#0284c7',
+        incomingActiveTop: '#7dd3fc',
+        incomingActiveBottom: '#0369a1',
+        trendStroke: '#d97706',
+        incomingTrendStroke: '#e11d48',
+        trendNodeFill: '#ffffff',
+        axisStroke: '#0f766e',
       }
     : {
-        baseTop: '#c89b2b',
-        baseBottom: '#064e3b',
-        activeTop: '#eab308',
-        activeBottom: '#047857',
-        stroke: '#064e3b',
+        totalTop: '#16805F',
+        totalBottom: '#063828',
+        totalActiveTop: '#249A75',
+        totalActiveBottom: '#0A5C43',
+        incomingTop: '#38bdf8',
+        incomingBottom: '#0369a1',
+        incomingActiveTop: '#7dd3fc',
+        incomingActiveBottom: '#0284c7',
+        trendStroke: '#C28B1E',
+        incomingTrendStroke: '#C53030',
+        trendNodeFill: '#ffffff',
+        axisStroke: '#0A5C43',
       };
-
-  const intakeSpineColor = isAstral
-    ? '#fde68a'
-    : theme === 'emerald-cyber'
-    ? '#cbd5e1'
-    : '#334155';
 
   const avgStudentsPerClass =
     yearClasses.length > 0 ? Math.round(activeStudents.length / yearClasses.length) : 0;
@@ -579,29 +630,29 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       <div className="relative z-10 space-y-3">
         {/* Row 1: Compact Proportional Full-Width KPI Cards */}
         <div className="grid w-full grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-[1fr_1.15fr_1.15fr_0.78fr]">
-          {/* Card 1: Total Siswa Aktif (Emerald) */}
-          <SpotlightCard className="relative border-emerald-300/80 bg-gradient-to-br from-emerald-50/95 via-white/90 to-emerald-100/75 p-0 dark:border-emerald-400/35 dark:from-emerald-500/20 dark:via-transparent dark:to-emerald-500/10">
+          {/* Card 1: Total Siswa Aktif (Deep Pine Green) */}
+          <SpotlightCard className="relative border-[#DED7C8] bg-white p-0 dark:border-emerald-400/35 dark:from-emerald-500/20 dark:via-transparent dark:to-emerald-500/10">
             <div className="relative flex h-full flex-col justify-between px-3.5 py-2">
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-600 via-teal-500 to-emerald-400"
+                className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-[#0A5C43]"
               />
               <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-600 to-emerald-900 text-white shadow-sm shadow-emerald-900/20 transition-transform duration-300 group-hover:scale-105">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0A5C43] text-white shadow-sm transition-transform duration-300 group-hover:scale-105">
                     <Users className="h-3.5 w-3.5" />
                   </span>
-                  <span className="truncate text-xs font-semibold text-emerald-900/85 dark:text-emerald-200/85">
+                  <span className="truncate text-xs font-semibold text-[#0A5C43] dark:text-emerald-200/85">
                     Total Siswa Aktif
                   </span>
                 </div>
-                <p className="shrink-0 font-mono text-3xl font-extrabold leading-none text-slate-900 tabular-nums">
+                <p className="shrink-0 font-mono text-3xl font-extrabold leading-none text-[#1B2421] tabular-nums">
                   {activeStudents.length}
                 </p>
               </div>
 
-              <div className="mt-1.5 border-t border-emerald-200/80 pt-1.5 dark:border-emerald-400/20">
-                <div className="grid grid-cols-2 divide-x divide-emerald-200/80 dark:divide-emerald-400/20">
+              <div className="mt-1.5 border-t border-[#ECE6DA] pt-1.5 dark:border-emerald-400/20">
+                <div className="grid grid-cols-2 divide-x divide-[#ECE6DA] dark:divide-emerald-400/20">
                   <div className="flex items-center gap-1.5 pr-1.5" title="Laki-laki">
                     <span
                       aria-label="Laki-laki"
@@ -610,8 +661,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                       <MaleGenderIcon className="h-3 w-3" />
                     </span>
                     <div className="min-w-0 font-mono text-[11px] tabular-nums">
-                      <span className="font-bold text-slate-900">{maleCount}</span>{' '}
-                      <span className="text-[10px] font-normal text-slate-500">
+                      <span className="font-bold text-[#1B2421]">{maleCount}</span>{' '}
+                      <span className="text-[10px] font-normal text-[#53625C]">
                         ({formatPercent(maleCount, activeStudents.length)})
                       </span>
                     </div>
@@ -624,17 +675,17 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                       <FemaleGenderIcon className="h-3 w-3" />
                     </span>
                     <div className="min-w-0 font-mono text-[11px] tabular-nums">
-                      <span className="font-bold text-slate-900">{femaleCount}</span>{' '}
-                      <span className="text-[10px] font-normal text-slate-500">
+                      <span className="font-bold text-[#1B2421]">{femaleCount}</span>{' '}
+                      <span className="text-[10px] font-normal text-[#53625C]">
                         ({formatPercent(femaleCount, activeStudents.length)})
                       </span>
                     </div>
                   </div>
                 </div>
 
-                <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-emerald-200/60 dark:bg-white/10">
+                <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-[#ECE6DA] dark:bg-white/10">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-emerald-600 to-teal-400 transition-all duration-500"
+                    className="h-full rounded-full bg-[#0A5C43] transition-all duration-500"
                     style={{
                       width: `${activeStudents.length > 0 ? Math.round((maleCount / activeStudents.length) * 100) : 0}%`,
                     }}
@@ -645,28 +696,28 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           </SpotlightCard>
 
           {/* Card 2: Total Guru Aktif (Sky Blue) */}
-          <SpotlightCard className="relative border-sky-300/80 bg-gradient-to-br from-sky-50/95 via-white/90 to-cyan-100/75 p-0 dark:border-sky-400/35 dark:from-sky-500/20 dark:via-transparent dark:to-cyan-500/10">
+          <SpotlightCard className="relative border-[#DED7C8] bg-white p-0 dark:border-sky-400/35 dark:from-sky-500/20 dark:via-transparent dark:to-cyan-500/10">
             <div className="relative flex h-full flex-col justify-between px-3.5 py-2">
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-sky-600 via-cyan-500 to-sky-400"
+                className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-sky-600"
               />
               <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-600 to-blue-800 text-white shadow-sm shadow-sky-900/20 transition-transform duration-300 group-hover:scale-105">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sky-600 text-white shadow-sm transition-transform duration-300 group-hover:scale-105">
                     <UserCheck className="h-3.5 w-3.5" />
                   </span>
-                  <span className="truncate text-xs font-semibold text-sky-900/85 dark:text-sky-200/85">
+                  <span className="truncate text-xs font-semibold text-sky-800 dark:text-sky-200/85">
                     Total Guru Aktif
                   </span>
                 </div>
-                <p className="shrink-0 font-mono text-3xl font-extrabold leading-none text-slate-900 tabular-nums">
+                <p className="shrink-0 font-mono text-3xl font-extrabold leading-none text-[#1B2421] tabular-nums">
                   {teacherSummary.activeCount}
                 </p>
               </div>
 
-              <div className="mt-1.5 border-t border-sky-200/80 pt-1.5 dark:border-sky-400/20">
-                <div className="grid grid-cols-2 divide-x divide-sky-200/80 dark:divide-sky-400/20">
+              <div className="mt-1.5 border-t border-[#ECE6DA] pt-1.5 dark:border-sky-400/20">
+                <div className="grid grid-cols-2 divide-x divide-[#ECE6DA] dark:divide-sky-400/20">
                   <div className="flex items-center gap-1.5 pr-1.5" title="Laki-laki">
                     <span
                       aria-label="Laki-laki"
@@ -675,8 +726,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                       <MaleGenderIcon className="h-3 w-3" />
                     </span>
                     <div className="min-w-0 font-mono text-[11px] tabular-nums">
-                      <span className="font-bold text-slate-900">{teacherSummary.male}</span>{' '}
-                      <span className="text-[10px] font-normal text-slate-500">
+                      <span className="font-bold text-[#1B2421]">{teacherSummary.male}</span>{' '}
+                      <span className="text-[10px] font-normal text-[#53625C]">
                         ({formatPercent(teacherSummary.male, teacherSummary.activeCount)})
                       </span>
                     </div>
@@ -689,34 +740,34 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                       <FemaleGenderIcon className="h-3 w-3" />
                     </span>
                     <div className="min-w-0 font-mono text-[11px] tabular-nums">
-                      <span className="font-bold text-slate-900">{teacherSummary.female}</span>{' '}
-                      <span className="text-[10px] font-normal text-slate-500">
+                      <span className="font-bold text-[#1B2421]">{teacherSummary.female}</span>{' '}
+                      <span className="text-[10px] font-normal text-[#53625C]">
                         ({formatPercent(teacherSummary.female, teacherSummary.activeCount)})
                       </span>
                     </div>
                   </div>
                 </div>
 
-                <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-sky-200/60 dark:bg-white/10">
+                <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-[#ECE6DA] dark:bg-white/10">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-sky-600 to-cyan-400 transition-all duration-500"
+                    className="h-full rounded-full bg-sky-600 transition-all duration-500"
                     style={{
                       width: `${teacherSummary.activeCount > 0 ? Math.round((teacherSummary.male / teacherSummary.activeCount) * 100) : 0}%`,
                     }}
                   />
                 </div>
 
-                <div className="mt-1 grid grid-cols-2 divide-x divide-sky-200/80 border-t border-sky-200/70 pt-1 text-[11px] dark:divide-sky-400/20 dark:border-sky-400/20">
+                <div className="mt-1 grid grid-cols-2 divide-x divide-[#ECE6DA] border-t border-[#ECE6DA] pt-1 text-[11px] dark:divide-sky-400/20 dark:border-sky-400/20">
                   <div className="flex items-center gap-1 pr-2">
                     <Home className="h-3 w-3 shrink-0 text-sky-600 dark:text-sky-300" />
-                    <span className="text-slate-500">Mukim</span>
-                    <strong className="ml-auto font-mono text-slate-900 tabular-nums">
+                    <span className="text-[#53625C]">Mukim</span>
+                    <strong className="ml-auto font-mono text-[#1B2421] tabular-nums">
                       {teacherSummary.mukim}
                     </strong>
                   </div>
                   <div className="flex items-center gap-1 pl-2">
-                    <span className="text-slate-500">Nonmukim</span>
-                    <strong className="ml-auto font-mono text-slate-900 tabular-nums">
+                    <span className="text-[#53625C]">Nonmukim</span>
+                    <strong className="ml-auto font-mono text-[#1B2421] tabular-nums">
                       {teacherSummary.nonmukim}
                     </strong>
                   </div>
@@ -725,65 +776,65 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             </div>
           </SpotlightCard>
 
-          {/* Card 3: Rincian Guru (Amber / Gold) */}
-          <SpotlightCard className="relative border-amber-300/80 bg-gradient-to-br from-amber-50/95 via-white/90 to-yellow-100/75 p-0 dark:border-amber-400/35 dark:from-amber-500/20 dark:via-transparent dark:to-yellow-500/10">
+          {/* Card 3: Rincian Guru (Gold Accent) */}
+          <SpotlightCard className="relative border-[#DED7C8] bg-white p-0 dark:border-amber-400/35 dark:from-amber-500/20 dark:via-transparent dark:to-yellow-500/10">
             <div className="relative flex h-full flex-col justify-between px-3.5 py-2">
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-500 via-yellow-500 to-amber-400"
+                className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-[#C28B1E]"
               />
               <div className="flex items-center gap-2">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-amber-600 to-amber-800 text-white shadow-sm shadow-amber-900/20 transition-transform duration-300 group-hover:scale-105">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#C28B1E] text-white shadow-sm transition-transform duration-300 group-hover:scale-105">
                   <Briefcase className="h-3.5 w-3.5" />
                 </span>
-                <span className="truncate text-xs font-bold text-slate-900">
+                <span className="truncate text-xs font-bold text-[#1B2421]">
                   Rincian Guru
                 </span>
               </div>
 
-              <div className="mt-1.5 divide-y divide-amber-200/70 border-t border-amber-200/80 pt-0.5 text-[11px] dark:divide-amber-400/15 dark:border-amber-400/20">
+              <div className="mt-1.5 divide-y divide-[#ECE6DA] border-t border-[#ECE6DA] pt-0.5 text-[11px] dark:divide-amber-400/15 dark:border-amber-400/20">
                 <div className="grid grid-cols-[92px_minmax(0,1fr)] items-baseline gap-2 py-1">
-                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-semibold text-slate-600">
-                    <Briefcase className="h-3 w-3 shrink-0 text-amber-700 dark:text-amber-300" />
+                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-semibold text-[#53625C]">
+                    <Briefcase className="h-3 w-3 shrink-0 text-[#C28B1E] dark:text-amber-300" />
                     <span>Status</span>
                   </span>
                   <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 font-mono tabular-nums">
                     <span>
-                      <span className="text-slate-500">M</span>{' '}
-                      <strong className="text-slate-900">{teacherSummary.progM}</strong>
+                      <span className="text-[#53625C]">M</span>{' '}
+                      <strong className="text-[#1B2421]">{teacherSummary.progM}</strong>
                     </span>
                     <span>
-                      <span className="text-slate-500">T</span>{' '}
-                      <strong className="text-slate-900">{teacherSummary.progT}</strong>
+                      <span className="text-[#53625C]">T</span>{' '}
+                      <strong className="text-[#1B2421]">{teacherSummary.progT}</strong>
                     </span>
                     <span>
-                      <span className="text-slate-500">MT</span>{' '}
-                      <strong className="text-slate-900">{teacherSummary.progMT}</strong>
+                      <span className="text-[#53625C]">MT</span>{' '}
+                      <strong className="text-[#1B2421]">{teacherSummary.progMT}</strong>
                     </span>
                     {teacherSummary.progOther > 0 && (
                       <span>
-                        <span className="text-slate-500">Lain</span>{' '}
-                        <strong className="text-slate-900">{teacherSummary.progOther}</strong>
+                        <span className="text-[#53625C]">Lain</span>{' '}
+                        <strong className="text-[#1B2421]">{teacherSummary.progOther}</strong>
                       </span>
                     )}
                   </div>
                 </div>
 
                 <div className="grid grid-cols-[92px_minmax(0,1fr)] items-baseline gap-2 pt-1">
-                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-semibold text-slate-600">
-                    <GraduationCap className="h-3 w-3 shrink-0 text-amber-700 dark:text-amber-300" />
+                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-semibold text-[#53625C]">
+                    <GraduationCap className="h-3 w-3 shrink-0 text-[#C28B1E] dark:text-amber-300" />
                     <span>Pendidikan</span>
                   </span>
                   <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 font-mono tabular-nums">
                     {teacherSummary.educationBuckets.length > 0 ? (
                       teacherSummary.educationBuckets.map((b) => (
                         <span key={b.label} className="whitespace-nowrap">
-                          <span className="text-slate-500">{b.label}</span>{' '}
-                          <strong className="text-slate-900">{b.count}</strong>
+                          <span className="text-[#53625C]">{b.label}</span>{' '}
+                          <strong className="text-[#1B2421]">{b.count}</strong>
                         </span>
                       ))
                     ) : (
-                      <span className="text-slate-500">-</span>
+                      <span className="text-[#53625C]">-</span>
                     )}
                   </div>
                 </div>
@@ -791,31 +842,31 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             </div>
           </SpotlightCard>
 
-          {/* Card 4: Jumlah Kelas (Violet / Indigo) */}
-          <SpotlightCard className="relative border-violet-300/80 bg-gradient-to-br from-violet-50/95 via-white/90 to-indigo-100/75 p-0 dark:border-violet-400/35 dark:from-violet-500/20 dark:via-transparent dark:to-indigo-500/10">
-            <ClassroomMotifSilhouette className="absolute right-2 bottom-1 h-8 w-20 text-indigo-700 opacity-[0.08] dark:text-indigo-300 dark:opacity-[0.12]" />
+          {/* Card 4: Jumlah Kelas (Deep Pine / Slate) */}
+          <SpotlightCard className="relative border-[#DED7C8] bg-white p-0 dark:border-violet-400/35 dark:from-violet-500/20 dark:via-transparent dark:to-indigo-500/10">
+            <ClassroomMotifSilhouette className="absolute right-2 bottom-1 h-8 w-20 text-slate-600 opacity-[0.06] dark:text-indigo-300 dark:opacity-[0.12]" />
             <div className="relative z-10 flex h-full flex-col justify-between px-3.5 py-2">
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-violet-600 via-indigo-500 to-purple-500"
+                className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-[#063828]"
               />
               <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-600 to-indigo-800 text-white shadow-sm shadow-indigo-900/20 transition-transform duration-300 group-hover:scale-105">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#063828] text-white shadow-sm transition-transform duration-300 group-hover:scale-105">
                     <School className="h-3.5 w-3.5" />
                   </span>
-                  <span className="truncate text-xs font-semibold text-indigo-900/85 dark:text-indigo-200/85">
+                  <span className="truncate text-xs font-semibold text-[#1B2421] dark:text-indigo-200/85">
                     Jumlah Kelas
                   </span>
                 </div>
-                <p className="shrink-0 font-mono text-3xl font-extrabold leading-none text-slate-900 tabular-nums">
+                <p className="shrink-0 font-mono text-3xl font-extrabold leading-none text-[#1B2421] tabular-nums">
                   {yearClasses.length}
                 </p>
               </div>
 
-              <div className="mt-1.5 border-t border-violet-200/80 pt-1.5 dark:border-violet-400/20">
-                <p className="text-[11px] leading-tight text-slate-600">TA {workingYear}</p>
-                <p className="mt-0.5 font-mono text-[11px] font-semibold leading-tight text-indigo-700 tabular-nums dark:text-indigo-300">
+              <div className="mt-1.5 border-t border-[#ECE6DA] pt-1.5 dark:border-violet-400/20">
+                <p className="text-[11px] leading-tight text-[#53625C]">TA {workingYear}</p>
+                <p className="mt-0.5 font-mono text-[11px] font-semibold leading-tight text-[#0A5C43] tabular-nums dark:text-indigo-300">
                   Rata-rata {avgStudentsPerClass} siswa/kelas
                 </p>
               </div>
@@ -829,7 +880,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           <SpotlightCard spotlightSize={480} className="flex flex-col p-0 lg:col-span-7">
             <div
               aria-hidden="true"
-              className="h-1.5 w-full bg-gradient-to-r from-[#064e3b] via-[#0f766e] to-[#d4af37]"
+              className="h-1.5 w-full bg-[#063828]"
             />
             <div className="flex flex-1 flex-col p-4">
               <IndonesiaProvinceMap
@@ -847,7 +898,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               />
 
               {/* Merged Collapsible Province Statistics Bar & Table */}
-              <div className="mt-3 border-t border-[#e6dcc6]/80 pt-3 dark:border-white/10">
+              <div className="mt-3 border-t border-[#DED7C8] pt-3 dark:border-white/10">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <button
                     type="button"
@@ -855,16 +906,16 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                     aria-expanded={showProvinceStats}
                     className="no-hud inline-flex min-w-0 cursor-pointer items-center gap-2 text-left transition-opacity hover:opacity-85"
                   >
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#064e3b]/10 text-[#064e3b] dark:bg-emerald-400/15 dark:text-emerald-300">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#E8F3EE] text-[#0A5C43] dark:bg-emerald-400/15 dark:text-emerald-300">
                       <MapPin className="h-3.5 w-3.5" />
                     </span>
                     <span className="min-w-0">
-                      <span className="block truncate text-xs font-bold text-slate-900 sm:text-sm">
+                      <span className="block truncate text-xs font-bold text-[#1B2421] sm:text-sm">
                         {selectedProvince
                           ? `Statistik Kab/Kota — ${selectedProvince}`
                           : 'Statistik Siswa per Provinsi'}
                       </span>
-                      <span className="block font-mono text-[11px] text-slate-500 tabular-nums">
+                      <span className="block font-mono text-[11px] text-[#53625C] tabular-nums">
                         {selectedProvince
                           ? `${regencyStats.length} kab/kota`
                           : `${filteredTableProvinceStats.length} provinsi`}
@@ -881,7 +932,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                           setSelectedProvince(null);
                           setSelectedRegency(null);
                         }}
-                        className="no-hud inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#d9ceb4] bg-white/80 px-2.5 py-1.5 text-xs font-semibold text-[#064e3b] transition-colors hover:bg-amber-50 dark:border-white/15 dark:bg-white/10 dark:text-emerald-300 dark:hover:bg-white/15"
+                        className="no-hud inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#DED7C8] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#0A5C43] transition-colors hover:bg-[#E8F3EE] dark:border-white/15 dark:bg-white/10 dark:text-emerald-300 dark:hover:bg-white/15"
                       >
                         <ArrowLeft className="h-3.5 w-3.5" />
                         <span className="whitespace-nowrap">Semua Provinsi</span>
@@ -892,7 +943,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                       type="button"
                       onClick={() => setShowProvinceStats((prev) => !prev)}
                       aria-expanded={showProvinceStats}
-                      className="no-hud inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#d9ceb4] bg-white/90 px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:border-[#064e3b]/40 hover:text-[#064e3b] dark:border-white/15 dark:bg-white/10 dark:text-slate-200 dark:hover:bg-white/15"
+                      className="no-hud inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#DED7C8] bg-white px-3 py-1.5 text-xs font-semibold text-[#1B2421] shadow-2xs transition-colors hover:border-[#0A5C43]/40 hover:text-[#0A5C43] dark:border-white/15 dark:bg-white/10 dark:text-slate-200 dark:hover:bg-white/15"
                     >
                       <span className="whitespace-nowrap">
                         {showProvinceStats ? 'Sembunyikan Statistik' : 'Lihat Statistik'}
@@ -907,10 +958,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 </div>
 
                 {showProvinceStats && (
-                  <div className="mt-3 max-h-[340px] overflow-auto rounded-xl border border-[#e6dcc6] bg-white/85 dark:border-white/15 dark:bg-slate-900/60">
+                  <div className="mt-3 max-h-[340px] overflow-auto rounded-xl border border-[#DED7C8] bg-white dark:border-white/15 dark:bg-slate-900/60">
                     <table className="w-full text-left text-sm">
-                      <thead className="sticky top-0 z-20 bg-[#064e3b] text-white">
-                        <tr className="border-b border-[#042f24] bg-[#064e3b] text-xs font-semibold text-white">
+                      <thead className="sticky top-0 z-20 bg-[#063828] text-white">
+                        <tr className="border-b border-[#042419] bg-[#063828] text-xs font-semibold text-white">
                           <SortableTh
                             label={selectedProvince ? 'Kabupaten / Kota' : 'Provinsi'}
                             sortKey="region"
@@ -947,11 +998,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                           />
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#e6dcc6]/70 dark:divide-white/10">
+                      <tbody className="divide-y divide-[#ECE6DA] dark:divide-white/10">
                         {!selectedProvince ? (
                           filteredTableProvinceStats.length === 0 ? (
                             <tr>
-                              <td colSpan={4} className="py-8 text-center text-xs text-slate-500">
+                              <td colSpan={4} className="py-8 text-center text-xs text-[#53625C]">
                                 {selectedIslandGroup === 'ALL'
                                   ? 'Belum ada data siswa aktif pada tahun ajaran ini.'
                                   : 'Tidak ada siswa aktif di gugus pulau yang dipilih.'}
@@ -965,18 +1016,18 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                                   setSelectedProvince(row.province);
                                   setSelectedRegency(null);
                                 }}
-                                className="cursor-pointer transition-colors hover:bg-[#064e3b]/5 dark:hover:bg-white/5"
+                                className="cursor-pointer transition-colors hover:bg-[#E8F3EE]/60 dark:hover:bg-white/5"
                               >
-                                <td className="px-3 py-2.5 font-semibold text-[#064e3b] underline-offset-2 hover:underline dark:text-emerald-300">
+                                <td className="px-3 py-2.5 font-semibold text-[#0A5C43] underline-offset-2 hover:underline dark:text-emerald-300">
                                   {row.province}
                                 </td>
-                                <td className="px-2.5 py-2.5 text-right font-mono text-slate-900 tabular-nums">
+                                <td className="px-2.5 py-2.5 text-right font-mono text-[#1B2421] tabular-nums">
                                   {row.male}
                                 </td>
-                                <td className="px-2.5 py-2.5 text-right font-mono text-slate-900 tabular-nums">
+                                <td className="px-2.5 py-2.5 text-right font-mono text-[#1B2421] tabular-nums">
                                   {row.female}
                                 </td>
-                                <td className="px-3 py-2.5 text-right font-mono font-bold text-slate-900 tabular-nums">
+                                <td className="px-3 py-2.5 text-right font-mono font-bold text-[#1B2421] tabular-nums">
                                   {row.total}
                                 </td>
                               </tr>
@@ -984,7 +1035,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                           )
                         ) : regencyStats.length === 0 ? (
                           <tr>
-                            <td colSpan={4} className="py-8 text-center text-xs text-slate-500">
+                            <td colSpan={4} className="py-8 text-center text-xs text-[#53625C]">
                               Belum ada siswa aktif terdata di {selectedProvince}.
                             </td>
                           </tr>
@@ -1004,7 +1055,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                                 className={`cursor-pointer transition-colors ${
                                   isRegSelected
                                     ? 'bg-red-500/10 font-semibold'
-                                    : 'hover:bg-[#064e3b]/5 dark:hover:bg-white/5'
+                                    : 'hover:bg-[#E8F3EE]/60 dark:hover:bg-white/5'
                                 }`}
                               >
                                 <td className="px-3 py-2.5 font-medium text-slate-900">
@@ -1031,7 +1082,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             </div>
           </SpotlightCard>
 
-          {/* Tabbed Student Analytics: Total Siswa per Tahun Ajaran, Siswa Masuk per Tahun Ajaran (Kanan, naik ke Row 2) */}
+          {/* Gabungan Grafik Batang: Total Siswa (dengan Garis Tren) & Siswa Masuk per Tahun Ajaran */}
           <SpotlightCard spotlightSize={420} className="flex flex-col justify-between p-0 lg:col-span-5">
             <div className={`flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-white ${headerStripClass}`}>
               <div className="flex min-w-0 items-center gap-2.5">
@@ -1039,595 +1090,502 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                   <TrendingUp className="h-4 w-4" />
                 </span>
                 <h3 className="truncate text-sm font-bold text-white">
-                  {studentAnalyticsTab === 'total'
-                    ? 'Total Siswa per Tahun Ajaran'
-                    : 'Siswa Masuk per Tahun Ajaran'}
+                  Total Siswa &amp; Siswa Masuk per Tahun Ajaran
                 </h3>
               </div>
               <span className="shrink-0 font-mono text-xs font-semibold text-emerald-100/95 tabular-nums">
-                {studentAnalyticsTab === 'total'
-                  ? `${yearlyTotalStats.rows.length} tahun ajaran`
-                  : `Total ${incomingPerYearStats.totalIntakeAllYears} siswa`}
+                {yearlyCombinedStats.rows.length} tahun ajaran
               </span>
             </div>
 
             <div className="flex flex-1 flex-col justify-between p-4">
               <div>
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                  <DynamicTabs
-                    tabs={[
-                      { id: 'total', label: 'Total Siswa' },
-                      { id: 'masuk', label: 'Siswa Masuk' },
-                    ]}
-                    value={studentAnalyticsTab}
-                    onChange={setStudentAnalyticsTab}
-                    layoutId="dashboard-student-analytics-tabs"
-                    size="sm"
-                    className="w-full sm:w-auto"
-                  />
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-semibold text-slate-700">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span
+                        aria-hidden="true"
+                        className="h-2.5 w-2.5 rounded-[2px]"
+                        style={{ backgroundColor: combinedChartPalette.totalTop }}
+                      />
+                      <span>Total Siswa</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span
+                        aria-hidden="true"
+                        className="inline-block h-[2.5px] w-4 rounded-full"
+                        style={{ backgroundColor: combinedChartPalette.trendStroke }}
+                      />
+                      <span>Tren Total</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span
+                        aria-hidden="true"
+                        className="h-2.5 w-2.5 rounded-[2px]"
+                        style={{ backgroundColor: combinedChartPalette.incomingTop }}
+                      />
+                      <span>Siswa Masuk</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span
+                        aria-hidden="true"
+                        className="inline-block h-[2.5px] w-4 rounded-full"
+                        style={{ backgroundColor: combinedChartPalette.incomingTrendStroke }}
+                      />
+                      <span>Tren Masuk</span>
+                    </span>
+                  </div>
 
                   <div className="min-w-0">
-                    {studentAnalyticsTab === 'total' ? (
-                      hoveredYearBar ? (
-                        (() => {
-                          const idx = yearlyTotalStats.rows.findIndex((r) => r.year === hoveredYearBar);
-                          const info = idx >= 0 ? yearlyTotalStats.rows[idx] : null;
-                          if (!info) return null;
-                          const prev = idx > 0 ? yearlyTotalStats.rows[idx - 1] : null;
-                          const delta = prev ? info.total - prev.total : null;
-                          return (
-                            <div className="font-mono text-[11px] font-semibold text-slate-800 tabular-nums">
-                              {info.year}: {info.total} siswa (L: {info.male}, P: {info.female})
-                              {delta !== null && (
-                                <span className="ml-1.5 text-[#064e3b]">
-                                  {delta >= 0 ? `↗ +${delta}` : `↘ ${delta}`}
-                                </span>
-                              )}
-                            </div>
-                          );
-                        })()
-                      ) : (
-                        <p className="text-xs text-slate-600">
-                          Jumlah seluruh siswa terdaftar di tiap tahun ajaran
-                        </p>
-                      )
-                    ) : hoveredIntakeYear ? (
+                    {hoveredAnalyticsYear ? (
                       (() => {
-                        const info = incomingPerYearStats.rows.find((r) => r.year === hoveredIntakeYear);
+                        const idx = yearlyCombinedStats.rows.findIndex(
+                          (r) => r.year === hoveredAnalyticsYear
+                        );
+                        const info = idx >= 0 ? yearlyCombinedStats.rows[idx] : null;
                         if (!info) return null;
+                        const prev = idx > 0 ? yearlyCombinedStats.rows[idx - 1] : null;
+                        const deltaTotal = prev ? info.total - prev.total : null;
+                        const deltaIncoming = prev ? info.incoming - prev.incoming : null;
                         return (
-                          <div className="font-mono text-[11px] font-semibold text-slate-800 tabular-nums">
-                            {info.year}: +{info.total} masuk (L: {info.male}, P: {info.female})
+                          <div className="font-mono text-[11px] font-semibold text-[#1B2421] tabular-nums">
+                            {info.year}: Total {info.total} (L:{info.totalMale}, P:{info.totalFemale})
+                            {deltaTotal !== null && (
+                              <span className="ml-1 text-[#0A5C43] dark:text-emerald-300">
+                                {deltaTotal >= 0 ? `↗+${deltaTotal}` : `↘${deltaTotal}`}
+                              </span>
+                            )}{' '}
+                            · Masuk +{info.incoming} (L:{info.incomingMale}, P:{info.incomingFemale})
+                            {deltaIncoming !== null && (
+                              <span className="ml-1 text-[#C53030] dark:text-rose-400">
+                                {deltaIncoming >= 0 ? `↗+${deltaIncoming}` : `↘${deltaIncoming}`}
+                              </span>
+                            )}
                           </div>
                         );
                       })()
                     ) : (
-                      <p className="text-xs text-slate-600">
-                        Siswa baru · Total{' '}
+                      <p className="text-[11px] text-[#53625C]">
+                        Total masuk tercatat:{' '}
                         <span className="font-mono font-semibold tabular-nums">
-                          {incomingPerYearStats.totalIntakeAllYears}
+                          {yearlyCombinedStats.totalIntakeAllYears}
                         </span>{' '}
-                        siswa tercatat
+                        siswa
                       </p>
                     )}
                   </div>
                 </div>
 
-                {studentAnalyticsTab === 'total' && (
-                  <div role="tabpanel" aria-label="Total Siswa per Tahun Ajaran">
-                    {yearlyTotalStats.rows.length === 0 ? (
-                      <div className="rounded-xl border border-dashed border-[#d9ceb4] p-6 text-center text-xs text-slate-600">
-                        Belum ada data tahun ajaran terdaftar.
-                      </div>
-                    ) : (
-                      (() => {
-                        const rows = yearlyTotalStats.rows;
-                        const padL = 52;
-                        const padR = 32;
-                        const padT = 34;
-                        const padB = 52;
-                        const svgW = Math.max(580, padL + padR + rows.length * 108);
-                        const svgH = 256;
-                        const plotW = svgW - padL - padR;
-                        const plotH = svgH - padT - padB;
-                        const baseY = padT + plotH;
-                        const axisMax = yearlyTotalStats.axisMax;
-                        const midTick = Math.round(axisMax / 2);
+                <div role="region" aria-label="Grafik Gabungan Total Siswa dengan Garis Tren dan Siswa Masuk">
+                  {yearlyCombinedStats.rows.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-[#DED7C8] p-6 text-center text-xs text-[#53625C]">
+                      Belum ada data tahun ajaran terdaftar.
+                    </div>
+                  ) : (
+                    (() => {
+                      const rows = yearlyCombinedStats.rows;
+                      const padL = 48;
+                      const padR = 26;
+                      const padT = 44;
+                      const padB = 50;
+                      const svgW = Math.max(540, padL + padR + rows.length * 106);
+                      const svgH = 268;
+                      const plotW = svgW - padL - padR;
+                      const plotH = svgH - padT - padB;
+                      const baseY = padT + plotH;
+                      const axisMax = yearlyCombinedStats.axisMax;
+                      const midTick = Math.round(axisMax / 2);
 
-                        const slotW = plotW / Math.max(1, rows.length);
-                        const arrowBarW = Math.min(44, Math.max(24, slotW * 0.46));
+                      const slotW = plotW / Math.max(1, rows.length);
+                      const groupGap = Math.min(8, Math.max(4, slotW * 0.06));
+                      const barW = Math.min(26, Math.max(13, (slotW * 0.64 - groupGap) / 2));
 
-                        return (
-                          <div className="w-full overflow-x-auto">
-                            <svg
-                              viewBox={`0 0 ${svgW} ${svgH}`}
-                              className="h-auto w-full min-w-[320px] select-none"
-                              role="img"
-                              aria-label="Grafik batang vertikal dengan anak panah total siswa per tahun ajaran"
-                            >
-                              <defs>
-                                <linearGradient id="yearlyArrowGrad" x1="0" y1="0" x2="0" y2="1">
-                                  <stop offset="0%" stopColor={arrowPalette.baseTop} />
-                                  <stop offset="100%" stopColor={arrowPalette.baseBottom} />
-                                </linearGradient>
-                                <linearGradient id="yearlyArrowActiveGrad" x1="0" y1="0" x2="0" y2="1">
-                                  <stop offset="0%" stopColor={arrowPalette.activeTop} />
-                                  <stop offset="100%" stopColor={arrowPalette.activeBottom} />
-                                </linearGradient>
-                                <marker
-                                  id="axisArrowUp"
-                                  viewBox="0 0 10 10"
-                                  refX="5"
-                                  refY="3"
-                                  markerWidth="6"
-                                  markerHeight="6"
-                                  orient="0"
-                                >
-                                  <path d="M 1 9 L 5 1 L 9 9 z" fill={arrowPalette.stroke} />
-                                </marker>
-                                <marker
-                                  id="axisArrowRight"
-                                  viewBox="0 0 10 10"
-                                  refX="7"
-                                  refY="5"
-                                  markerWidth="6"
-                                  markerHeight="6"
-                                  orient="0"
-                                >
-                                  <path d="M 1 1 L 9 5 L 1 9 z" fill={arrowPalette.stroke} />
-                                </marker>
-                              </defs>
+                      const points = rows.map((row, idx) => {
+                        const cx = padL + slotW * (idx + 0.5);
+                        const totalBarX = cx - groupGap / 2 - barW;
+                        const totalCx = totalBarX + barW / 2;
+                        const incomingBarX = cx + groupGap / 2;
+                        const incomingCx = incomingBarX + barW / 2;
 
-                              {[
-                                { val: axisMax, y: padT, dashed: true },
-                                { val: midTick, y: padT + plotH / 2, dashed: true },
-                                { val: 0, y: baseY, dashed: false },
-                              ].map((tick) => (
-                                <g key={tick.val}>
-                                  {tick.dashed && (
-                                    <line
-                                      x1={padL}
-                                      y1={tick.y}
-                                      x2={svgW - padR}
-                                      y2={tick.y}
-                                      stroke="currentColor"
-                                      strokeWidth="1"
-                                      strokeDasharray="4 4"
-                                      className="text-slate-300/75 dark:text-white/15"
-                                    />
-                                  )}
-                                  <text
-                                    x={padL - 10}
-                                    y={tick.y + 4.5}
-                                    textAnchor="end"
-                                    fill="currentColor"
-                                    fontSize="13"
-                                    className="font-mono font-semibold text-slate-500"
-                                  >
-                                    {tick.val}
-                                  </text>
-                                </g>
-                              ))}
+                        const totalH =
+                          row.total > 0 ? Math.max(6, (row.total / axisMax) * plotH) : 0;
+                        const totalY = baseY - totalH;
 
-                              <line
-                                x1={padL}
-                                y1={baseY}
-                                x2={padL}
-                                y2={padT - 12}
-                                stroke={arrowPalette.stroke}
-                                strokeWidth="1.5"
-                                markerEnd="url(#axisArrowUp)"
-                              />
+                        const incomingH =
+                          row.incoming > 0 ? Math.max(6, (row.incoming / axisMax) * plotH) : 0;
+                        const incomingY = baseY - incomingH;
 
-                              <line
-                                x1={padL}
-                                y1={baseY}
-                                x2={svgW - padR + 10}
-                                y2={baseY}
-                                stroke={arrowPalette.stroke}
-                                strokeWidth="1.5"
-                                markerEnd="url(#axisArrowRight)"
-                              />
-
-                              {rows.map((row, idx) => {
-                                const cx = padL + slotW * (idx + 0.5);
-                                const isWorking = row.year === workingYear;
-                                const isHovered = hoveredYearBar === row.year;
-                                const dimmed = hoveredYearBar !== null && !isHovered;
-
-                                const rawBarH = (row.total / axisMax) * plotH;
-                                const barH = row.total > 0 ? Math.max(16, rawBarH) : 0;
-                                const tipY = baseY - barH;
-                                const headH = Math.min(18, Math.max(9, barH * 0.28));
-                                const neckY = tipY + headH;
-                                const headHalf = arrowBarW * 0.58;
-                                const shaftHalf = arrowBarW * 0.3;
-
-                                const arrowPath =
-                                  row.total > 0
-                                    ? [
-                                        `M ${(cx - shaftHalf).toFixed(1)} ${baseY.toFixed(1)}`,
-                                        `L ${(cx - shaftHalf).toFixed(1)} ${neckY.toFixed(1)}`,
-                                        `L ${(cx - headHalf).toFixed(1)} ${neckY.toFixed(1)}`,
-                                        `L ${cx.toFixed(1)} ${tipY.toFixed(1)}`,
-                                        `L ${(cx + headHalf).toFixed(1)} ${neckY.toFixed(1)}`,
-                                        `L ${(cx + shaftHalf).toFixed(1)} ${neckY.toFixed(1)}`,
-                                        `L ${(cx + shaftHalf).toFixed(1)} ${baseY.toFixed(1)}`,
-                                        'Z',
-                                      ].join(' ')
-                                    : '';
-
-                                return (
-                                  <g
-                                    key={row.year}
-                                    className="cursor-pointer"
-                                    onMouseEnter={() => setHoveredYearBar(row.year)}
-                                    onMouseLeave={() => setHoveredYearBar(null)}
-                                    style={{ opacity: dimmed ? 0.55 : 1, transition: 'opacity 180ms ease' }}
-                                  >
-                                    <rect
-                                      x={padL + slotW * idx}
-                                      y={padT - 14}
-                                      width={slotW}
-                                      height={plotH + 46}
-                                      fill="transparent"
-                                    />
-
-                                    {row.total > 0 ? (
-                                      <path
-                                        d={arrowPath}
-                                        fill={
-                                          isHovered || isWorking
-                                            ? 'url(#yearlyArrowActiveGrad)'
-                                            : 'url(#yearlyArrowGrad)'
-                                        }
-                                        stroke={isHovered ? arrowPalette.stroke : 'none'}
-                                        strokeWidth={isHovered ? '1.2' : '0'}
-                                      />
-                                    ) : (
-                                      <rect
-                                        x={cx - shaftHalf}
-                                        y={baseY - 3}
-                                        width={shaftHalf * 2}
-                                        height={3}
-                                        rx="1.5"
-                                        fill="currentColor"
-                                        className="text-slate-400"
-                                      />
-                                    )}
-
-                                    <text
-                                      x={cx}
-                                      y={Math.max(16, tipY - 8)}
-                                      textAnchor="middle"
-                                      fill="currentColor"
-                                      fontSize="14"
-                                      className={`font-mono font-bold ${
-                                        isHovered || isWorking ? 'text-[#064e3b]' : 'text-slate-800'
-                                      }`}
-                                    >
-                                      {row.total}
-                                    </text>
-
-                                    <text
-                                      x={cx}
-                                      y={baseY + 20}
-                                      textAnchor="middle"
-                                      fill="currentColor"
-                                      fontSize="13"
-                                      className={`font-mono ${
-                                        isWorking
-                                          ? 'font-bold text-[#064e3b]'
-                                          : 'font-medium text-slate-600'
-                                      }`}
-                                    >
-                                      {row.year}
-                                    </text>
-
-                                    {isWorking && (
-                                      <text
-                                        x={cx}
-                                        y={baseY + 38}
-                                        textAnchor="middle"
-                                        fill="currentColor"
-                                        fontSize="12.5"
-                                        className="font-semibold text-slate-500"
-                                      >
-                                        Dipilih
-                                      </text>
-                                    )}
-                                  </g>
-                                );
-                              })}
-                            </svg>
-                          </div>
-                        );
-                      })()
-                    )}
-                  </div>
-                )}
-
-                {studentAnalyticsTab === 'masuk' && (
-                  <div role="tabpanel" aria-label="Siswa Masuk per Tahun Ajaran">
-                    {incomingPerYearStats.rows.length === 0 ? (
-                      <div className="rounded-xl border border-dashed border-[#d9ceb4] p-6 text-center text-xs text-slate-600">
-                        Belum ada data siswa masuk per tahun ajaran.
-                      </div>
-                    ) : (
-                      (() => {
-                        const rows = incomingPerYearStats.rows;
-                        const padL = 52;
-                        const padR = 40;
-                        const padT = 46;
-                        const padB = 42;
-                        const svgW = Math.max(540, padL + padR + rows.length * 96);
-                        const svgH = 264;
-                        const plotW = svgW - padL - padR;
-                        const plotH = svgH - padT - padB;
-                        const baseY = padT + plotH;
-                        const axisMax = incomingPerYearStats.axisMax;
-                        const midTick = Math.round(axisMax / 2);
-
-                        const slotW = plotW / Math.max(1, rows.length);
-                        const barW = Math.min(48, Math.max(26, slotW * 0.62));
-                        const halfW = barW / 2;
-                        const lineGap = 11;
-                        const usableH = plotH - 22;
-
-                        const intakeColors = isDark
-                          ? ['#f87171', '#facc15', '#38bdf8', '#fb7185', '#94a3b8', '#4ade80', '#a78bfa', '#fb923c']
-                          : ['#ef4444', '#facc15', '#0ea5e9', '#e11d48', '#334155', '#22c55e', '#8b5cf6', '#f97316'];
-                        const trackFill = isDark ? 'rgba(148, 163, 184, 0.14)' : '#dce3f8';
-
-                        const points = rows.map((r, i) => {
-                          const cx = padL + slotW * (i + 0.5);
-                          const xL = cx - halfW;
-                          const xR = cx + halfW;
-                          const valY =
-                            r.total > 0
-                              ? Math.min(baseY - 8, baseY - (r.total / axisMax) * usableH)
-                              : baseY;
-                          const lineY = Math.max(padT + 8, valY - lineGap);
-                          return {
-                            ...r,
-                            cx,
-                            xL,
-                            xR,
-                            valY,
-                            lineY,
-                            color: intakeColors[i % intakeColors.length],
-                          };
-                        });
-
-                        const trendYAt = (x: number): number => {
-                          if (points.length === 1) {
-                            return points[0].lineY - (x - points[0].cx) * 0.18;
-                          }
-                          if (x <= points[0].cx) {
-                            const p0 = points[0];
-                            const p1 = points[1];
-                            const slope = (p1.lineY - p0.lineY) / Math.max(1, p1.cx - p0.cx);
-                            return p0.lineY + slope * (x - p0.cx);
-                          }
-                          const last = points.length - 1;
-                          if (x >= points[last].cx) {
-                            const p0 = points[last - 1];
-                            const p1 = points[last];
-                            const slope = (p1.lineY - p0.lineY) / Math.max(1, p1.cx - p0.cx);
-                            return p1.lineY + slope * (x - p1.cx);
-                          }
-                          for (let k = 0; k < last; k++) {
-                            if (x >= points[k].cx && x <= points[k + 1].cx) {
-                              const t =
-                                (x - points[k].cx) /
-                                Math.max(1, points[k + 1].cx - points[k].cx);
-                              return points[k].lineY + t * (points[k + 1].lineY - points[k].lineY);
-                            }
-                          }
-                          return points[last].lineY;
+                        return {
+                          ...row,
+                          cx,
+                          totalBarX,
+                          totalCx,
+                          totalH,
+                          totalY,
+                          incomingBarX,
+                          incomingCx,
+                          incomingH,
+                          incomingY,
                         };
+                      });
 
-                        const startX = Math.max(padL + 6, points[0].xL - 10);
-                        const startY = Math.min(baseY - 4, Math.max(padT + 4, trendYAt(startX)));
-                        const endX = Math.min(svgW - 14, points[points.length - 1].xR + 14);
-                        const endY = Math.min(
-                          baseY - 4,
-                          Math.max(padT + 4, trendYAt(endX))
-                        );
+                      const trendPath =
+                        points.length >= 2
+                          ? points
+                              .map(
+                                (p, i) =>
+                                  `${i === 0 ? 'M' : 'L'} ${p.totalCx.toFixed(1)} ${p.totalY.toFixed(1)}`
+                              )
+                              .join(' ')
+                          : '';
 
-                        const trendLinePath = [
-                          `M ${startX.toFixed(1)} ${startY.toFixed(1)}`,
-                          ...points.map((p) => `L ${p.cx.toFixed(1)} ${p.lineY.toFixed(1)}`),
-                          `L ${endX.toFixed(1)} ${endY.toFixed(1)}`,
-                        ].join(' ');
+                      const incomingTrendPath =
+                        points.length >= 2
+                          ? points
+                              .map(
+                                (p, i) =>
+                                  `${i === 0 ? 'M' : 'L'} ${p.incomingCx.toFixed(1)} ${p.incomingY.toFixed(1)}`
+                              )
+                              .join(' ')
+                          : '';
 
-                        const prevPt = points[points.length - 1];
-                        const adx = endX - prevPt.cx;
-                        const ady = endY - prevPt.lineY;
-                        const alen = Math.hypot(adx, ady) || 1;
-                        const ux = adx / alen;
-                        const uy = ady / alen;
-                        const px = -uy;
-                        const py = ux;
-                        const wing1X = endX - 13 * ux + 9 * px;
-                        const wing1Y = endY - 13 * uy + 9 * py;
-                        const wing2X = endX - 13 * ux - 9 * px;
-                        const wing2Y = endY - 13 * uy - 9 * py;
-                        const arrowHeadPath = `M ${wing1X.toFixed(1)} ${wing1Y.toFixed(1)} L ${endX.toFixed(1)} ${endY.toFixed(1)} L ${wing2X.toFixed(1)} ${wing2Y.toFixed(1)}`;
-
-                        const spineTicks = Array.from({ length: 9 }, (_, tIdx) => padT + (tIdx / 8) * plotH);
-
-                        return (
-                          <div className="w-full overflow-x-auto">
-                            <svg
-                              viewBox={`0 0 ${svgW} ${svgH}`}
-                              className="h-auto w-full min-w-[320px] select-none"
-                              role="img"
-                              aria-label="Grafik kolom berwarna dengan panah tren jumlah siswa masuk tiap tahun ajaran"
-                            >
-                              <line
-                                x1={padL}
-                                y1={padT}
-                                x2={padL}
-                                y2={baseY}
-                                stroke={intakeSpineColor}
-                                strokeWidth="2.5"
-                                strokeLinecap="square"
-                              />
-                              {spineTicks.map((ty, tIdx) => (
-                                <line
-                                  key={tIdx}
-                                  x1={padL - 5}
-                                  y1={ty}
-                                  x2={padL + 6}
-                                  y2={ty}
-                                  stroke={intakeSpineColor}
-                                  strokeWidth="2"
+                      return (
+                        <div className="w-full overflow-x-auto">
+                          <svg
+                            viewBox={`0 0 ${svgW} ${svgH}`}
+                            className="h-auto w-full min-w-[320px] select-none"
+                            role="img"
+                            aria-label="Grafik batang gabungan total siswa dan siswa masuk beserta garis tren per tahun ajaran"
+                          >
+                            <defs>
+                              <linearGradient id="combinedTotalGrad" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stopColor={combinedChartPalette.totalTop} />
+                                <stop offset="100%" stopColor={combinedChartPalette.totalBottom} />
+                              </linearGradient>
+                              <linearGradient id="combinedTotalActiveGrad" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stopColor={combinedChartPalette.totalActiveTop} />
+                                <stop offset="100%" stopColor={combinedChartPalette.totalActiveBottom} />
+                              </linearGradient>
+                              <linearGradient id="combinedIncomingGrad" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stopColor={combinedChartPalette.incomingTop} />
+                                <stop offset="100%" stopColor={combinedChartPalette.incomingBottom} />
+                              </linearGradient>
+                              <linearGradient id="combinedIncomingActiveGrad" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stopColor={combinedChartPalette.incomingActiveTop} />
+                                <stop offset="100%" stopColor={combinedChartPalette.incomingActiveBottom} />
+                              </linearGradient>
+                              <marker
+                                id="combinedTrendArrow"
+                                viewBox="0 0 10 10"
+                                refX="7"
+                                refY="5"
+                                markerWidth="5.5"
+                                markerHeight="5.5"
+                                orient="auto-start-reverse"
+                              >
+                                <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill={combinedChartPalette.trendStroke} />
+                              </marker>
+                              <marker
+                                id="combinedIncomingTrendArrow"
+                                viewBox="0 0 10 10"
+                                refX="7"
+                                refY="5"
+                                markerWidth="5.5"
+                                markerHeight="5.5"
+                                orient="auto-start-reverse"
+                              >
+                                <path
+                                  d="M 1 1.5 L 8.5 5 L 1 8.5 z"
+                                  fill={combinedChartPalette.incomingTrendStroke}
                                 />
-                              ))}
+                              </marker>
+                            </defs>
 
-                              {[
-                                { val: axisMax, y: padT + 14 },
-                                { val: midTick, y: padT + plotH / 2 },
-                                { val: 0, y: baseY },
-                              ].map((tick) => (
+                            {[
+                              { val: axisMax, y: padT, dashed: true },
+                              { val: midTick, y: padT + plotH / 2, dashed: true },
+                              { val: 0, y: baseY, dashed: false },
+                            ].map((tick) => (
+                              <g key={tick.val}>
+                                {tick.dashed && (
+                                  <line
+                                    x1={padL}
+                                    y1={tick.y}
+                                    x2={svgW - padR}
+                                    y2={tick.y}
+                                    stroke="currentColor"
+                                    strokeWidth="1"
+                                    strokeDasharray="4 4"
+                                    className="text-slate-300/75 dark:text-white/15"
+                                  />
+                                )}
                                 <text
-                                  key={tick.val}
-                                  x={padL - 11}
+                                  x={padL - 9}
                                   y={tick.y + 4.5}
                                   textAnchor="end"
                                   fill="currentColor"
-                                  fontSize="13"
+                                  fontSize="12.5"
                                   className="font-mono font-semibold text-slate-500"
                                 >
                                   {tick.val}
                                 </text>
-                              ))}
+                              </g>
+                            ))}
 
-                              <line
-                                x1={padL}
-                                y1={baseY}
-                                x2={svgW - padR + 8}
-                                y2={baseY}
-                                stroke={intakeSpineColor}
-                                strokeWidth="1.5"
-                                opacity="0.3"
-                              />
+                            {/* Axes */}
+                            <line
+                              x1={padL}
+                              y1={baseY}
+                              x2={padL}
+                              y2={padT - 8}
+                              stroke={combinedChartPalette.axisStroke}
+                              strokeWidth="1.5"
+                            />
+                            <line
+                              x1={padL}
+                              y1={baseY}
+                              x2={svgW - padR + 6}
+                              y2={baseY}
+                              stroke={combinedChartPalette.axisStroke}
+                              strokeWidth="1.5"
+                            />
 
-                              {points.map((pt) => {
-                                const isHovered = hoveredIntakeYear === pt.year;
-                                const isWorking = pt.year === workingYear;
-                                const dimmed = hoveredIntakeYear !== null && !isHovered;
+                            {/* Grouped Bars per Year */}
+                            {points.map((pt) => {
+                              const isWorking = pt.year === workingYear;
+                              const isHovered = hoveredAnalyticsYear === pt.year;
+                              const dimmed = hoveredAnalyticsYear !== null && !isHovered;
 
-                                const yL = Math.min(baseY - 2, Math.max(padT + 14, trendYAt(pt.xL) + lineGap));
-                                const yC = Math.min(baseY - 2, Math.max(padT + 14, pt.valY));
-                                const yR = Math.min(baseY - 2, Math.max(padT + 14, trendYAt(pt.xR) + lineGap));
+                              return (
+                                <g
+                                  key={pt.year}
+                                  className="cursor-pointer"
+                                  onMouseEnter={() => setHoveredAnalyticsYear(pt.year)}
+                                  onMouseLeave={() => setHoveredAnalyticsYear(null)}
+                                  style={{ opacity: dimmed ? 0.48 : 1, transition: 'opacity 180ms ease' }}
+                                >
+                                  {/* Hover Hit Area */}
+                                  <rect
+                                    x={pt.cx - slotW / 2}
+                                    y={padT - 12}
+                                    width={slotW}
+                                    height={plotH + 44}
+                                    fill="transparent"
+                                  />
 
-                                const barPolygon = `${pt.xL.toFixed(1)},${baseY.toFixed(1)} ${pt.xL.toFixed(1)},${yL.toFixed(1)} ${pt.cx.toFixed(1)},${yC.toFixed(1)} ${pt.xR.toFixed(1)},${yR.toFixed(1)} ${pt.xR.toFixed(1)},${baseY.toFixed(1)}`;
-
-                                return (
-                                  <g
-                                    key={pt.year}
-                                    className="cursor-pointer"
-                                    onMouseEnter={() => setHoveredIntakeYear(pt.year)}
-                                    onMouseLeave={() => setHoveredIntakeYear(null)}
-                                    style={{ opacity: dimmed ? 0.52 : 1, transition: 'opacity 180ms ease' }}
-                                  >
+                                  {/* Bar 1: Total Siswa */}
+                                  {pt.total > 0 ? (
                                     <rect
-                                      x={pt.xL}
-                                      y={padT}
+                                      x={pt.totalBarX}
+                                      y={pt.totalY}
                                       width={barW}
-                                      height={plotH}
-                                      fill={trackFill}
+                                      height={pt.totalH}
+                                      rx="4"
+                                      fill={
+                                        isHovered || isWorking
+                                          ? 'url(#combinedTotalActiveGrad)'
+                                          : 'url(#combinedTotalGrad)'
+                                      }
                                     />
+                                  ) : (
+                                    <rect
+                                      x={pt.totalBarX}
+                                      y={baseY - 3}
+                                      width={barW}
+                                      height={3}
+                                      rx="1.5"
+                                      fill="currentColor"
+                                      className="text-slate-400"
+                                    />
+                                  )}
 
-                                    {pt.total > 0 ? (
-                                      <polygon points={barPolygon} fill={pt.color} />
-                                    ) : (
-                                      <rect
-                                        x={pt.xL}
-                                        y={baseY - 3}
-                                        width={barW}
-                                        height={3}
-                                        fill={pt.color}
-                                        opacity="0.45"
-                                      />
-                                    )}
+                                  {/* Bar 2: Siswa Masuk */}
+                                  {pt.incoming > 0 ? (
+                                    <rect
+                                      x={pt.incomingBarX}
+                                      y={pt.incomingY}
+                                      width={barW}
+                                      height={pt.incomingH}
+                                      rx="4"
+                                      fill={
+                                        isHovered || isWorking
+                                          ? 'url(#combinedIncomingActiveGrad)'
+                                          : 'url(#combinedIncomingGrad)'
+                                      }
+                                    />
+                                  ) : (
+                                    <rect
+                                      x={pt.incomingBarX}
+                                      y={baseY - 3}
+                                      width={barW}
+                                      height={3}
+                                      rx="1.5"
+                                      fill="currentColor"
+                                      className="text-sky-400/50"
+                                    />
+                                  )}
 
+                                  {/* Labels */}
+                                  <text
+                                    x={pt.totalCx}
+                                    y={Math.max(15, pt.totalY - 10)}
+                                    textAnchor="middle"
+                                    fill="currentColor"
+                                    fontSize="12.5"
+                                    className={`font-mono font-bold ${
+                                      isHovered || isWorking
+                                        ? 'text-[#0A5C43] dark:text-emerald-300'
+                                        : 'text-[#1B2421]'
+                                    }`}
+                                  >
+                                    {pt.total}
+                                  </text>
+
+                                  <text
+                                    x={pt.incomingCx}
+                                    y={Math.max(15, pt.incomingY - 10)}
+                                    textAnchor="middle"
+                                    fill="currentColor"
+                                    fontSize="11.5"
+                                    className={`font-mono font-bold ${
+                                      isHovered || isWorking
+                                        ? 'text-sky-700 dark:text-sky-300'
+                                        : 'text-sky-700/90 dark:text-sky-300/90'
+                                    }`}
+                                  >
+                                    {pt.incoming}
+                                  </text>
+
+                                  {/* Academic Year Label */}
+                                  <text
+                                    x={pt.cx}
+                                    y={baseY + 19}
+                                    textAnchor="middle"
+                                    fill="currentColor"
+                                    fontSize="12.5"
+                                    className={`font-mono ${
+                                      isWorking
+                                        ? 'font-bold text-[#0A5C43] dark:text-emerald-300'
+                                        : 'font-medium text-[#53625C]'
+                                    }`}
+                                  >
+                                    {pt.year}
+                                  </text>
+
+                                  {isWorking && (
                                     <text
                                       x={pt.cx}
-                                      y={Math.max(16, pt.lineY - 10)}
+                                      y={baseY + 36}
                                       textAnchor="middle"
                                       fill="currentColor"
-                                      fontSize="14"
-                                      className={`font-mono font-bold ${
-                                        isHovered ? 'text-[#064e3b]' : 'text-slate-800'
-                                      }`}
+                                      fontSize="11.5"
+                                      className="font-semibold text-slate-500"
                                     >
-                                      {pt.total}
+                                      Dipilih
                                     </text>
+                                  )}
+                                </g>
+                              );
+                            })}
 
-                                    <text
-                                      x={pt.cx}
-                                      y={baseY + 21}
-                                      textAnchor="middle"
-                                      fill="currentColor"
-                                      fontSize="13"
-                                      className={`font-mono ${
-                                        isWorking
-                                          ? 'font-bold text-[#064e3b]'
-                                          : 'font-medium text-slate-600'
-                                      }`}
-                                    >
-                                      {pt.year}
-                                    </text>
-                                  </g>
-                                );
-                              })}
-
+                            {/* Trend Line for Total Siswa */}
+                            {trendPath && (
                               <path
-                                d={trendLinePath}
+                                d={trendPath}
                                 fill="none"
-                                stroke={intakeSpineColor}
-                                strokeWidth="4.5"
-                                strokeLinecap="butt"
-                                strokeLinejoin="miter"
+                                stroke={combinedChartPalette.trendStroke}
+                                strokeWidth="2.75"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                markerEnd="url(#combinedTrendArrow)"
                                 className="pointer-events-none"
                               />
+                            )}
+
+                            {/* Trend Nodes for Total Siswa */}
+                            {points.map((pt, idx) => {
+                              if (points.length >= 2 && idx === points.length - 1) return null;
+                              const isHighlighted =
+                                hoveredAnalyticsYear === pt.year || pt.year === workingYear;
+                              const dimmed =
+                                hoveredAnalyticsYear !== null &&
+                                hoveredAnalyticsYear !== pt.year;
+                              return (
+                                <circle
+                                  key={`node-total-${pt.year}`}
+                                  cx={pt.totalCx}
+                                  cy={pt.totalY}
+                                  r={isHighlighted ? 5 : 3.8}
+                                  fill={combinedChartPalette.trendNodeFill}
+                                  stroke={combinedChartPalette.trendStroke}
+                                  strokeWidth="2.4"
+                                  className="pointer-events-none"
+                                  style={{ opacity: dimmed ? 0.45 : 1, transition: 'opacity 180ms ease' }}
+                                />
+                              );
+                            })}
+
+                            {/* Trend Line for Siswa Masuk */}
+                            {incomingTrendPath && (
                               <path
-                                d={arrowHeadPath}
+                                d={incomingTrendPath}
                                 fill="none"
-                                stroke={intakeSpineColor}
-                                strokeWidth="4.5"
-                                strokeLinecap="square"
-                                strokeLinejoin="miter"
+                                stroke={combinedChartPalette.incomingTrendStroke}
+                                strokeWidth="2.5"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                markerEnd="url(#combinedIncomingTrendArrow)"
                                 className="pointer-events-none"
                               />
-                            </svg>
-                          </div>
-                        );
-                      })()
-                    )}
-                  </div>
-                )}
+                            )}
+
+                            {/* Trend Nodes for Siswa Masuk */}
+                            {points.map((pt, idx) => {
+                              if (points.length >= 2 && idx === points.length - 1) return null;
+                              const isHighlighted =
+                                hoveredAnalyticsYear === pt.year || pt.year === workingYear;
+                              const dimmed =
+                                hoveredAnalyticsYear !== null &&
+                                hoveredAnalyticsYear !== pt.year;
+                              return (
+                                <circle
+                                  key={`node-incoming-${pt.year}`}
+                                  cx={pt.incomingCx}
+                                  cy={pt.incomingY}
+                                  r={isHighlighted ? 4.6 : 3.5}
+                                  fill={combinedChartPalette.trendNodeFill}
+                                  stroke={combinedChartPalette.incomingTrendStroke}
+                                  strokeWidth="2.2"
+                                  className="pointer-events-none"
+                                  style={{ opacity: dimmed ? 0.45 : 1, transition: 'opacity 180ms ease' }}
+                                />
+                              );
+                            })}
+                          </svg>
+                        </div>
+                      );
+                    })()
+                  )}
+                </div>
               </div>
 
-              {studentAnalyticsTab === 'total' && yearlyTotalStats.rows.length > 0 && (
-                <p className="mt-4 border-t border-[#e6dcc6]/70 pt-3 font-mono text-[11px] text-slate-600 tabular-nums">
-                  Puncak populasi:{' '}
-                  {(() => {
-                    const peak = [...yearlyTotalStats.rows].sort((a, b) => b.total - a.total)[0];
-                    return peak ? `${peak.year} (${peak.total} siswa)` : '-';
-                  })()}
-                </p>
-              )}
-
-              {studentAnalyticsTab === 'masuk' && incomingPerYearStats.rows.length > 0 && (
-                <p className="mt-4 border-t border-[#e6dcc6]/70 pt-3 font-mono text-[11px] text-slate-600 tabular-nums">
-                  Masuk tahun {workingYear}:{' '}
-                  {incomingPerYearStats.rows.find((r) => r.year === workingYear)?.total ?? 0}{' '}
-                  siswa baru
-                </p>
+              {yearlyCombinedStats.rows.length > 0 && (
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#ECE6DA] pt-3 font-mono text-[11px] text-[#53625C] tabular-nums">
+                  <span>
+                    Puncak populasi:{' '}
+                    {(() => {
+                      const peak = [...yearlyCombinedStats.rows].sort(
+                        (a, b) => b.total - a.total
+                      )[0];
+                      return peak ? `${peak.year} (${peak.total} siswa)` : '-';
+                    })()}
+                  </span>
+                  <span>
+                    Masuk TA {workingYear}:{' '}
+                    {yearlyCombinedStats.rows.find((r) => r.year === workingYear)?.incoming ?? 0}{' '}
+                    siswa baru
+                  </span>
+                </div>
               )}
             </div>
           </SpotlightCard>
@@ -1652,7 +1610,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             <div className="flex flex-1 flex-col justify-between p-4">
               <div>
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs text-slate-600">
+                  <p className="text-xs text-[#53625C]">
                     Tahun Ajaran <span className="font-mono font-semibold">{workingYear}</span> ·{' '}
                     <span className="font-mono tabular-nums">{gradeDistribution.list.length}</span> tingkat ·{' '}
                     <span className="font-mono tabular-nums">{yearClasses.length}</span> kelas
@@ -1671,7 +1629,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                               ? '#fbbf24'
                               : isDark
                               ? '#6ee7b7'
-                              : '#064e3b',
+                              : '#0A5C43',
                           }}
                         >
                           {clsInfo
@@ -1684,7 +1642,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 </div>
 
                 {gradeDistribution.list.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-[#d9ceb4] p-6 text-center text-xs text-slate-600">
+                  <div className="rounded-xl border border-dashed border-[#DED7C8] p-6 text-center text-xs text-[#53625C]">
                     Belum ada tingkat atau kelas aktif pada tahun ajaran {workingYear}.
                   </div>
                 ) : (
@@ -1777,15 +1735,15 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                                 <div className="mt-2 flex w-full flex-col items-center text-center">
                                   <p
                                     className={`text-xs font-bold leading-tight transition-colors ${
-                                      isGroupHovered ? 'text-[#064e3b] dark:text-white' : 'text-slate-800'
+                                      isGroupHovered ? 'text-[#0A5C43] dark:text-white' : 'text-[#1B2421]'
                                     }`}
                                   >
                                     {item.label}
                                   </p>
-                                  <p className="font-mono text-xs text-slate-500">
+                                  <p className="font-mono text-xs text-[#53625C]">
                                     {item.level} · {item.total}
                                   </p>
-                                  <div className="mt-1.5 w-full space-y-0.5 border-t border-[#e6dcc6]/60 pt-1 dark:border-white/10">
+                                  <div className="mt-1.5 w-full space-y-0.5 border-t border-[#ECE6DA] pt-1 dark:border-white/10">
                                     {item.classes.map((cls, cIdx) => {
                                       const color = groupedBarColors[cIdx % groupedBarColors.length];
                                       const barFill = isDark ? color.darkFill : color.fill;

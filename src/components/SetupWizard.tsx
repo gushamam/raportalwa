@@ -161,26 +161,25 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ currentUser, onComplet
   };
 
   return (
-    <div className="min-h-screen bg-[#f6f2e8] px-4 py-8 md:py-12">
-      <div className="mx-auto max-w-4xl overflow-hidden rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] shadow-xl">
+    <div className="min-h-screen bg-[#F4F1EA] px-4 py-8 md:py-12">
+      <div className="mx-auto max-w-4xl overflow-hidden rounded-xl border border-[#DED7C8] bg-white shadow-sm">
         <div
-          className="border-b border-[#d4af37]/40 px-6 py-6 text-white md:px-8"
-          style={{ background: 'linear-gradient(135deg, #064e3b 0%, #042f24 100%)' }}
+          className="border-b border-[#042419] bg-[#063828] px-6 py-6 text-white md:px-8"
         >
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3.5">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#d4af37]/50 bg-white/10 text-[#eab308]">
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#C28B1E]/60 bg-[#C28B1E] text-white shadow-sm">
                 <BookOpenCheck className="h-6 w-6" />
               </div>
               <div>
-                <p className="font-arabic text-xl font-bold text-[#eab308]" dir="rtl">
+                <p className="font-arabic text-xl font-bold text-emerald-100" dir="rtl">
                   إعداد نظام كشف الدرجات الإلكتروني
                 </p>
                 <h1 className="text-xl font-bold tracking-tight">Setup Awal Cloud Firebase</h1>
               </div>
             </div>
             <div className="flex items-center gap-3">
-              <span className="font-mono text-xs text-emerald-100/90">{currentUser.EMAIL}</span>
+              <span className="font-mono text-xs text-emerald-100/85">{currentUser.EMAIL}</span>
               <button
                 type="button"
                 onClick={() => void signOutGoogle()}
@@ -196,10 +195,10 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ currentUser, onComplet
             <button
               type="button"
               onClick={() => setMode('new')}
-              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all ${
+              className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition-all ${
                 mode === 'new'
-                  ? 'bg-[#eab308] text-[#042f24] shadow-sm'
-                  : 'border border-white/20 bg-white/10 text-emerald-50 hover:bg-white/20'
+                  ? 'bg-[#C28B1E] text-[#12211A] shadow-sm'
+                  : 'border border-white/20 bg-white/10 text-white hover:bg-white/20'
               }`}
             >
               <CheckCircle2 className="h-4 w-4" />
@@ -208,10 +207,10 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ currentUser, onComplet
             <button
               type="button"
               onClick={() => setMode('restore')}
-              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all ${
+              className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition-all ${
                 mode === 'restore'
-                  ? 'bg-[#eab308] text-[#042f24] shadow-sm'
-                  : 'border border-white/20 bg-white/10 text-emerald-50 hover:bg-white/20'
+                  ? 'bg-[#C28B1E] text-[#12211A] shadow-sm'
+                  : 'border border-white/20 bg-white/10 text-white hover:bg-white/20'
               }`}
             >
               <CloudDownload className="h-4 w-4" />
@@ -222,27 +221,27 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ currentUser, onComplet
 
         {mode === 'restore' ? (
           <form onSubmit={handleSubmitRestore} className="space-y-6 p-6 md:p-8">
-            <div className="rounded-xl border border-[#d4af37]/40 bg-[#f6f2e8]/90 p-4 text-xs leading-relaxed text-slate-700">
-              <p className="font-bold text-[#064e3b]">
+            <div className="rounded-xl border border-[#DED7C8] bg-[#FCFAF6] p-4 text-xs leading-relaxed text-[#1B2421]">
+              <p className="font-bold text-[#0A5C43]">
                 Pulihkan Seluruh Data dari Google Spreadsheet ke Firebase Firestore
               </p>
-              <p className="mt-1">
+              <p className="mt-1 text-[#53625C]">
                 Data akan langsung disimpan permanen di database cloud Firebase sehingga tidak akan hilang saat sesi berakhir atau server dimulai ulang.
               </p>
               {initialBackup?.webhookUrl && (
-                <p className="mt-2 font-semibold text-emerald-800">
+                <p className="mt-2 font-semibold text-[#0A5C43]">
                   URL Webhook Google Sheets dari sesi sebelumnya terdeteksi otomatis di browser ini.
                 </p>
               )}
             </div>
 
             <section className="space-y-4">
-              <h2 className="border-b border-[#e6dcc6] pb-2 text-sm font-bold uppercase tracking-wider text-[#064e3b]">
+              <h2 className="border-b border-[#ECE6DA] pb-2 text-sm font-bold uppercase tracking-wider text-[#0A5C43]">
                 1. Koneksi Google Apps Script Webhook
               </h2>
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                     URL Web App Google Apps Script *
                   </label>
                   <input
@@ -253,11 +252,11 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ currentUser, onComplet
                       setPreviewData(null);
                     }}
                     placeholder="https://script.google.com/macros/s/.../exec"
-                    className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3.5 py-2 font-mono text-xs text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                    className="w-full rounded-lg border border-[#DED7C8] bg-white px-3.5 py-2 font-mono text-xs text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                     Sync Key Pengaman (Opsional)
                   </label>
                   <input
@@ -267,7 +266,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ currentUser, onComplet
                       setPreviewData(null);
                     }}
                     placeholder="Kosongkan jika SYNC_SECRET kosong"
-                    className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3.5 py-2 font-mono text-xs text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                    className="w-full rounded-lg border border-[#DED7C8] bg-white px-3.5 py-2 font-mono text-xs text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                   />
                 </div>
               </div>
@@ -277,7 +276,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ currentUser, onComplet
                   type="button"
                   disabled={previewing || !webhookUrl.trim()}
                   onClick={handlePreviewSheets}
-                  className="inline-flex items-center gap-2 rounded-lg border border-[#064e3b] bg-white px-4 py-2 text-xs font-semibold text-[#064e3b] hover:bg-emerald-50 disabled:opacity-50"
+                  className="inline-flex items-center gap-2 rounded-lg border border-[#0A5C43] bg-white px-4 py-2 text-xs font-semibold text-[#0A5C43] hover:bg-[#E8F3EE] disabled:opacity-50"
                 >
                   <RefreshCw className={`h-3.5 w-3.5 ${previewing ? 'animate-spin' : ''}`} />
                   <span>{previewing ? 'Memeriksa Spreadsheet...' : 'Cek Koneksi & Pratinjau Data'}</span>
@@ -285,19 +284,19 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ currentUser, onComplet
               </div>
 
               {previewData && (
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 text-xs text-slate-800">
+                <div className="rounded-xl border border-[#0A5C43]/30 bg-[#E8F3EE]/60 p-4 text-xs text-[#1B2421]">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <p className="text-xs font-bold text-[#064e3b]">
+                      <p className="text-xs font-bold text-[#0A5C43]">
                         Spreadsheet Terhubung: {previewData.sheetName || 'Google Sheets'}
                       </p>
                       {previewData.schoolName && (
-                        <p className="font-arabic mt-0.5 text-base font-bold text-slate-900" dir="rtl">
+                        <p className="font-arabic mt-0.5 text-base font-bold text-[#1B2421]" dir="rtl">
                           {previewData.schoolName}
                         </p>
                       )}
                     </div>
-                    <div className="text-right font-mono text-[11px] text-slate-600">
+                    <div className="text-right font-mono text-[11px] text-[#53625C]">
                       <p>TA Aktif: {previewData.activeYear}</p>
                       {previewData.lastSync && (
                         <p>Sync Terakhir: {formatDateTimeDDMMYYYY(previewData.lastSync)}</p>
@@ -305,35 +304,35 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ currentUser, onComplet
                     </div>
                   </div>
                   <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
-                    <div className="rounded-lg border border-emerald-200 bg-white px-3 py-2 text-center">
-                      <p className="font-mono text-base font-bold text-[#064e3b]">
+                    <div className="rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-center">
+                      <p className="font-mono text-base font-bold text-[#0A5C43]">
                         {previewData.counts.academicYears}
                       </p>
-                      <p className="text-[11px] text-slate-600">Tahun Ajaran</p>
+                      <p className="text-[11px] text-[#53625C]">Tahun Ajaran</p>
                     </div>
-                    <div className="rounded-lg border border-emerald-200 bg-white px-3 py-2 text-center">
-                      <p className="font-mono text-base font-bold text-[#064e3b]">
+                    <div className="rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-center">
+                      <p className="font-mono text-base font-bold text-[#0A5C43]">
                         {previewData.counts.classes}
                       </p>
-                      <p className="text-[11px] text-slate-600">Kelas</p>
+                      <p className="text-[11px] text-[#53625C]">Kelas</p>
                     </div>
-                    <div className="rounded-lg border border-emerald-200 bg-white px-3 py-2 text-center">
-                      <p className="font-mono text-base font-bold text-[#064e3b]">
+                    <div className="rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-center">
+                      <p className="font-mono text-base font-bold text-[#0A5C43]">
                         {previewData.counts.students}
                       </p>
-                      <p className="text-[11px] text-slate-600">Siswa</p>
+                      <p className="text-[11px] text-[#53625C]">Siswa</p>
                     </div>
-                    <div className="rounded-lg border border-emerald-200 bg-white px-3 py-2 text-center">
-                      <p className="font-mono text-base font-bold text-[#064e3b]">
+                    <div className="rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-center">
+                      <p className="font-mono text-base font-bold text-[#0A5C43]">
                         {previewData.counts.subjects}
                       </p>
-                      <p className="text-[11px] text-slate-600">Mapel</p>
+                      <p className="text-[11px] text-[#53625C]">Mapel</p>
                     </div>
-                    <div className="rounded-lg border border-emerald-200 bg-white px-3 py-2 text-center">
-                      <p className="font-mono text-base font-bold text-[#064e3b]">
+                    <div className="rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-center">
+                      <p className="font-mono text-base font-bold text-[#0A5C43]">
                         {previewData.counts.scores}
                       </p>
-                      <p className="text-[11px] text-slate-600">Data Nilai</p>
+                      <p className="text-[11px] text-[#53625C]">Data Nilai</p>
                     </div>
                   </div>
                 </div>
@@ -341,35 +340,35 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ currentUser, onComplet
             </section>
 
             <section>
-              <h2 className="mb-4 border-b border-[#e6dcc6] pb-2 text-sm font-bold uppercase tracking-wider text-[#064e3b]">
+              <h2 className="mb-4 border-b border-[#ECE6DA] pb-2 text-sm font-bold uppercase tracking-wider text-[#0A5C43]">
                 2. Profil Administrator Utama (Google Sign-In)
               </h2>
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                     Nama Lengkap Admin *
                   </label>
                   <input
                     required
                     value={restoreAdminName}
                     onChange={(e) => setRestoreAdminName(e.target.value)}
-                    className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                    className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                     Email Google Admin Terverifikasi
                   </label>
                   <input
                     disabled
                     value={currentUser.EMAIL}
-                    className="w-full rounded-lg border border-[#d9ceb4] bg-slate-100 px-3 py-2 font-mono text-xs text-slate-700"
+                    className="w-full rounded-lg border border-[#DED7C8] bg-[#F4F1EA] px-3 py-2 font-mono text-xs text-[#53625C]"
                   />
                 </div>
               </div>
 
-              <div className="mt-4 rounded-xl border border-[#e6dcc6] bg-[#f6f2e8]/80 p-4 text-xs text-slate-700">
-                <div className="flex items-center gap-2 font-semibold text-[#064e3b]">
+              <div className="mt-4 rounded-xl border border-[#DED7C8] bg-[#FCFAF6] p-4 text-xs text-[#53625C]">
+                <div className="flex items-center gap-2 font-semibold text-[#0A5C43]">
                   <ShieldCheck className="h-4 w-4" />
                   <span>Akses Multi-Role via Email Google:</span>
                 </div>
@@ -379,12 +378,12 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ currentUser, onComplet
               </div>
             </section>
 
-            <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-[#e6dcc6] bg-white p-4 text-sm font-medium text-slate-800">
+            <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-[#DED7C8] bg-[#FCFAF6] p-4 text-sm font-medium text-[#1B2421]">
               <input
                 type="checkbox"
                 checked={restoreAutoSync}
                 onChange={(e) => setRestoreAutoSync(e.target.checked)}
-                className="h-4 w-4 accent-[#064e3b]"
+                className="h-4 w-4 accent-[#0A5C43]"
               />
               <span>Aktifkan Auto-Sync Otomatis ke Google Sheets setelah database dipulihkan</span>
             </label>
@@ -393,8 +392,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ currentUser, onComplet
               <button
                 type="submit"
                 disabled={submitting}
-                className="inline-flex items-center gap-2 rounded-xl px-6 py-3 text-sm font-bold text-[#042f24] shadow-md transition-all hover:brightness-105 disabled:opacity-60"
-                style={{ background: 'linear-gradient(135deg, #c89b2b 0%, #dfb547 100%)' }}
+                className="inline-flex items-center gap-2 rounded-lg bg-[#0A5C43] px-6 py-3 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#074532] disabled:opacity-60"
               >
                 <CloudDownload className="h-4 w-4" />
                 {submitting ? 'Memulihkan ke Firebase...' : 'Pulihkan Database & Masuk Aplikasi'}
@@ -404,7 +402,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ currentUser, onComplet
         ) : (
           <form onSubmit={handleSubmitNew} className="space-y-7 p-6 md:p-8">
             <section>
-              <h2 className="mb-4 border-b border-[#e6dcc6] pb-2 text-sm font-bold uppercase tracking-wider text-[#064e3b]">
+              <h2 className="mb-4 border-b border-[#ECE6DA] pb-2 text-sm font-bold uppercase tracking-wider text-[#0A5C43]">
                 1. Identitas Lembaga &amp; Pimpinan
               </h2>
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -417,19 +415,19 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ currentUser, onComplet
                     dir="rtl"
                     value={schoolName}
                     onChange={(e) => setSchoolName(e.target.value)}
-                    className="font-arabic w-full rounded-lg border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-lg text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                    className="font-arabic w-full rounded-lg border border-[#DED7C8] bg-white px-3.5 py-2.5 text-lg text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                     placeholder="المدرسة الدينية الوسطى..."
                   />
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                     Jenjang Utama *
                   </label>
                   <select
                     value={schoolLevel}
                     onChange={(e) => setSchoolLevel(e.target.value as SchoolLevel)}
-                    className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                    className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                   >
                     <option value="WUSTHA">WUSTHA (MTs / SMP)</option>
                     <option value="ULYA">ULYA (MA / SMA)</option>
@@ -438,76 +436,76 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ currentUser, onComplet
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                     NPSN / NSPP
                   </label>
                   <input
                     value={npsn}
                     onChange={(e) => setNpsn(e.target.value)}
-                    className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 font-mono text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                    className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 font-mono text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                   />
                 </div>
 
                 <div className="md:col-span-2">
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                     Alamat Lengkap Lembaga
                   </label>
                   <input
                     value={schoolAddress}
                     onChange={(e) => setSchoolAddress(e.target.value)}
-                    className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                    className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                     Nama Pengasuh / Syeikh Ma&apos;had *
                   </label>
                   <input
                     required
                     value={sheikhName}
                     onChange={(e) => setSheikhName(e.target.value)}
-                    className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                    className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                     Kota / Kabupaten (untuk Tanggal Rapor) *
                   </label>
                   <input
                     required
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
-                    className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                    className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                     Nama Kepala Sekolah / Mudir Muadalah *
                   </label>
                   <input
                     required
                     value={principalName}
                     onChange={(e) => setPrincipalName(e.target.value)}
-                    className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                    className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                     NIP Kepala Sekolah
                   </label>
                   <input
                     value={principalNip}
                     onChange={(e) => setPrincipalNip(e.target.value)}
-                    className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 font-mono text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                    className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 font-mono text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                     Tahun Ajaran Aktif *
                   </label>
                   <input
@@ -515,42 +513,42 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ currentUser, onComplet
                     value={activeYear}
                     onChange={(e) => setActiveYear(e.target.value)}
                     placeholder="2026/2027"
-                    className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 font-mono text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                    className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 font-mono text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                   />
                 </div>
               </div>
             </section>
 
             <section>
-              <h2 className="mb-4 border-b border-[#e6dcc6] pb-2 text-sm font-bold uppercase tracking-wider text-[#064e3b]">
+              <h2 className="mb-4 border-b border-[#ECE6DA] pb-2 text-sm font-bold uppercase tracking-wider text-[#0A5C43]">
                 2. Profil Administrator Utama
               </h2>
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                     Nama Lengkap Admin *
                   </label>
                   <input
                     required
                     value={adminName}
                     onChange={(e) => setAdminName(e.target.value)}
-                    className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                    className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                     Akun Google Admin
                   </label>
                   <input
                     disabled
                     value={currentUser.EMAIL}
-                    className="w-full rounded-lg border border-[#d9ceb4] bg-slate-100 px-3 py-2 font-mono text-xs text-slate-700"
+                    className="w-full rounded-lg border border-[#DED7C8] bg-[#F4F1EA] px-3 py-2 font-mono text-xs text-[#53625C]"
                   />
                 </div>
               </div>
 
-              <div className="mt-4 rounded-xl border border-[#e6dcc6] bg-[#f6f2e8]/80 p-4 text-xs text-slate-700">
-                <div className="flex items-center gap-2 font-semibold text-[#064e3b]">
+              <div className="mt-4 rounded-xl border border-[#DED7C8] bg-[#FCFAF6] p-4 text-xs text-[#53625C]">
+                <div className="flex items-center gap-2 font-semibold text-[#0A5C43]">
                   <ShieldCheck className="h-4 w-4" />
                   <span>Otentikasi Google &amp; Multi-Role Cloud:</span>
                 </div>
@@ -560,18 +558,18 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ currentUser, onComplet
               </div>
             </section>
 
-            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[#e6dcc6] bg-white p-4">
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[#DED7C8] bg-[#FCFAF6] p-4">
               <input
                 type="checkbox"
                 checked={createSampleData}
                 onChange={(e) => setCreateSampleData(e.target.checked)}
-                className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-[#064e3b]"
+                className="mt-0.5 h-4 w-4 rounded border-[#DED7C8] accent-[#0A5C43]"
               />
               <div>
-                <span className="text-sm font-semibold text-slate-900">
+                <span className="text-sm font-semibold text-[#1B2421]">
                   Buat 3 Data Siswa Sampel, Kelas, Mapel &amp; Nilai Awal
                 </span>
-                <p className="mt-0.5 text-xs text-slate-600">
+                <p className="mt-0.5 text-xs text-[#53625C]">
                   Disarankan untuk mencoba fitur cetak rapor Bahasa Arab, statistik wilayah NIK, dan rekapitulasi secara langsung.
                 </p>
               </div>
@@ -581,8 +579,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ currentUser, onComplet
               <button
                 type="submit"
                 disabled={submitting}
-                className="inline-flex items-center gap-2 rounded-xl px-6 py-3 text-sm font-bold text-[#042f24] shadow-md transition-all hover:brightness-105 disabled:opacity-60"
-                style={{ background: 'linear-gradient(135deg, #c89b2b 0%, #dfb547 100%)' }}
+                className="inline-flex items-center gap-2 rounded-lg bg-[#0A5C43] px-6 py-3 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#074532] disabled:opacity-60"
               >
                 <CheckCircle2 className="h-4 w-4" />
                 {submitting ? 'Menyimpan ke Firebase...' : 'Selesaikan Setup & Masuk Aplikasi'}

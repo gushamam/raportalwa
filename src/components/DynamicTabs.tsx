@@ -62,7 +62,7 @@ export function DynamicTabs<T extends string>({
   const [trail, setTrail] = useState<TrailState | null>(null);
 
   const paddingClass =
-    size === 'sm' ? 'px-3.5 py-1.5 text-base' : 'px-4 py-2 text-base';
+    size === 'sm' ? 'px-3 py-1 text-xs' : 'px-3.5 py-1.5 text-xs';
 
   const measureActiveTab = useCallback(() => {
     const btn = tabButtonRefs.current[value];
@@ -160,7 +160,7 @@ export function DynamicTabs<T extends string>({
     <div
       ref={containerRef}
       role="tablist"
-      className={`dynamic-tabs relative inline-flex flex-wrap items-center gap-1 rounded-xl border border-[#e6dcc6] bg-[#fdfaf3] p-1 ${className}`}
+      className={`dynamic-tabs relative inline-flex flex-wrap items-center gap-1 rounded-lg border border-[#DED7C8] bg-[#ECE6DA] p-1 ${className}`}
     >
       {/* Holographic Light Trail (Motion Blur Streak) for Cyber & Astral themes */}
       {isCyberHud && trail && (
@@ -250,20 +250,20 @@ export function DynamicTabs<T extends string>({
       {tabs.map((tab) => {
         const active = value === tab.id;
         const activePillClass = tab.danger
-          ? 'bg-red-700 shadow-sm'
+          ? 'bg-[#C53030] shadow-xs'
           : variant === 'gold'
-          ? 'dynamic-tab-pill-gold bg-[#c89b2b] shadow-sm'
-          : 'dynamic-tab-pill bg-[#064e3b] shadow-sm';
+          ? 'dynamic-tab-pill-gold bg-[#C28B1E] shadow-xs'
+          : 'dynamic-tab-pill bg-[#0A5C43] shadow-xs';
 
         const activeTextClass = tab.danger
           ? 'text-white'
           : variant === 'gold'
-          ? 'text-[#042f24] font-bold'
+          ? 'text-[#12211A] font-bold'
           : 'dynamic-tab-active-text text-white';
 
         const inactiveTextClass = tab.danger
-          ? 'text-red-700 hover:bg-red-500/10'
-          : 'text-slate-700 hover:text-slate-900 hover:bg-[#f6f2e8]/80';
+          ? 'text-[#C53030] hover:bg-red-500/10'
+          : 'text-[#53625C] hover:text-[#1B2421] hover:bg-white/60';
 
         return (
           <button
@@ -275,7 +275,7 @@ export function DynamicTabs<T extends string>({
             role="tab"
             aria-selected={active}
             onClick={() => onChange(tab.id)}
-            className={`no-hud relative inline-flex items-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors duration-200 ${paddingClass} ${
+            className={`no-hud relative inline-flex items-center gap-1.5 rounded-md font-semibold whitespace-nowrap transition-colors duration-200 ${paddingClass} ${
               active ? activeTextClass : inactiveTextClass
             }`}
           >
@@ -288,7 +288,7 @@ export function DynamicTabs<T extends string>({
                   damping: 34 * Math.sqrt(motionSpeed),
                   mass: 0.8,
                 }}
-                className={`absolute inset-0 rounded-lg ${activePillClass}`}
+                className={`absolute inset-0 rounded-md ${activePillClass}`}
               />
             )}
             <span className="relative z-10 inline-flex items-center gap-1.5">

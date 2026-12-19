@@ -88,7 +88,7 @@ export const ThemeSwitcher: React.FC<ThemeSwitcherProps> = ({
                       title={hex}
                     />
                   ))}
-                  <span className="ml-auto text-[11px] font-semibold text-[#064e3b]">
+                  <span className="ml-auto text-[11px] font-semibold text-[#0A5C43]">
                     {active ? 'Tema Aktif' : 'Pilih Tema'}
                   </span>
                 </div>
@@ -107,7 +107,7 @@ export const ThemeSwitcher: React.FC<ThemeSwitcherProps> = ({
           <div
             role="listbox"
             aria-label="Pilih Tema"
-            className="theme-popover absolute right-0 bottom-full z-50 mb-2 w-48 origin-bottom-right rounded-xl border border-[#e6dcc6] bg-[#fdfaf3]/95 p-1.5 shadow-2xl backdrop-blur-xl"
+            className="theme-popover absolute right-0 bottom-full z-50 mb-2 w-48 origin-bottom-right rounded-xl border border-[#DED7C8] bg-white/95 p-1.5 shadow-xl backdrop-blur-xl"
           >
             <div className="space-y-0.5">
               {THEME_OPTIONS.map((opt) => {
@@ -124,8 +124,8 @@ export const ThemeSwitcher: React.FC<ThemeSwitcherProps> = ({
                     }}
                     className={`theme-option flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold transition-colors ${
                       active
-                        ? 'theme-option-active bg-[#064e3b]/10 text-[#064e3b]'
-                        : 'text-slate-700 hover:bg-white/80 dark:hover:bg-white/10'
+                        ? 'theme-option-active bg-[#E8F3EE] text-[#0A5C43]'
+                        : 'text-[#1B2421] hover:bg-[#FCFAF6] dark:hover:bg-white/10'
                     }`}
                   >
                     <span
@@ -150,7 +150,7 @@ export const ThemeSwitcher: React.FC<ThemeSwitcherProps> = ({
           aria-expanded={open}
           title={`Tema: ${meta.shortName}`}
           aria-label={`Pilih Tema (${meta.shortName})`}
-          className="theme-trigger inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[#d9ceb4] bg-white/95 text-[#064e3b] shadow-lg backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-[#064e3b]/50"
+          className="theme-trigger inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[#DED7C8] bg-white/95 text-[#0A5C43] shadow-md backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-[#0A5C43]/50"
         >
           <Palette className="h-4 w-4 shrink-0" />
           <span
@@ -170,9 +170,9 @@ export const ThemeSwitcher: React.FC<ThemeSwitcherProps> = ({
         aria-haspopup="listbox"
         aria-expanded={open}
         title="Pilih Tema Desain Aplikasi"
-        className="theme-trigger inline-flex items-center gap-2 rounded-xl border border-[#d9ceb4] bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 shadow-2xs transition-all duration-200 hover:-translate-y-[1px] hover:border-[#064e3b]/50"
+        className="theme-trigger inline-flex items-center gap-2 rounded-lg border border-[#DED7C8] bg-[#FCFAF6] px-2.5 py-1.5 text-xs font-semibold text-[#1B2421] transition-all duration-200 hover:-translate-y-[1px] hover:border-[#0A5C43]/50 hover:bg-white"
       >
-        <Palette className="h-3.5 w-3.5 shrink-0 text-[#064e3b]" />
+        <Palette className="h-3.5 w-3.5 shrink-0 text-[#0A5C43]" />
         <span className="flex items-center gap-1">
           <span
             className="inline-block h-2.5 w-2.5 rounded-full border border-black/15"
@@ -181,7 +181,7 @@ export const ThemeSwitcher: React.FC<ThemeSwitcherProps> = ({
           <span className="hidden sm:inline">{meta.shortName}</span>
         </span>
         <ChevronDown
-          className={`h-3.5 w-3.5 text-slate-500 transition-transform duration-200 ${
+          className={`h-3.5 w-3.5 text-[#53625C] transition-transform duration-200 ${
             open ? 'rotate-180' : ''
           }`}
         />
@@ -191,13 +191,13 @@ export const ThemeSwitcher: React.FC<ThemeSwitcherProps> = ({
         <div
           role="listbox"
           aria-label="Pilihan Tema Desain"
-          className="theme-popover absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] origin-top-right rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] p-2.5 shadow-2xl backdrop-blur-xl sm:w-96"
+          className="theme-popover absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] origin-top-right rounded-xl border border-[#DED7C8] bg-white p-2.5 shadow-xl backdrop-blur-xl sm:w-96"
         >
           <div className="mb-1.5 flex items-center justify-between px-2.5 py-1">
-            <span className="text-[11px] font-bold tracking-wide text-slate-500 uppercase">
+            <span className="text-[11px] font-bold tracking-wide text-[#53625C] uppercase">
               Tema Desain Aplikasi
             </span>
-            <Sparkles className="h-3.5 w-3.5 text-[#064e3b]" />
+            <Sparkles className="h-3.5 w-3.5 text-[#0A5C43]" />
           </div>
 
           <div className="space-y-1">
@@ -215,8 +215,8 @@ export const ThemeSwitcher: React.FC<ThemeSwitcherProps> = ({
                   }}
                   className={`theme-option group flex w-full items-start gap-3 rounded-xl border px-3 py-2.5 text-left transition-all duration-200 ${
                     active
-                      ? 'theme-option-active border-[#064e3b]/50 bg-[#064e3b]/10'
-                      : 'border-transparent hover:border-[#d9ceb4] hover:bg-white/70 dark:hover:bg-white/10'
+                      ? 'theme-option-active border-[#0A5C43]/40 bg-[#E8F3EE]'
+                      : 'border-transparent hover:border-[#DED7C8] hover:bg-[#FCFAF6] dark:hover:bg-white/10'
                   }`}
                 >
                   <span

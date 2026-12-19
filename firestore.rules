@@ -97,7 +97,14 @@ service cloud.firestore {
     function isBootstrapAdmin() {
       return isVerifiedUser()
         && request.auth.token.email is string
-        && request.auth.token.email.lower() == 'gushamam1981@gmail.com';
+        && request.auth.token.email.lower() == 'spmalihsanwattaqwa@gmail.com';
+    }
+
+    function isAuthenticatorAdmin() {
+      return isSignedIn()
+        && request.auth.token.firebase.sign_in_provider == 'password'
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == 'admin.alwa@erapor.local';
     }
 
     function hasValidRoleData(data, allowedRoles) {
@@ -164,12 +171,14 @@ service cloud.firestore {
 
     function isAdmin() {
       return isBootstrapAdmin()
+        || isAuthenticatorAdmin()
         || hasRoleIn(['ADMIN'])
         || (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
     }
 
     function isSchoolStaff() {
       return isBootstrapAdmin()
+        || isAuthenticatorAdmin()
         || isPasswordStaff()
         || hasRoleIn(['ADMIN', 'WALI_KELAS', 'GURU', 'KEPALA_SEKOLAH'])
         || (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
@@ -181,6 +190,7 @@ service cloud.firestore {
 
     function isWaliOrAdmin() {
       return isBootstrapAdmin()
+        || isAuthenticatorAdmin()
         || isPasswordWali()
         || hasRoleIn(['ADMIN', 'WALI_KELAS'])
         || (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
@@ -192,6 +202,7 @@ service cloud.firestore {
 
     function isGradingStaff() {
       return isBootstrapAdmin()
+        || isAuthenticatorAdmin()
         || isPasswordStaff()
         || hasRoleIn(['ADMIN', 'WALI_KELAS', 'GURU'])
         || (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
@@ -199,6 +210,7 @@ service cloud.firestore {
 
     function isReportStaff() {
       return isBootstrapAdmin()
+        || isAuthenticatorAdmin()
         || isPasswordWali()
         || hasRoleIn(['ADMIN', 'WALI_KELAS', 'KEPALA_SEKOLAH'])
         || (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
@@ -223,17 +235,19 @@ service cloud.firestore {
     function isValidAppSettings(data) {
       return data.keys().hasAll(['initialized', 'SCHOOL_NAME', 'SCHOOL_LEVEL', 'ACTIVE_YEAR', 'ACTIVE_SEMESTER', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly([
-          'initialized', 'SCHOOL_NAME', 'SCHOOL_LEVEL', 'STATISTIC_NUMBER', 'NPSN', 'SCHOOL_ADDRESS', 'CITY',
+          'initialized', 'SCHOOL_NAME', 'INSTITUTION_NAME', 'SCHOOL_LEVEL', 'STATISTIC_NUMBER', 'NPSN', 'SCHOOL_ADDRESS', 'CITY',
           'SHEIKH_NAME', 'SHEIKH_SIGNATURE', 'PRINCIPAL_NAME', 'PRINCIPAL_NIP', 'PRINCIPAL_SIGNATURE',
           'ACTIVE_YEAR', 'ACTIVE_SEMESTER', 'REPORT_DATE', 'REPORT_SIGNATURE_OPTION', 'LOGO_FILE_ID', 'IJAZAH_CONFIG',
           'PTS_WEIGHT', 'PAS_WEIGHT', 'ASSESSMENT_CATEGORIES', 'RANK_BASIS', 'SCORE_ROUNDING', 'SCORE_SCALE',
           'CONVERSION_ORIG_MIN', 'CONVERSION_ORIG_MAX', 'CONVERSION_TARGET_MIN', 'CONVERSION_TARGET_MAX',
+          'SUBJECT_GROUPS', 'CONVERSION_BY_GROUP',
           'GRADE_CATEGORIES', 'SYAKHSIYAH_CATEGORIES', 'EXTRA_CATEGORIES', 'SUPPORT_LINKS',
           'GOOGLE_SHEET_NAME', 'GOOGLE_SHEET_URL', 'GOOGLE_AUTO_SYNC', 'GOOGLE_LAST_SYNC',
           'createdAt', 'updatedAt'
         ])
         && data.initialized is bool
         && data.SCHOOL_NAME is string && data.SCHOOL_NAME.size() >= 1 && data.SCHOOL_NAME.size() <= 200
+        && isStrMax(data.get('INSTITUTION_NAME', ''), 300)
         && data.SCHOOL_LEVEL in ['WUSTHA', 'ULYA', "'ALY"]
         && data.ACTIVE_YEAR is string && data.ACTIVE_YEAR.size() >= 4 && data.ACTIVE_YEAR.size() <= 30
         && data.ACTIVE_SEMESTER in [1, 2]
@@ -258,6 +272,8 @@ service cloud.firestore {
         && data.get('CONVERSION_ORIG_MAX', 100) is number
         && data.get('CONVERSION_TARGET_MIN', 75) is number
         && data.get('CONVERSION_TARGET_MAX', 95) is number
+        && (!('SUBJECT_GROUPS' in data) || (data.SUBJECT_GROUPS is list && data.SUBJECT_GROUPS.size() <= 30 && (data.SUBJECT_GROUPS.size() == 0 || (data.SUBJECT_GROUPS[0] is string && data.SUBJECT_GROUPS[0].size() >= 1 && data.SUBJECT_GROUPS[0].size() <= 100))))
+        && (!('CONVERSION_BY_GROUP' in data) || (data.CONVERSION_BY_GROUP is map && data.CONVERSION_BY_GROUP.size() <= 30))
         && isOptMapList(data.get('GRADE_CATEGORIES', []), 20)
         && isOptMapList(data.get('SYAKHSIYAH_CATEGORIES', []), 20)
         && isOptMapList(data.get('EXTRA_CATEGORIES', []), 20)
@@ -709,7 +725,7 @@ service cloud.firestore {
 
     // Admin UID Registry
     match /admins/{uid} {
-      allow get: if isVerifiedUser() && isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow get: if isValidId(uid) && ((isVerifiedUser() && (isOwner(uid) || isAdmin())) || isAuthenticatorAdmin());
       allow list: if false;
       allow create: if isAdmin()
         && isValidId(uid)
@@ -722,7 +738,8 @@ service cloud.firestore {
     // Staff Role Directory (Keyed by normalized email)
     match /role_assignments/{assignId} {
       allow get: if isSignedIn() && isValidId(assignId) && (
-        (isVerifiedUser() && (isAdmin() || assignId == emailKey()))
+        isAdmin()
+        || (isVerifiedUser() && assignId == emailKey())
         || (isPublicAccessAccount() && assignId == 'publik_alwa_erapor_local')
       );
       allow list: if isAdmin();
@@ -767,7 +784,11 @@ service cloud.firestore {
 
     // Authenticated User Profiles (PII-isolated per UID)
     match /user_profiles/{uid} {
-      allow get: if isSignedIn() && isValidId(uid) && ((isVerifiedUser() && (isOwner(uid) || isAdmin())) || (isPasswordStaff() && request.auth.uid == uid));
+      allow get: if isSignedIn() && isValidId(uid) && (
+        (isVerifiedUser() && (isOwner(uid) || isAdmin()))
+        || (isAuthenticatorAdmin() && (request.auth.uid == uid || isAdmin()))
+        || (isPasswordStaff() && request.auth.uid == uid)
+      );
       allow list: if isAdmin();
       allow create: if isSignedIn()
         && isValidId(uid)

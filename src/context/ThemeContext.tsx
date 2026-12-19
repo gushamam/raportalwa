@@ -14,11 +14,11 @@ export interface ThemeOptionMeta {
 export const THEME_OPTIONS: ThemeOptionMeta[] = [
   {
     id: 'classic',
-    name: 'Klasik Zamrud & Krem',
+    name: 'Klasik Zamrud & Batu Hangat',
     shortName: 'Klasik',
     subtitle: '',
-    badge: 'Light Classic',
-    swatches: ['#f6f2e8', '#064e3b', '#eab308'],
+    badge: 'Light Editorial',
+    swatches: ['#F4F1EA', '#0A5C43', '#C28B1E'],
   },
   {
     id: 'emerald-lumina',
@@ -251,6 +251,8 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       '.hud-card:not([data-paper-sheet])',
       '.bg-\\[\\#fdfaf3\\].rounded-2xl:not(.theme-popover):not(.absolute):not(.fixed):not(.sticky):not([data-paper-sheet])',
       '.bg-\\[\\#fdfaf3\\].rounded-xl:not(.theme-popover):not(.absolute):not(.fixed):not(.sticky):not([data-paper-sheet])',
+      'main .bg-white.rounded-2xl:not(.theme-popover):not(.absolute):not(.fixed):not(.sticky):not([data-paper-sheet])',
+      'main .bg-white.rounded-xl:not(.theme-popover):not(.absolute):not(.fixed):not(.sticky):not([data-paper-sheet])',
     ].join(', ');
 
     const clearActive = () => {

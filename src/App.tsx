@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
-import { doc, onSnapshot } from 'firebase/firestore';
 import { LogOut } from 'lucide-react';
+import { AdminTwoFactorGate } from './components/AdminTwoFactorGate';
 import { Layout, NAV_ITEMS } from './components/Layout';
 import { LoginPage } from './components/LoginPage';
+import { MosqueBackdrop } from './components/MosqueBackdrop';
 import { SetupWizard } from './components/SetupWizard';
 import { ToastContainer, type ToastItem } from './components/ToastContainer';
 import {
+  ADMIN_AUTH_EMAIL,
   auth,
-  db as firestoreDb,
   FIREBASE_DATABASE_ID,
   FIREBASE_PROJECT_ID,
   signOutGoogle,
@@ -26,10 +27,9 @@ import { SubjectsPage } from './pages/SubjectsPage';
 import { TeachersPage } from './pages/TeachersPage';
 import { UsersAuditPage } from './pages/UsersAuditPage';
 import {
-  applySettingsSnapshotToCache,
   checkAppInitializedFromFirestore,
+  consumeStaleQuotaFallbackNotice,
   fetchBootstrapFromFirestore,
-  getLastLocalSettingsWriteAt,
   resetBootstrapCache,
   resolveCurrentUserAccess,
 } from './services/firestoreApi';
@@ -57,8 +57,10 @@ export default function App() {
   const [workingYear, setWorkingYear] = useState<string>('');
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [bootstrapError, setBootstrapError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [studentSearch, setStudentSearch] = useState('');
+  const [verifiedGoogleAdminUid, setVerifiedGoogleAdminUid] = useState<string | null>(null);
   const restoringBackupRef = useRef(false);
-  const lastBootstrapAtRef = useRef(0);
   const bootstrapInFlightRef = useRef<Promise<Omit<ERaporDatabase, 'initialized'>> | null>(null);
 
   const pushToast = useCallback((type: ToastItem['type'], message: string) => {
@@ -126,7 +128,6 @@ export default function App() {
                 ? prev
                 : refreshedRest.SETTINGS.ACTIVE_YEAR
             );
-            lastBootstrapAtRef.current = Date.now();
             return refreshedRest;
           } catch {
             // ignore fallback restore error
@@ -147,7 +148,9 @@ export default function App() {
           ? prev
           : rest.SETTINGS.ACTIVE_YEAR
       );
-      lastBootstrapAtRef.current = Date.now();
+      if (consumeStaleQuotaFallbackNotice()) {
+        pushToast('info', 'Kuota harian Firestore tercapai; menampilkan data dari cache lokal browser.');
+      }
       return rest;
     })();
 
@@ -160,7 +163,7 @@ export default function App() {
     } finally {
       bootstrapInFlightRef.current = null;
     }
-  }, []);
+  }, [pushToast]);
 
   const loadBootstrap = useCallback(async () => {
     await loadBootstrapData(false);
@@ -172,6 +175,7 @@ export default function App() {
       if (!active) return;
       if (!fbUser) {
         resetBootstrapCache();
+        setVerifiedGoogleAdminUid(null);
         setAuthUser(null);
         setUnauthorizedState(null);
         setUser(null);
@@ -213,7 +217,9 @@ export default function App() {
         if (!active) return;
         const msg = formatErrorText(err);
         setBootstrapError(msg);
-        pushToast('error', msg);
+        if (!isFirestoreQuotaExceededError(err)) {
+          pushToast('error', msg);
+        }
       } finally {
         if (active) setChecking(false);
       }
@@ -226,41 +232,6 @@ export default function App() {
   }, [loadBootstrapData, pushToast]);
 
   const authUserId = authUser?.USER_ID || '';
-
-  // Real-time listener on school settings when signed in & initialized (remote updates only)
-  useEffect(() => {
-    if (!auth.currentUser || !authUserId || !initialized) return;
-    let isFirst = true;
-    const unsub = onSnapshot(
-      doc(firestoreDb, 'app_config', 'settings'),
-      (snap) => {
-        if (isFirst) {
-          isFirst = false;
-          return;
-        }
-        if (snap.metadata.hasPendingWrites || snap.metadata.fromCache) return;
-        if (Date.now() - Math.max(lastBootstrapAtRef.current, getLastLocalSettingsWriteAt()) < 4000) return;
-        if (snap.exists()) {
-          const applied = applySettingsSnapshotToCache(snap.data() as Record<string, unknown>);
-          if (applied) {
-            setDb((prev) => (prev ? { ...prev, SETTINGS: applied.settings } : prev));
-            setStatusMeta({
-              schoolName: applied.settings.SCHOOL_NAME,
-              activeYear: applied.settings.ACTIVE_YEAR,
-            });
-            if (!applied.activeYearChanged) {
-              return;
-            }
-          }
-        }
-        void loadBootstrapData(true).catch(() => {});
-      },
-      (error) => {
-        setBootstrapError(formatErrorText(error));
-      }
-    );
-    return () => unsub();
-  }, [authUserId, initialized, loadBootstrapData]);
 
   useEffect(() => {
     if (!bootstrapError || !authUserId || !initialized) return;
@@ -277,10 +248,12 @@ export default function App() {
       await signOutGoogle();
     } finally {
       resetBootstrapCache();
+      setVerifiedGoogleAdminUid(null);
       setAuthUser(null);
       setUnauthorizedState(null);
       setUser(null);
       setDb(null);
+      setStudentSearch('');
       setActivePage('dashboard');
     }
   };
@@ -295,33 +268,83 @@ export default function App() {
     setActivePage(page);
   };
 
+  const handleManualRefresh = useCallback(async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      await resolveCurrentUserAccess(true);
+      await checkAppInitializedFromFirestore(true);
+      await loadBootstrapData(true);
+      if (consumeStaleQuotaFallbackNotice()) {
+        pushToast('info', 'Kuota harian Firestore tercapai; menampilkan data cache lokal terbaru.');
+      } else {
+        pushToast('success', 'Data berhasil disegarkan dari server Firestore.');
+      }
+    } catch (err) {
+      const msg = formatErrorText(err);
+      if (isFirestoreQuotaExceededError(err)) {
+        pushToast('error', 'Kuota baca harian Firestore habis; tetap menggunakan data cache lokal.');
+      } else {
+        pushToast('error', msg);
+      }
+    } finally {
+      setRefreshing(false);
+    }
+  }, [loadBootstrapData, pushToast, refreshing]);
+
   if (checking) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#f6f2e8]">
-        <div className="rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] px-8 py-6 text-center shadow-sm">
-          <p className="font-arabic text-2xl font-bold text-[#064e3b]" dir="rtl">
+      <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#F4F1EA] p-4">
+        <MosqueBackdrop />
+        <div className="relative z-10 rounded-xl border border-[#DED7C8] bg-white px-8 py-6 text-center shadow-sm">
+          <p className="font-arabic text-2xl font-bold text-[#0A5C43]" dir="rtl">
             نظام كشف الدرجات الإلكتروني
           </p>
-          <p className="mt-1 text-sm font-medium text-slate-600">Menghubungkan ke Cloud Firebase...</p>
+          <p className="mt-1 text-sm font-medium text-[#53625C]">Menghubungkan ke Cloud Firebase...</p>
         </div>
       </div>
     );
   }
 
-  if (!authUser) {
-    if (bootstrapError && isFirestoreQuotaExceededError(bootstrapError)) {
-      return (
-        <>
-          <div className="flex min-h-screen items-center justify-center bg-[#f6f2e8] p-4">
-            <div className="w-full max-w-md rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] px-8 py-6 text-center shadow-sm">
-              <p className="font-arabic text-xl font-bold text-[#064e3b]" dir="rtl">
-                نظام كشف الدرجات الإلكتروني
-              </p>
-              <p className="mt-2 text-sm font-bold text-rose-700">Kuota Harian Gratis Firestore Tercapai</p>
-              <p className="mt-1.5 break-words rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-                {bootstrapError}
-              </p>
-              <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-left text-xs leading-relaxed text-amber-900">
+  const handleRetryBootstrap = async () => {
+    if (!authUser) {
+      window.location.reload();
+      return;
+    }
+    setChecking(true);
+    setBootstrapError(null);
+    try {
+      const status = await checkAppInitializedFromFirestore(true);
+      setInitialized(status.initialized);
+      setStatusMeta({ schoolName: status.schoolName, activeYear: status.activeYear });
+      if (status.initialized) {
+        await loadBootstrapData(true);
+      }
+    } catch (err) {
+      setBootstrapError(formatErrorText(err));
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  if (bootstrapError && (!authUser || !initialized || !user || !db)) {
+    const isQuota = isFirestoreQuotaExceededError(bootstrapError);
+    return (
+      <>
+        <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#F4F1EA] p-4">
+          <MosqueBackdrop />
+          <div className="relative z-10 w-full max-w-md rounded-xl border border-[#DED7C8] bg-white px-8 py-6 text-center shadow-sm">
+            <p className="font-arabic text-xl font-bold text-[#0A5C43]" dir="rtl">
+              نظام كشف الدرجات الإلكتروني
+            </p>
+            <p className="mt-2 text-sm font-bold text-rose-700">
+              {isQuota ? 'Kuota Harian Gratis Firestore Tercapai' : 'Gagal memuat data dari Firebase'}
+            </p>
+            <p className="mt-1.5 break-words rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+              {bootstrapError}
+            </p>
+            {isQuota && (
+              <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-left text-xs leading-relaxed text-amber-900">
                 <p>
                   Kuota baca/tulis harian gratis Firestore (50.000 read units/hari pada paket Spark / Enterprise edition) telah habis dan akan direset otomatis keesokan harinya pada tengah malam waktu Pasifik (midnight Pacific).
                 </p>
@@ -344,29 +367,34 @@ export default function App() {
                   </a>
                 </p>
               </div>
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => window.location.reload()}
-                  className="rounded-xl bg-[#064e3b] px-4 py-2 text-xs font-semibold text-white hover:bg-[#053e2f]"
-                >
-                  Muat Ulang Data
-                </button>
+            )}
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => void handleRetryBootstrap()}
+                className="rounded-lg bg-[#0A5C43] px-4 py-2 text-xs font-semibold text-white hover:bg-[#074532]"
+              >
+                Muat Ulang Data
+              </button>
+              {authUser && (
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#d9ceb4] bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#DED7C8] bg-white px-4 py-2 text-xs font-semibold text-[#1B2421] hover:bg-[#FCFAF6]"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   <span>Keluar</span>
                 </button>
-              </div>
+              )}
             </div>
           </div>
-          <ToastContainer toasts={toasts} onDismiss={dismissToast} />
-        </>
-      );
-    }
+        </div>
+        <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+      </>
+    );
+  }
+
+  if (!authUser) {
     return (
       <>
         <LoginPage
@@ -381,23 +409,45 @@ export default function App() {
     );
   }
 
+  const fbEmailLower = String(auth.currentUser?.email || '').trim().toLowerCase();
+  const requiresGoogleAdmin2fa =
+    authUser.ROLE === 'ADMIN' &&
+    Boolean(auth.currentUser) &&
+    fbEmailLower !== ADMIN_AUTH_EMAIL &&
+    verifiedGoogleAdminUid !== auth.currentUser?.uid;
+
+  if (requiresGoogleAdmin2fa) {
+    return (
+      <>
+        <AdminTwoFactorGate
+          signedInEmail={authUser.EMAIL}
+          onVerified={() => setVerifiedGoogleAdminUid(auth.currentUser?.uid || null)}
+          onLogout={handleLogout}
+          onToast={pushToast}
+        />
+        <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+      </>
+    );
+  }
+
   if (!initialized) {
     if (authUser.ROLE !== 'ADMIN') {
       return (
         <>
-          <div className="flex min-h-screen items-center justify-center bg-[#f6f2e8] p-4">
-            <div className="w-full max-w-md rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] p-6 text-center shadow-xl">
-              <p className="font-arabic text-2xl font-bold text-[#064e3b]" dir="rtl">
+          <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#F4F1EA] p-4">
+            <MosqueBackdrop />
+            <div className="relative z-10 w-full max-w-md rounded-xl border border-[#DED7C8] bg-white p-6 text-center shadow-sm">
+              <p className="font-arabic text-2xl font-bold text-[#0A5C43]" dir="rtl">
                 نظام كشف الدرجات الإلكتروني
               </p>
-              <h2 className="mt-2 text-base font-bold text-slate-900">Sistem Menunggu Setup Awal Admin</h2>
-              <p className="mt-2 text-xs leading-relaxed text-slate-600">
+              <h2 className="mt-2 text-base font-bold text-[#1B2421]">Sistem Menunggu Setup Awal Admin</h2>
+              <p className="mt-2 text-xs leading-relaxed text-[#53625C]">
                 Database lembaga belum diinisialisasi. Silakan hubungi Administrator utama untuk menyelesaikan Setup Awal.
               </p>
               <button
                 type="button"
                 onClick={handleLogout}
-                className="mt-5 inline-flex items-center gap-2 rounded-xl border border-[#d9ceb4] bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                className="mt-5 inline-flex items-center gap-2 rounded-lg border border-[#DED7C8] bg-white px-4 py-2 text-xs font-semibold text-[#1B2421] hover:bg-[#FCFAF6]"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 <span>Keluar ({authUser.ROLE === 'PUBLIK' ? 'Akses Publik' : authUser.EMAIL})</span>
@@ -427,9 +477,10 @@ export default function App() {
   if (!user || !db) {
     return (
       <>
-        <div className="flex min-h-screen items-center justify-center bg-[#f6f2e8] p-4">
-          <div className="w-full max-w-md rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] px-8 py-6 text-center shadow-sm">
-            <p className="font-arabic text-xl font-bold text-[#064e3b]" dir="rtl">
+        <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#F4F1EA] p-4">
+          <MosqueBackdrop />
+          <div className="relative z-10 w-full max-w-md rounded-xl border border-[#DED7C8] bg-white px-8 py-6 text-center shadow-sm">
+            <p className="font-arabic text-xl font-bold text-[#0A5C43]" dir="rtl">
               نظام كشف الدرجات الإلكتروني
             </p>
             {bootstrapError ? (
@@ -443,7 +494,7 @@ export default function App() {
                   {bootstrapError}
                 </p>
                 {isFirestoreQuotaExceededError(bootstrapError) && (
-                  <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-left text-xs leading-relaxed text-amber-900">
+                  <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-left text-xs leading-relaxed text-amber-900">
                     <p>
                       Kuota baca/tulis harian gratis Firestore (50.000 read units/hari pada paket Spark / Enterprise edition) telah habis dan akan direset otomatis keesokan harinya pada tengah malam waktu Pasifik (midnight Pacific).
                     </p>
@@ -471,14 +522,14 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => void loadBootstrapData(true).catch(() => {})}
-                    className="rounded-xl bg-[#064e3b] px-4 py-2 text-xs font-semibold text-white hover:bg-[#053e2f]"
+                    className="rounded-lg bg-[#0A5C43] px-4 py-2 text-xs font-semibold text-white hover:bg-[#074532]"
                   >
                     Muat Ulang Data
                   </button>
                   <button
                     type="button"
                     onClick={handleLogout}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#d9ceb4] bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#DED7C8] bg-white px-4 py-2 text-xs font-semibold text-[#1B2421] hover:bg-[#FCFAF6]"
                   >
                     <LogOut className="h-3.5 w-3.5" />
                     <span>Keluar</span>
@@ -511,7 +562,18 @@ export default function App() {
             : activePage
         }
         onNavigate={handleNavigate}
+        onRefreshFromServer={() => void handleManualRefresh()}
+        refreshing={refreshing}
         onLogout={handleLogout}
+        headerSearch={
+          activePage === 'students'
+            ? {
+                value: studentSearch,
+                onChange: setStudentSearch,
+                placeholder: 'Cari nama / NIS / NISN / NIK...',
+              }
+            : undefined
+        }
       >
         {(activePage === 'dashboard' ||
           (user.ROLE === 'PUBLIK' && !['students', 'teachers'].includes(activePage))) && (
@@ -527,6 +589,8 @@ export default function App() {
             db={db}
             user={user}
             workingYear={effectiveYear}
+            searchValue={studentSearch}
+            onSearchChange={setStudentSearch}
             onRefresh={loadBootstrap}
             onToast={pushToast}
           />

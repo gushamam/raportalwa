@@ -5,33 +5,43 @@
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Outfit", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-arabic: "Amiri", "Traditional Arabic", serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-mono: "Space Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
 :root {
-  --app-bg: #f6f2e8;
-  --app-text: #0f172a;
-  --surface-card: #fdfaf3;
-  --surface-glass: rgba(255, 255, 255, 0.65);
-  --surface-elevated: #ffffff;
-  --surface-subtle: #f8f5ec;
-  --surface-input: #ffffff;
-  --border-primary: #e6dcc6;
-  --border-input: #d9ceb4;
-  --border-hover: rgba(6, 78, 59, 0.38);
-  --text-primary: #0f172a;
-  --text-secondary: #334155;
-  --text-muted: #475569;
-  --text-subtle: #64748b;
-  --text-accent: #064e3b;
-  --accent-primary: #064e3b;
-  --accent-secondary: #c89b2b;
-  --spotlight-color: rgba(6, 78, 59, 0.085);
-  --spotlight-border: rgba(212, 175, 55, 0.68);
-  --hover-shadow: 0 12px 30px -10px rgba(6, 78, 59, 0.16);
-  --scrollbar-track: #f0eadc;
-  --scrollbar-thumb: #c7ba9d;
-  --scrollbar-thumb-hover: #a59676;
+  --app-bg: #F4F1EA;
+  --app-text: #1B2421;
+  --surface-card: #FFFFFF;
+  --surface-glass: rgba(252, 250, 246, 0.96);
+  --surface-elevated: #FFFFFF;
+  --surface-subtle: #FCFAF6;
+  --surface-input: #FFFFFF;
+  --border-primary: #DED7C8;
+  --border-light: #ECE6DA;
+  --border-input: #DED7C8;
+  --border-hover: rgba(10, 92, 67, 0.42);
+  --text-primary: #1B2421;
+  --text-secondary: #2B3934;
+  --text-muted: #53625C;
+  --text-subtle: #66756F;
+  --text-accent: #0A5C43;
+  --accent-primary: #0A5C43;
+  --accent-hover: #074532;
+  --accent-secondary: #C28B1E;
+  --rail-bg: #063828;
+  --gold-bg: #FDF7E7;
+  --danger-color: #C53030;
+  --spotlight-color: rgba(10, 92, 67, 0.055);
+  --spotlight-border: rgba(194, 139, 30, 0.45);
+  --hover-shadow: 0 8px 24px -10px rgba(27, 36, 33, 0.08);
+  --scrollbar-track: #ECE6DA;
+  --scrollbar-thumb: #C4BBA8;
+  --scrollbar-thumb-hover: #9C927E;
+}
+
+::selection {
+  background: var(--accent-secondary);
+  color: #ffffff;
 }
 
 html[data-theme="emerald-lumina"] {
@@ -144,7 +154,7 @@ html[data-theme="midnight-astral"] h3 {
 }
 
 /* Emerald Lumina (Hijau Toska Canvas + High-Contrast Glassmorphism & Claymorphism Hybrid) */
-html[data-theme="emerald-lumina"] .min-h-screen.bg-\[\#f6f2e8\]:not(.print\:min-h-0) {
+html[data-theme="emerald-lumina"] .min-h-screen:is(.bg-\[\#f6f2e8\], .bg-\[\#f5f3ef\], .bg-\[\#F4F1EA\]):not(.print\:min-h-0) {
   background: radial-gradient(ellipse 72% 52% at 85% 8%, rgba(94, 234, 212, 0.32), transparent 62%),
     radial-gradient(ellipse 62% 50% at 14% 90%, rgba(212, 175, 55, 0.18), transparent 58%),
     linear-gradient(135deg, #0D9488 0%, #14B8A6 46%, #0F766E 100%) !important;
@@ -174,14 +184,14 @@ html[data-theme="emerald-lumina"] .rounded-2xl:not([data-paper-sheet]):not([data
   border-radius: 26px;
 }
 
-html[data-theme="emerald-lumina"] :is(.bg-\[\#fdfaf3\], .bg-\[\#fdfaf3\]\/95, .bg-white\/60, .bg-white\/65, .bg-white\/80, .bg-white\/85):not([data-paper-sheet]):not([data-paper-sheet] *) {
+html[data-theme="emerald-lumina"] :is(.bg-\[\#fdfaf3\], .bg-\[\#fdfaf3\]\/95, .bg-\[\#FCFAF6\], .bg-white\/60, .bg-white\/65, .bg-white\/80, .bg-white\/85, main .bg-white.rounded-2xl, main .bg-white.rounded-xl):not([data-paper-sheet]):not([data-paper-sheet] *) {
   background: linear-gradient(145deg, rgba(255, 255, 255, 0.96) 0%, rgba(244, 251, 249, 0.93) 100%) !important;
   backdrop-filter: blur(22px);
   border-color: rgba(255, 255, 255, 0.96) !important;
   box-shadow: var(--clay-shadow);
 }
 
-html[data-theme="emerald-lumina"] :is(.bg-\[\#f6f2e8\], .bg-\[\#f6f2e8\]\/90, .bg-\[\#f6f2e8\]\/80, .bg-\[\#f6f2e8\]\/60):not(.min-h-screen):not([data-paper-sheet]):not([data-paper-sheet] *) {
+html[data-theme="emerald-lumina"] :is(.bg-\[\#f6f2e8\], .bg-\[\#f6f2e8\]\/90, .bg-\[\#f6f2e8\]\/80, .bg-\[\#f6f2e8\]\/60, .bg-\[\#f5f3ef\], .bg-\[\#F4F1EA\], .bg-\[\#ECE6DA\], .bg-\[\#f8fafc\]):not(.min-h-screen):not([data-paper-sheet]):not([data-paper-sheet] *) {
   background-color: #eef7f5 !important;
 }
 
@@ -236,13 +246,13 @@ html[data-theme="emerald-lumina"] :is(input, textarea)::placeholder {
   opacity: 1;
 }
 
-html[data-theme="emerald-lumina"] :is(button.bg-blue-600, button.bg-purple-600, button.bg-\[\#064e3b\], button.bg-emerald-700, button.bg-red-600):not([data-paper-sheet]):not([data-paper-sheet] *) {
+html[data-theme="emerald-lumina"] :is(button.bg-blue-600, button.bg-purple-600, button.bg-\[\#064e3b\], button.bg-\[\#0f766e\], button.bg-\[\#0A5C43\], button.bg-emerald-700, button.bg-red-600):not([data-paper-sheet]):not([data-paper-sheet] *) {
   border-radius: 16px;
   box-shadow: 0 10px 22px -6px rgba(4, 47, 40, 0.34), inset 2px 3px 6px rgba(255, 255, 255, 0.38), inset -3px -4px 8px rgba(0, 0, 0, 0.24);
   transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 220ms ease, background-color 200ms ease;
 }
 
-html[data-theme="emerald-lumina"] :is(button.bg-blue-600, button.bg-purple-600, button.bg-\[\#064e3b\], button.bg-emerald-700, button.bg-red-600):not([data-paper-sheet]):not([data-paper-sheet] *):active {
+html[data-theme="emerald-lumina"] :is(button.bg-blue-600, button.bg-purple-600, button.bg-\[\#064e3b\], button.bg-\[\#0f766e\], button.bg-\[\#0A5C43\], button.bg-emerald-700, button.bg-red-600):not([data-paper-sheet]):not([data-paper-sheet] *):active {
   transform: scale(0.97);
 }
 
@@ -262,11 +272,11 @@ html[data-theme="emerald-lumina"] .theme-popover {
 }
 
 /* High-contrast readable labels & typography for Emerald Lumina (preserves printable A4 sheets, sticky dark headers & colored buttons) */
-html[data-theme="emerald-lumina"] label:not([data-paper-sheet] *):not(thead *):not([class*="bg-blue"]):not([class*="bg-purple"]):not([class*="bg-emerald"]):not([class*="bg-[#064e3b]"]):not([class*="text-white"]) {
+html[data-theme="emerald-lumina"] label:not([data-paper-sheet] *):not(thead *):not([class*="bg-blue"]):not([class*="bg-purple"]):not([class*="bg-emerald"]):not([class*="bg-[#064e3b]"]):not([class*="bg-[#0f766e]"]):not([class*="bg-[#0A5C43]"]):not([class*="text-white"]) {
   color: #052620 !important;
 }
 
-html[data-theme="emerald-lumina"] :is(.text-slate-900, .text-slate-800):not([data-paper-sheet]):not([data-paper-sheet] *):not(thead *) {
+html[data-theme="emerald-lumina"] :is(.text-slate-900, .text-slate-800, .text-\[\#1B2421\]):not([data-paper-sheet]):not([data-paper-sheet] *):not(thead *) {
   color: #041f1a !important;
 }
 
@@ -274,7 +284,7 @@ html[data-theme="emerald-lumina"] .text-slate-700:not([data-paper-sheet]):not([d
   color: #0b2d27 !important;
 }
 
-html[data-theme="emerald-lumina"] .text-slate-600:not([data-paper-sheet]):not([data-paper-sheet] *):not(thead *) {
+html[data-theme="emerald-lumina"] :is(.text-slate-600, .text-\[\#53625C\]):not([data-paper-sheet]):not([data-paper-sheet] *):not(thead *) {
   color: #133f37 !important;
 }
 
@@ -286,8 +296,24 @@ html[data-theme="emerald-lumina"] .text-slate-400:not([data-paper-sheet]):not([d
   color: #255c52 !important;
 }
 
-html[data-theme="emerald-lumina"] .text-\[\#064e3b\]:not([data-paper-sheet]):not([data-paper-sheet] *):not(thead *) {
+html[data-theme="emerald-lumina"] :is(.text-\[\#064e3b\], .text-\[\#0f766e\], .text-\[\#0A5C43\]):not([data-paper-sheet]):not([data-paper-sheet] *):not(thead *) {
   color: #054434 !important;
+}
+
+/* Variation 2 clean structural card & pill-tab polish for Classic theme */
+html[data-theme="classic"] .spotlight-card:not([data-paper-sheet]) {
+  background-color: #ffffff;
+  border-color: #DED7C8;
+  box-shadow: 0 1px 2px rgba(27, 36, 33, 0.03);
+}
+
+html[data-theme="classic"] .dynamic-tabs {
+  background-color: #ECE6DA;
+  border-color: #DED7C8;
+}
+
+html[data-theme="classic"] .dynamic-tab-pill {
+  background-color: #0A5C43;
 }
 
 /* Interactive Spotlight Card hover elevation & border glow (light/lumina full border; cyber/astral cursor-only border) */
@@ -315,7 +341,9 @@ html[data-theme="midnight-astral"] {
 :where(html[data-theme="emerald-cyber"], html[data-theme="midnight-astral"]) :where(
   button:not(.no-hud):not(.absolute):not(.fixed):not(.sticky):not([data-paper-sheet] *):not([role="switch"]):not(:disabled),
   .bg-\[\#fdfaf3\].rounded-2xl:not(.theme-popover):not(.absolute):not(.fixed):not(.sticky):not([data-paper-sheet]),
-  .bg-\[\#fdfaf3\].rounded-xl:not(.theme-popover):not(.absolute):not(.fixed):not(.sticky):not([data-paper-sheet])
+  .bg-\[\#fdfaf3\].rounded-xl:not(.theme-popover):not(.absolute):not(.fixed):not(.sticky):not([data-paper-sheet]),
+  main .bg-white.rounded-2xl:not(.theme-popover):not(.absolute):not(.fixed):not(.sticky):not([data-paper-sheet]),
+  main .bg-white.rounded-xl:not(.theme-popover):not(.absolute):not(.fixed):not(.sticky):not([data-paper-sheet])
 ) {
   position: relative;
 }
@@ -333,7 +361,9 @@ html[data-theme="midnight-astral"] {
 :where(html[data-theme="emerald-cyber"], html[data-theme="midnight-astral"]) :is(
   button:not(.no-hud):not(.absolute):not(.fixed):not(.sticky):not([data-paper-sheet] *):not([role="switch"]):not(:disabled),
   .bg-\[\#fdfaf3\].rounded-2xl:not(.theme-popover):not(.absolute):not(.fixed):not(.sticky):not([data-paper-sheet]),
-  .bg-\[\#fdfaf3\].rounded-xl:not(.theme-popover):not(.absolute):not(.fixed):not(.sticky):not([data-paper-sheet])
+  .bg-\[\#fdfaf3\].rounded-xl:not(.theme-popover):not(.absolute):not(.fixed):not(.sticky):not([data-paper-sheet]),
+  main .bg-white.rounded-2xl:not(.theme-popover):not(.absolute):not(.fixed):not(.sticky):not([data-paper-sheet]),
+  main .bg-white.rounded-xl:not(.theme-popover):not(.absolute):not(.fixed):not(.sticky):not([data-paper-sheet])
 )::before {
   content: "";
   pointer-events: none;
@@ -348,7 +378,9 @@ html[data-theme="midnight-astral"] {
 
 :where(html[data-theme="emerald-cyber"], html[data-theme="midnight-astral"]) :is(
   .bg-\[\#fdfaf3\].rounded-2xl:not(.theme-popover):not(.absolute):not(.fixed):not(.sticky):not([data-paper-sheet]),
-  .bg-\[\#fdfaf3\].rounded-xl:not(.theme-popover):not(.absolute):not(.fixed):not(.sticky):not([data-paper-sheet])
+  .bg-\[\#fdfaf3\].rounded-xl:not(.theme-popover):not(.absolute):not(.fixed):not(.sticky):not([data-paper-sheet]),
+  main .bg-white.rounded-2xl:not(.theme-popover):not(.absolute):not(.fixed):not(.sticky):not([data-paper-sheet]),
+  main .bg-white.rounded-xl:not(.theme-popover):not(.absolute):not(.fixed):not(.sticky):not([data-paper-sheet])
 )::before {
   background: radial-gradient(320px circle at var(--hud-x, 50%) var(--hud-y, 50%), var(--spotlight-color), transparent 68%);
 }
@@ -356,7 +388,9 @@ html[data-theme="midnight-astral"] {
 :where(html[data-theme="emerald-cyber"], html[data-theme="midnight-astral"]) :is(
   button:not(.no-hud):not(.absolute):not(.fixed):not(.sticky):not([data-paper-sheet] *):not([role="switch"]):not(:disabled),
   .bg-\[\#fdfaf3\].rounded-2xl:not(.theme-popover):not(.absolute):not(.fixed):not(.sticky):not([data-paper-sheet]),
-  .bg-\[\#fdfaf3\].rounded-xl:not(.theme-popover):not(.absolute):not(.fixed):not(.sticky):not([data-paper-sheet])
+  .bg-\[\#fdfaf3\].rounded-xl:not(.theme-popover):not(.absolute):not(.fixed):not(.sticky):not([data-paper-sheet]),
+  main .bg-white.rounded-2xl:not(.theme-popover):not(.absolute):not(.fixed):not(.sticky):not([data-paper-sheet]),
+  main .bg-white.rounded-xl:not(.theme-popover):not(.absolute):not(.fixed):not(.sticky):not([data-paper-sheet])
 )::after {
   content: "";
   pointer-events: none;
@@ -375,7 +409,9 @@ html[data-theme="midnight-astral"] {
 
 :where(html[data-theme="emerald-cyber"], html[data-theme="midnight-astral"]) :is(
   .bg-\[\#fdfaf3\].rounded-2xl:not(.theme-popover):not(.absolute):not(.fixed):not(.sticky):not([data-paper-sheet]),
-  .bg-\[\#fdfaf3\].rounded-xl:not(.theme-popover):not(.absolute):not(.fixed):not(.sticky):not([data-paper-sheet])
+  .bg-\[\#fdfaf3\].rounded-xl:not(.theme-popover):not(.absolute):not(.fixed):not(.sticky):not([data-paper-sheet]),
+  main .bg-white.rounded-2xl:not(.theme-popover):not(.absolute):not(.fixed):not(.sticky):not([data-paper-sheet]),
+  main .bg-white.rounded-xl:not(.theme-popover):not(.absolute):not(.fixed):not(.sticky):not([data-paper-sheet])
 )::after {
   background: radial-gradient(230px circle at var(--hud-x, 50%) var(--hud-y, 50%), var(--spotlight-border), transparent 62%);
 }
@@ -419,11 +455,11 @@ html[data-theme="midnight-astral"] .dynamic-tab-active-text {
 
 /* Dark theme glassmorphic & futuristic surface harmonization (strictly preserves printable A4 sheets) */
 @layer utilities {
-  html.dark :is(.bg-\[\#f6f2e8\], .bg-\[\#f6f2e8\]\/90, .bg-\[\#f6f2e8\]\/80, .bg-\[\#f6f2e8\]\/60):not([data-paper-sheet]):not([data-paper-sheet] *) {
+  html.dark :is(.bg-\[\#f6f2e8\], .bg-\[\#f6f2e8\]\/90, .bg-\[\#f6f2e8\]\/80, .bg-\[\#f6f2e8\]\/60, .bg-\[\#f5f3ef\], .bg-\[\#f5f3ef\]\/90, .bg-\[\#f5f3ef\]\/80, .bg-\[\#f5f3ef\]\/60, .bg-\[\#F4F1EA\], .bg-\[\#F4F1EA\]\/90):not([data-paper-sheet]):not([data-paper-sheet] *) {
     background-color: var(--app-bg) !important;
   }
 
-  html.dark :is(.bg-\[\#fdfaf3\], .bg-\[\#fdfaf3\]\/95, .bg-white\/50, .bg-white\/55, .bg-white\/60, .bg-white\/65, .bg-white\/70, .bg-white\/80, .bg-white\/85, .bg-white\/90, .bg-white\/95):not([data-paper-sheet]):not([data-paper-sheet] *) {
+  html.dark :is(.bg-\[\#fdfaf3\], .bg-\[\#fdfaf3\]\/95, .bg-\[\#FCFAF6\], .bg-white\/50, .bg-white\/55, .bg-white\/60, .bg-white\/65, .bg-white\/70, .bg-white\/80, .bg-white\/85, .bg-white\/90, .bg-white\/95):not([data-paper-sheet]):not([data-paper-sheet] *) {
     background-color: var(--surface-card) !important;
     backdrop-filter: blur(16px);
   }
@@ -451,15 +487,15 @@ html[data-theme="midnight-astral"] .dynamic-tab-active-text {
 
   .search-dropdown-item {
     background-color: transparent;
-    border-color: #f1f5f9;
+    border-color: #ECE6DA;
   }
 
   .search-dropdown-item:hover {
-    background-color: #f6f2e8;
+    background-color: #FCFAF6;
   }
 
   .search-dropdown-item[data-selected="true"] {
-    background-color: rgba(16, 185, 129, 0.12);
+    background-color: rgba(10, 92, 67, 0.10);
   }
 
   html[data-theme="emerald-lumina"] .search-dropdown-item:hover {
@@ -486,23 +522,23 @@ html[data-theme="midnight-astral"] .dynamic-tab-active-text {
     background-color: rgba(245, 158, 11, 0.30);
   }
 
-  html.dark :is(.bg-\[\#f8f5ec\], .bg-slate-50, .bg-slate-100, .bg-slate-200, .bg-slate-200\/70):not([data-paper-sheet]):not([data-paper-sheet] *) {
+  html.dark :is(.bg-\[\#f8f5ec\], .bg-\[\#f8fafc\], .bg-\[\#f1f5f9\], .bg-\[\#FCFAF6\], .bg-\[\#ECE6DA\], .bg-\[\#E8F3EE\], .bg-\[\#FDF7E7\], .bg-slate-50, .bg-slate-100, .bg-slate-200, .bg-slate-200\/70):not([data-paper-sheet]):not([data-paper-sheet] *) {
     background-color: var(--surface-subtle) !important;
   }
 
-  html.dark :is(.hover\:bg-slate-50, .hover\:bg-slate-100, .hover\:bg-slate-200\/60, .hover\:bg-\[\#f6f2e8\], .hover\:bg-\[\#fdfaf3\], .hover\:bg-white, .hover\:bg-white\/50, .hover\:bg-white\/70):not([data-paper-sheet]):not([data-paper-sheet] *):hover {
+  html.dark :is(.hover\:bg-slate-50, .hover\:bg-slate-100, .hover\:bg-slate-200\/60, .hover\:bg-\[\#f6f2e8\], .hover\:bg-\[\#f5f3ef\], .hover\:bg-\[\#F4F1EA\], .hover\:bg-\[\#FCFAF6\], .hover\:bg-\[\#ECE6DA\], .hover\:bg-\[\#f8fafc\], .hover\:bg-\[\#fdfaf3\], .hover\:bg-white, .hover\:bg-white\/50, .hover\:bg-white\/70):not([data-paper-sheet]):not([data-paper-sheet] *):hover {
     background-color: rgba(255, 255, 255, 0.08) !important;
   }
 
-  html.dark :is(.border-\[\#e6dcc6\], .border-\[\#e6dcc6\]\/80, .border-\[\#e6dcc6\]\/70, .border-\[\#d9ceb4\], .border-slate-200, .border-slate-300):not([data-paper-sheet]):not([data-paper-sheet] *) {
+  html.dark :is(.border-\[\#e6dcc6\], .border-\[\#e6dcc6\]\/80, .border-\[\#e6dcc6\]\/70, .border-\[\#d9ceb4\], .border-\[\#DED7C8\], .border-\[\#ECE6DA\], .border-\[\#e2e8f0\], .border-\[\#e2e8f0\]\/80, .border-\[\#cbd5e1\], .border-slate-200, .border-slate-300):not([data-paper-sheet]):not([data-paper-sheet] *) {
     border-color: var(--border-primary) !important;
   }
 
-  html.dark :is(.divide-\[\#e6dcc6\], .divide-\[\#e6dcc6\]\/70):not([data-paper-sheet]):not([data-paper-sheet] *) > :not(:last-child) {
+  html.dark :is(.divide-\[\#e6dcc6\], .divide-\[\#e6dcc6\]\/70, .divide-\[\#DED7C8\], .divide-\[\#ECE6DA\], .divide-\[\#e2e8f0\], .divide-\[\#e2e8f0\]\/70):not([data-paper-sheet]):not([data-paper-sheet] *) > :not(:last-child) {
     border-color: var(--border-primary) !important;
   }
 
-  html.dark :is(.text-slate-900, .text-slate-800):not([data-paper-sheet]):not([data-paper-sheet] *) {
+  html.dark :is(.text-slate-900, .text-slate-800, .text-\[\#1B2421\]):not([data-paper-sheet]):not([data-paper-sheet] *) {
     color: var(--text-primary) !important;
   }
 
@@ -510,7 +546,7 @@ html[data-theme="midnight-astral"] .dynamic-tab-active-text {
     color: var(--text-secondary) !important;
   }
 
-  html.dark .text-slate-600:not([data-paper-sheet]):not([data-paper-sheet] *) {
+  html.dark :is(.text-slate-600, .text-\[\#53625C\]):not([data-paper-sheet]):not([data-paper-sheet] *) {
     color: var(--text-muted) !important;
   }
 
@@ -522,7 +558,7 @@ html[data-theme="midnight-astral"] .dynamic-tab-active-text {
     color: var(--text-subtle) !important;
   }
 
-  html.dark .text-\[\#064e3b\]:not([data-paper-sheet]):not([data-paper-sheet] *) {
+  html.dark :is(.text-\[\#064e3b\], .text-\[\#0f766e\], .text-\[\#0A5C43\]):not([data-paper-sheet]):not([data-paper-sheet] *):not(aside *) {
     color: var(--text-accent) !important;
   }
 
@@ -774,8 +810,9 @@ html[data-theme="emerald-cyber"] thead.sticky tr {
 }
 
 /* ============================================================================
-   Global Screen Typography Scale (Readable Hierarchy & Spacing)
-   Strictly scoped to @media screen and excluded from A4 print/preview sheets.
+   Global Screen Typography Scale (all themes)
+   Scoped to @media screen and strictly excluded from A4 print/preview sheets
+   ([data-paper-sheet], .print-only) and Leaflet map tooltips.
    ============================================================================ */
 @media screen {
   html {
@@ -783,154 +820,138 @@ html[data-theme="emerald-cyber"] thead.sticky tr {
   }
 
   body {
-    font-size: 16px;
-    line-height: 1.55;
+    font-size: 15px;
+    line-height: 1.5;
   }
 
-  /* Small info / captions / badges: minimum 14px */
-  :where(
-    .text-\[8\.5px\],
+  /* Judul halaman: 24–26px */
+  h1:not([data-paper-sheet]):not([data-paper-sheet] *):not(.print-only):not(.print-only *):not(.leaflet-container *):not(.text-3xl):not(.text-4xl):not(.text-5xl):not(.text-6xl) {
+    font-size: 25px;
+    line-height: 1.25;
+  }
+
+  /* Judul bagian: 18–20px */
+  h2:not([data-paper-sheet]):not([data-paper-sheet] *):not(.print-only):not(.print-only *):not(.leaflet-container *):not(.text-2xl):not(.text-3xl):not(.text-4xl):not(.text-5xl) {
+    font-size: 19px;
+    line-height: 1.3;
+  }
+
+  /* Subjudul: 16–18px */
+  h3:not([data-paper-sheet]):not([data-paper-sheet] *):not(.print-only):not(.print-only *):not(.leaflet-container *):not(.text-xl):not(.text-2xl):not(.text-3xl) {
+    font-size: 17px;
+    line-height: 1.35;
+  }
+
+  h4:not([data-paper-sheet]):not([data-paper-sheet] *):not(.print-only):not(.print-only *):not(.leaflet-container *):not(.text-lg):not(.text-xl):not(.text-2xl) {
+    font-size: 16px;
+    line-height: 1.35;
+  }
+
+  /* Teks isi dan paragraf: 14–16px (kecuali angka KPI besar, Arab display, dan caption kecil) */
+  p:not([data-paper-sheet]):not([data-paper-sheet] *):not(.print-only):not(.print-only *):not(.leaflet-container *):not(.font-arabic):not(.text-xs):not(.text-\[10px\]):not(.text-\[10\.5px\]):not(.text-\[11px\]):not(.text-\[11\.5px\]):not(.text-lg):not(.text-xl):not(.text-2xl):not(.text-3xl):not(.text-4xl):not(.text-5xl) {
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
+  /* Informasi kecil dan keterangan: minimal 12px */
+  :is(
+    .text-\[8px\],
     .text-\[9px\],
     .text-\[9\.5px\],
     .text-\[10px\],
     .text-\[10\.5px\],
     .text-\[11px\],
-    .text-\[11\.5px\],
-    .text-\[12px\],
-    .text-\[12\.5px\],
-    .text-xs
-  ):where(:not([data-paper-sheet]):not([data-paper-sheet] *):not(.print-only):not(.print-only *):not(svg *)) {
+    .text-\[11\.5px\]
+  ):not([data-paper-sheet]):not([data-paper-sheet] *):not(.print-only):not(.print-only *):not(.leaflet-container *) {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  small:not([data-paper-sheet]):not([data-paper-sheet] *):not(.print-only):not(.print-only *):not(.leaflet-container *),
+  .text-xs:not([data-paper-sheet]):not([data-paper-sheet] *):not(.print-only):not(.print-only *):not(.leaflet-container *) {
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
+
+  .text-sm:not([data-paper-sheet]):not([data-paper-sheet] *):not(.print-only):not(.print-only *):not(.leaflet-container *) {
+    font-size: 14.5px;
+    line-height: 1.5;
+  }
+
+  .text-base:not([data-paper-sheet]):not([data-paper-sheet] *):not(.print-only):not(.print-only *):not(.leaflet-container *) {
+    font-size: 15.5px;
+    line-height: 1.5;
+  }
+
+  /* Menu sidebar & menu navigasi: 14–16px */
+  aside nav :is(button, a, span):not([data-paper-sheet] *):not(.print-only *),
+  header nav :is(button, a, span):not([data-paper-sheet] *):not(.print-only *),
+  .dynamic-tab-pill:not([data-paper-sheet] *):not(.print-only *) {
+    font-size: 15px;
+    line-height: 1.35;
+  }
+
+  aside nav p:not([data-paper-sheet] *):not(.print-only *) {
+    font-size: 12px;
+    line-height: 1.35;
+  }
+
+  /* Label form: 15px */
+  label:not([data-paper-sheet]):not([data-paper-sheet] *):not(.print-only):not(.print-only *):not(.leaflet-container *) {
+    font-size: 15px;
+    line-height: 1.4;
+  }
+
+  /* Input dan dropdown: 14–16px */
+  :is(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="range"]),
+    select,
+    textarea,
+    option
+  ):not([data-paper-sheet]):not([data-paper-sheet] *):not(.print-only):not(.print-only *):not(.leaflet-container *) {
+    font-size: 15px;
+    line-height: 1.4;
+  }
+
+  /* Prevent fixed h-6/h-7 inputs/selects from clipping 15px text vertically */
+  :is(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="range"]):not([type="file"]),
+    select
+  ):is(.h-6, .h-7, .h-8):not([data-paper-sheet]):not([data-paper-sheet] *):not(.print-only):not(.print-only *) {
+    height: auto;
+    min-height: 2.25rem;
+    padding-top: 0.25rem;
+    padding-bottom: 0.25rem;
+  }
+
+  /* Tombol: 14–16px */
+  button:not([data-paper-sheet]):not([data-paper-sheet] *):not(.print-only):not(.print-only *):not(.leaflet-container *) {
+    font-size: 14.5px;
+    line-height: 1.35;
+  }
+
+  button:not([data-paper-sheet]):not([data-paper-sheet] *):not(.print-only):not(.print-only *):not(.w-6):not(.w-7):not(.w-8):is(.h-6, .h-7, .h-8) {
+    height: auto;
+    min-height: 2rem;
+    padding-top: 0.25rem;
+    padding-bottom: 0.25rem;
+  }
+
+  /* Header tabel: 14–16px */
+  table:not([data-paper-sheet]):not([data-paper-sheet] *):not(.print-only):not(.print-only *) thead th,
+  table:not([data-paper-sheet]):not([data-paper-sheet] *):not(.print-only):not(.print-only *) thead th :is(button, span) {
+    font-size: 14.5px;
+    line-height: 1.35;
+  }
+
+  /* Isi tabel: 13–15px */
+  table:not([data-paper-sheet]):not([data-paper-sheet] *):not(.print-only):not(.print-only *) tbody td {
     font-size: 14px;
     line-height: 1.45;
   }
 
-  /* Body & paragraph text: 16px */
-  :where(
-    .text-\[13px\],
-    .text-\[13\.5px\],
-    .text-sm,
-    .text-\[14\.5px\],
-    .text-base
-  ):where(:not([data-paper-sheet]):not([data-paper-sheet] *):not(.print-only):not(.print-only *):not(svg *)) {
-    font-size: 16px;
-    line-height: 1.55;
-  }
-
-  /* Subtitles: 18-20px (19px) */
-  :where(.text-lg):where(:not([data-paper-sheet]):not([data-paper-sheet] *):not(.print-only):not(.print-only *):not(svg *)) {
-    font-size: 19px;
-    line-height: 1.35;
-  }
-
-  /* Section titles: 20-22px (21px) */
-  :where(.text-xl):where(:not([data-paper-sheet]):not([data-paper-sheet] *):not(.print-only):not(.print-only *):not(svg *)) {
-    font-size: 21px;
-    line-height: 1.3;
-  }
-
-  /* Page / hero titles: 24-28px (25px) */
-  :where(.text-2xl):where(:not([data-paper-sheet]):not([data-paper-sheet] *):not(.print-only):not(.print-only *):not(svg *)) {
-    font-size: 25px;
-    line-height: 1.25;
-  }
-
-  /* Large KPI / display figures */
-  :where(.text-3xl):where(:not([data-paper-sheet]):not([data-paper-sheet] *):not(.print-only):not(.print-only *):not(svg *)) {
-    font-size: 34px;
-    line-height: 1.15;
-  }
-
-  /* Semantic heading hierarchy */
-  h1:not([data-paper-sheet]):not([data-paper-sheet] *):not(.print-only):not(.print-only *):not(svg *) {
-    font-size: 25px;
-    line-height: 1.25;
-  }
-
-  header h1:not([data-paper-sheet]):not([data-paper-sheet] *):not(.print-only):not(.print-only *) {
-    font-size: 24px;
-    line-height: 1.25;
-  }
-
-  @media (min-width: 768px) {
-    header h1:not([data-paper-sheet]):not([data-paper-sheet] *):not(.print-only):not(.print-only *) {
-      font-size: 26px;
-    }
-  }
-
-  main h2:not([data-paper-sheet]):not([data-paper-sheet] *):not(.print-only):not(.print-only *):not(svg *),
-  [role="dialog"] h2:not([data-paper-sheet]):not([data-paper-sheet] *) {
-    font-size: 21px;
-    line-height: 1.35;
-  }
-
-  main h3:not([data-paper-sheet]):not([data-paper-sheet] *):not(.print-only):not(.print-only *):not(svg *),
-  [role="dialog"] h3:not([data-paper-sheet]):not([data-paper-sheet] *) {
-    font-size: 19px;
-    line-height: 1.35;
-  }
-
-  main h4:not([data-paper-sheet]):not([data-paper-sheet] *):not(.print-only):not(.print-only *):not(svg *),
-  [role="dialog"] h4:not([data-paper-sheet]):not([data-paper-sheet] *) {
-    font-size: 16px;
-    line-height: 1.45;
-  }
-
-  /* Form labels: 16px */
-  label:not([data-paper-sheet]):not([data-paper-sheet] *):not(.print-only):not(.print-only *) {
-    font-size: 16px;
-    line-height: 1.45;
-  }
-
-  /* Form inputs & dropdowns: 16px */
-  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]):not([data-paper-sheet]):not([data-paper-sheet] *):not(.print-only):not(.print-only *),
-  select:not([data-paper-sheet]):not([data-paper-sheet] *):not(.print-only):not(.print-only *),
-  textarea:not([data-paper-sheet]):not([data-paper-sheet] *):not(.print-only):not(.print-only *) {
-    font-size: 16px;
-    line-height: 1.45;
-    min-height: 40px;
-  }
-
-  /* Buttons, sidebar menu & navigation tabs: 16px */
-  button:not([role="switch"]):not([data-paper-sheet]):not([data-paper-sheet] *):not(.print-only):not(.print-only *),
-  aside nav button,
-  .dynamic-tabs button {
-    font-size: 16px;
-    line-height: 1.35;
-  }
-
-  /* Table headers (16px) & cells (15.5px) with breathable row padding */
-  table:not([data-paper-sheet]):not([data-paper-sheet] *):not(.print-only):not(.print-only *) thead th {
-    font-size: 16px;
-    line-height: 1.35;
-    padding-top: 12px;
-    padding-bottom: 12px;
-  }
-
-  table:not([data-paper-sheet]):not([data-paper-sheet] *):not(.print-only):not(.print-only *) tbody td,
-  table:not([data-paper-sheet]):not([data-paper-sheet] *):not(.print-only):not(.print-only *) tfoot td {
-    font-size: 15.5px;
-    line-height: 1.45;
-    padding-top: 10px;
-    padding-bottom: 10px;
-  }
-
-  table[data-compact="true"]:not([data-paper-sheet]):not(.print-only) thead th {
-    font-size: 15px;
-    padding-top: 8px;
-    padding-bottom: 8px;
-  }
-
-  table[data-compact="true"]:not([data-paper-sheet]):not(.print-only) tbody td,
-  table[data-compact="true"]:not([data-paper-sheet]):not(.print-only) tfoot td {
-    font-size: 15px;
-    line-height: 1.35;
-    padding-top: 6px;
-    padding-bottom: 6px;
-  }
-
-  table:not([data-paper-sheet]):not([data-paper-sheet] *):not(.print-only):not(.print-only *) tbody td input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]),
-  table:not([data-paper-sheet]):not([data-paper-sheet] *):not(.print-only):not(.print-only *) tbody td select {
-    min-height: 36px;
+  table:not([data-paper-sheet]):not([data-paper-sheet] *):not(.print-only):not(.print-only *) tbody td :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, button) {
+    font-size: 14px;
   }
 
   /* Keep Arabic script readable without clipping diacritics */

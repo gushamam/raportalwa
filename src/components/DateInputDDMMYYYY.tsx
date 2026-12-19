@@ -227,7 +227,7 @@ export const DateInputDDMMYYYY: React.FC<DateInputDDMMYYYYProps> = ({
         placeholder={placeholder}
         onChange={(e) => handleTextChange(e.target.value)}
         onBlur={handleBlur}
-        className={`w-full rounded-lg border border-[#d9ceb4] bg-white pl-3 pr-9 font-mono text-slate-900 placeholder:text-slate-400 focus:border-[#064e3b] focus:outline-none disabled:bg-slate-100 ${
+        className={`w-full rounded-lg border border-[#DED7C8] bg-white pl-3 pr-9 font-mono text-[#1B2421] placeholder:text-[#53625C]/60 focus:border-[#0A5C43] focus:outline-none disabled:bg-[#F4F1EA] ${
           inputClassName || 'py-2 text-sm'
         }`}
       />
@@ -235,7 +235,7 @@ export const DateInputDDMMYYYY: React.FC<DateInputDDMMYYYYProps> = ({
         type="button"
         disabled={disabled}
         onClick={() => setOpen((v) => !v)}
-        className="absolute right-2 rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-[#064e3b] disabled:opacity-50"
+        className="absolute right-2 rounded p-1 text-[#53625C] hover:bg-[#ECE6DA] hover:text-[#0A5C43] disabled:opacity-50"
         title="Pilih tanggal dari kalender"
         aria-label="Pilih tanggal dari kalender"
       >
@@ -248,13 +248,13 @@ export const DateInputDDMMYYYY: React.FC<DateInputDDMMYYYYProps> = ({
           <div
             ref={popoverRef}
             style={{ top: popoverPos.top, left: popoverPos.left, width: 340 }}
-            className="no-print fixed z-[120] rounded-xl border border-[#d9ceb4] bg-[#fdfaf3] p-3.5 shadow-2xl"
+            className="no-print fixed z-[120] rounded-xl border border-[#DED7C8] bg-white p-3.5 shadow-xl"
           >
             <div className="mb-2.5 flex items-center justify-between gap-1.5">
               <button
                 type="button"
                 onClick={prevMonth}
-                className="rounded-lg border border-[#e6dcc6] bg-white p-1.5 text-slate-700 hover:bg-[#f6f2e8]"
+                className="rounded-lg border border-[#DED7C8] bg-[#FCFAF6] p-1.5 text-[#1B2421] hover:bg-[#ECE6DA]"
                 aria-label="Bulan sebelumnya"
               >
                 <ChevronLeft className="h-4 w-4" />
@@ -264,7 +264,7 @@ export const DateInputDDMMYYYY: React.FC<DateInputDDMMYYYYProps> = ({
                 <select
                   value={viewMonth}
                   onChange={(e) => setViewMonth(Number(e.target.value))}
-                  className="w-full rounded-lg border border-[#d9ceb4] bg-white px-1.5 py-1 text-xs font-semibold text-slate-900"
+                  className="w-full rounded-lg border border-[#DED7C8] bg-white px-1.5 py-1 text-xs font-semibold text-[#1B2421]"
                 >
                   {MONTH_NAMES.map((name, idx) => (
                     <option key={name} value={idx}>
@@ -275,7 +275,7 @@ export const DateInputDDMMYYYY: React.FC<DateInputDDMMYYYYProps> = ({
                 <select
                   value={viewYear}
                   onChange={(e) => setViewYear(Number(e.target.value))}
-                  className="w-24 rounded-lg border border-[#d9ceb4] bg-white px-2 py-1 font-mono text-xs font-semibold text-slate-900"
+                  className="w-24 rounded-lg border border-[#DED7C8] bg-white px-2 py-1 font-mono text-xs font-semibold text-[#1B2421]"
                 >
                   {years.map((yr) => (
                     <option key={yr} value={yr}>
@@ -288,7 +288,7 @@ export const DateInputDDMMYYYY: React.FC<DateInputDDMMYYYYProps> = ({
               <button
                 type="button"
                 onClick={nextMonth}
-                className="rounded-lg border border-[#e6dcc6] bg-white p-1.5 text-slate-700 hover:bg-[#f6f2e8]"
+                className="rounded-lg border border-[#DED7C8] bg-[#FCFAF6] p-1.5 text-[#1B2421] hover:bg-[#ECE6DA]"
                 aria-label="Bulan berikutnya"
               >
                 <ChevronRight className="h-4 w-4" />
@@ -318,10 +318,10 @@ export const DateInputDDMMYYYY: React.FC<DateInputDDMMYYYYProps> = ({
                     onClick={() => selectDay(day)}
                     className={`h-9 rounded-lg font-mono text-xs transition-colors ${
                       isSelected
-                        ? 'bg-[#064e3b] font-bold text-white'
+                        ? 'bg-[#0A5C43] font-bold text-white'
                         : isToday
-                        ? 'border border-[#d4af37] bg-amber-50 font-semibold text-[#064e3b] hover:bg-[#064e3b]/10'
-                        : 'text-slate-800 hover:bg-[#e6dcc6]/60'
+                        ? 'border border-[#0A5C43]/50 bg-[#E8F3EE] font-semibold text-[#0A5C43] hover:bg-[#E8F3EE]/80'
+                        : 'text-[#1B2421] hover:bg-[#ECE6DA]'
                     }`}
                   >
                     {day}
@@ -330,7 +330,7 @@ export const DateInputDDMMYYYY: React.FC<DateInputDDMMYYYYProps> = ({
               })}
             </div>
 
-            <div className="mt-2.5 flex items-center justify-between border-t border-[#e6dcc6] pt-2 text-xs">
+            <div className="mt-2.5 flex items-center justify-between border-t border-[#ECE6DA] pt-2 text-xs">
               <button
                 type="button"
                 onClick={() => {
@@ -338,7 +338,7 @@ export const DateInputDDMMYYYY: React.FC<DateInputDDMMYYYYProps> = ({
                   setText(formatDateDDMMYYYY(today.iso));
                   setOpen(false);
                 }}
-                className="font-semibold text-[#064e3b] hover:underline"
+                className="font-semibold text-[#0A5C43] hover:underline"
               >
                 Hari Ini
               </button>

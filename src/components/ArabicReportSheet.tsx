@@ -19,6 +19,7 @@ import {
   convertGradeCategoriesForScale,
   convertScore,
   formatScoreNumber,
+  getConversionConfigForSubjectGroup,
 } from '../utils/score';
 import { resolveStudentsForYear } from '../utils/students';
 
@@ -64,7 +65,7 @@ export const ArabicReportSheet: React.FC<ArabicReportSheetProps> = ({
   const isFemale = student.GENDER === 'P';
   const roundingMode = db.SETTINGS.SCORE_ROUNDING || 'DECIMAL';
   const scoreRoundingMode = converted ? ('ROUND' as const) : roundingMode;
-  const convertedConfig = { ...db.SETTINGS, SCORE_ROUNDING: 'ROUND' as const };
+  const subjectById = new Map(db.SUBJECTS.map((s) => [s.SUBJECT_ID, s]));
 
   const scoreMap = new Map(
     db.SCORES.filter(
@@ -118,8 +119,12 @@ export const ArabicReportSheet: React.FC<ArabicReportSheetProps> = ({
         ? activeClassStudentIds.has(sc.STUDENT_ID)
         : sc.CLASS_ID === schoolClass.CLASS_ID;
     if (!belongsToClass) return;
+    const sub = subjectById.get(sc.SUBJECT_ID);
     const scoreVal = converted
-      ? convertScore(sc.FINAL_SCORE, convertedConfig)
+      ? convertScore(
+          sc.FINAL_SCORE,
+          getConversionConfigForSubjectGroup(db.SETTINGS, sub?.GROUP_NAME, 'ROUND')
+        )
       : sc.FINAL_SCORE;
     const prev = classSubjectStats.get(sc.SUBJECT_ID) || { sum: 0, count: 0 };
     classSubjectStats.set(sc.SUBJECT_ID, {
@@ -172,7 +177,12 @@ export const ArabicReportSheet: React.FC<ArabicReportSheetProps> = ({
     .map((sub) => {
       const fin = scoreMap.get(sub.SUBJECT_ID)?.FINAL_SCORE ?? null;
       if (fin === null) return null;
-      return converted ? convertScore(fin, convertedConfig) : fin;
+      return converted
+        ? convertScore(
+            fin,
+            getConversionConfigForSubjectGroup(db.SETTINGS, sub.GROUP_NAME, 'ROUND')
+          )
+        : fin;
     })
     .filter((v): v is number => v !== null);
   const computedTotal = applyScoreRounding(
@@ -188,7 +198,13 @@ export const ArabicReportSheet: React.FC<ArabicReportSheetProps> = ({
   const averageScore = converted ? computedAvg : (recap?.AVERAGE_SCORE ?? computedAvg);
   const rank = recap?.RANK ?? 0;
 
-  const targetMax = Number(db.SETTINGS.CONVERSION_TARGET_MAX ?? 95);
+  const subjectTargetMaxes = subjects.map(
+    (s) => getConversionConfigForSubjectGroup(db.SETTINGS, s.GROUP_NAME).CONVERSION_TARGET_MAX
+  );
+  const targetMax =
+    subjectTargetMaxes.length > 0
+      ? Math.max(...subjectTargetMaxes)
+      : Number(db.SETTINGS.CONVERSION_TARGET_MAX ?? 95);
   const gradeCatsMax = Math.max(
     0,
     ...(db.SETTINGS.GRADE_CATEGORIES || []).map((c) => Number(c.max) || 0)
@@ -236,11 +252,19 @@ export const ArabicReportSheet: React.FC<ArabicReportSheetProps> = ({
       style={{ fontSize: isDense ? '14px' : '15px', lineHeight: isDense ? 1.3 : 1.38 }}
     >
       <div className="space-y-2">
-        {/* Title ONLY — No school letterhead */}
-        <div className="border-b-2 border-black pb-1.5 text-center">
-          <h1 className="text-[24px] font-bold tracking-normal text-black">
+        {/* Title left-aligned, institution name right-aligned in small font */}
+        <div
+          dir="ltr"
+          className="flex items-center justify-between gap-4 border-b-2 border-black pb-1.5"
+        >
+          <h1 dir="rtl" className="text-left text-[24px] font-bold tracking-normal text-black">
             {isFemale ? 'كشف درجات الطالبة' : 'كشف درجات الطالب'}
           </h1>
+          {db.SETTINGS.INSTITUTION_NAME?.trim() && (
+            <div className="whitespace-pre-line text-right font-sans text-[9.5px] font-bold uppercase leading-tight text-black">
+              {db.SETTINGS.INSTITUTION_NAME.trim()}
+            </div>
+          )}
         </div>
 
         {/* 2-Column Student Identity Header */}
@@ -375,7 +399,10 @@ export const ArabicReportSheet: React.FC<ArabicReportSheetProps> = ({
                     const rawFin = sc?.FINAL_SCORE ?? null;
                     const fin =
                       rawFin !== null && converted
-                        ? convertScore(rawFin, convertedConfig)
+                        ? convertScore(
+                            rawFin,
+                            getConversionConfigForSubjectGroup(db.SETTINGS, sub.GROUP_NAME, 'ROUND')
+                          )
                         : rawFin;
                     const classAvg = classAverageBySubject.get(sub.SUBJECT_ID);
                     return (

@@ -194,12 +194,12 @@ export const ExtracurricularNotesPage: React.FC<ExtracurricularNotesPageProps> =
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#DED7C8] bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.02)]">
         <div className="flex flex-wrap items-center gap-3">
           <select
             value={classId}
             onChange={(e) => setClassId(e.target.value)}
-            className="rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900"
+            className="rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
           >
             {classesInYear.map((c) => (
               <option key={c.CLASS_ID} value={c.CLASS_ID}>
@@ -211,7 +211,7 @@ export const ExtracurricularNotesPage: React.FC<ExtracurricularNotesPageProps> =
           <select
             value={semester}
             onChange={(e) => setSemester(Number(e.target.value) as 1 | 2)}
-            className="rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900"
+            className="rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
           >
             <option value={1}>Semester 1</option>
             <option value={2}>Semester 2</option>
@@ -223,7 +223,7 @@ export const ExtracurricularNotesPage: React.FC<ExtracurricularNotesPageProps> =
             type="button"
             disabled={editableClassStudents.length === 0}
             onClick={openAdd}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-purple-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-purple-700 disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0A5C43] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#074532] disabled:opacity-60"
           >
             <Plus className="h-4 w-4" />
             <span>Tambah Ekstrakurikuler</span>
@@ -232,16 +232,16 @@ export const ExtracurricularNotesPage: React.FC<ExtracurricularNotesPageProps> =
       </div>
 
       {/* Extracurricular List */}
-      <div className="overflow-hidden rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3]">
-        <div className="border-b border-[#e6dcc6] px-5 py-3.5">
-          <h2 className="text-sm font-bold text-slate-900">
+      <div className="overflow-hidden rounded-xl border border-[#DED7C8] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.02)]">
+        <div className="border-b border-[#ECE6DA] px-5 py-3.5">
+          <h2 className="text-sm font-bold text-[#1B2421]">
             Kegiatan Ekstrakurikuler Siswa (Kosong = Tabel Ekstra Tidak Dicetak di Rapor)
           </h2>
         </div>
         <div className="max-h-[65vh] overflow-auto">
           <table className="w-full text-left text-sm">
-            <thead className="sticky top-0 z-20 bg-[#064e3b] text-white">
-              <tr className="border-b border-[#042f24] bg-[#064e3b] text-xs font-semibold text-white">
+            <thead className="sticky top-0 z-20 bg-[#063828] text-white">
+              <tr className="border-b border-[#042419] bg-[#063828] text-xs font-semibold text-white">
                 <SortableTh
                   label="Nama Siswa"
                   sortKey="studentName"
@@ -274,10 +274,10 @@ export const ExtracurricularNotesPage: React.FC<ExtracurricularNotesPageProps> =
                 {canEditExtra && <th className="px-4 py-3 text-right">Aksi</th>}
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#e6dcc6]/70">
+            <tbody className="divide-y divide-[#ECE6DA]">
               {filteredExtras.length === 0 ? (
                 <tr>
-                  <td colSpan={canEditExtra ? 5 : 4} className="py-8 text-center text-xs text-slate-500">
+                  <td colSpan={canEditExtra ? 5 : 4} className="py-8 text-center text-xs text-[#53625C]">
                     Belum ada data ekstrakurikuler pada kelas &amp; semester ini.
                   </td>
                 </tr>
@@ -289,9 +289,9 @@ export const ExtracurricularNotesPage: React.FC<ExtracurricularNotesPageProps> =
                   return (
                   <tr
                     key={ex.EXTRA_ID}
-                    className={isSkors ? 'bg-yellow-500/10 hover:bg-yellow-500/15' : 'hover:bg-[#f6f2e8]/60'}
+                    className={isSkors ? 'bg-yellow-500/10 hover:bg-yellow-500/15' : 'hover:bg-[#FCFAF6]'}
                   >
-                    <td className={`px-4 py-3 font-semibold ${isSkors ? skorsTextClass : 'text-slate-900'}`}>
+                    <td className={`px-4 py-3 font-semibold ${isSkors ? skorsTextClass : 'text-[#1B2421]'}`}>
                       <span>{stu?.NAME || '-'}</span>
                       {isSkors && (
                         <span className="ml-2 rounded bg-yellow-500/20 px-1.5 py-0.5 text-[10px] font-bold text-yellow-700 dark:text-yellow-400">
@@ -299,11 +299,11 @@ export const ExtracurricularNotesPage: React.FC<ExtracurricularNotesPageProps> =
                         </span>
                       )}
                     </td>
-                    <td className={`px-4 py-3 ${isSkors ? skorsTextClass : 'text-slate-900'}`}>{ex.ACTIVITY}</td>
-                    <td className={`font-arabic px-4 py-3 text-center text-lg font-bold ${isSkors ? skorsTextClass : 'text-[#064e3b]'}`} dir="rtl">
+                    <td className={`px-4 py-3 ${isSkors ? skorsTextClass : 'text-[#1B2421]'}`}>{ex.ACTIVITY}</td>
+                    <td className={`font-arabic px-4 py-3 text-center text-lg font-bold ${isSkors ? skorsTextClass : 'text-[#0A5C43]'}`} dir="rtl">
                       {ex.PREDICATE}
                     </td>
-                    <td className={`px-4 py-3 text-xs ${isSkors ? skorsTextClass : 'text-slate-700'}`}>{ex.DESCRIPTION || '-'}</td>
+                    <td className={`px-4 py-3 text-xs ${isSkors ? skorsTextClass : 'text-[#53625C]'}`}>{ex.DESCRIPTION || '-'}</td>
                     {canEditExtra && (
                       <td className="px-4 py-3 text-right">
                         <div className="inline-flex items-center gap-1.5">
@@ -312,7 +312,7 @@ export const ExtracurricularNotesPage: React.FC<ExtracurricularNotesPageProps> =
                             disabled={isSkors}
                             title={isSkors ? 'Dibekukan karena siswa berstatus SKORS' : 'Edit'}
                             onClick={() => openEdit(ex)}
-                            className="rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1 text-xs font-semibold text-[#064e3b] hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-45"
+                            className="rounded-lg border border-[#DED7C8] bg-white px-2.5 py-1 text-xs font-semibold text-[#0A5C43] hover:bg-[#E8F3EE] disabled:cursor-not-allowed disabled:opacity-45"
                           >
                             Edit
                           </button>
@@ -321,7 +321,7 @@ export const ExtracurricularNotesPage: React.FC<ExtracurricularNotesPageProps> =
                             disabled={isSkors}
                             title={isSkors ? 'Dibekukan karena siswa berstatus SKORS' : 'Hapus'}
                             onClick={() => setDeleteTarget(ex)}
-                            className="rounded-lg border border-red-200 bg-white p-1.5 text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-45"
+                            className="rounded-lg border border-red-200 bg-white p-1.5 text-[#C53030] hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-45"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -338,16 +338,16 @@ export const ExtracurricularNotesPage: React.FC<ExtracurricularNotesPageProps> =
       </div>
 
       {/* Ringkasan Kehadiran & Catatan Guru */}
-      <div className="overflow-hidden rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3]">
-        <div className="border-b border-[#e6dcc6] px-5 py-3.5">
-          <h2 className="text-sm font-bold text-slate-900">
+      <div className="overflow-hidden rounded-xl border border-[#DED7C8] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.02)]">
+        <div className="border-b border-[#ECE6DA] px-5 py-3.5">
+          <h2 className="text-sm font-bold text-[#1B2421]">
             Ringkasan Syakhsiyah, Kehadiran &amp; Catatan Wali Kelas
           </h2>
         </div>
         <div className="max-h-[65vh] overflow-auto">
           <table className="w-full text-left text-sm">
-            <thead className="sticky top-0 z-20 bg-[#064e3b] text-white">
-              <tr className="border-b border-[#042f24] bg-[#064e3b] text-xs font-semibold text-white">
+            <thead className="sticky top-0 z-20 bg-[#063828] text-white">
+              <tr className="border-b border-[#042419] bg-[#063828] text-xs font-semibold text-white">
                 <SortableTh
                   label="Nama Siswa"
                   sortKey="name"
@@ -397,16 +397,16 @@ export const ExtracurricularNotesPage: React.FC<ExtracurricularNotesPageProps> =
                 />
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#e6dcc6]/70">
+            <tbody className="divide-y divide-[#ECE6DA]">
               {summaryRows.map(({ stu, note: n }) => {
                 const isSkors = stu.STATUS === 'SKORS';
                 const skorsTextClass = 'text-yellow-600 dark:text-yellow-400';
                 return (
                   <tr
                     key={stu.STUDENT_ID}
-                    className={isSkors ? 'bg-yellow-500/10 hover:bg-yellow-500/15' : 'hover:bg-[#f6f2e8]/60'}
+                    className={isSkors ? 'bg-yellow-500/10 hover:bg-yellow-500/15' : 'hover:bg-[#FCFAF6]'}
                   >
-                    <td className={`px-4 py-2.5 font-semibold ${isSkors ? skorsTextClass : 'text-slate-900'}`}>
+                    <td className={`px-4 py-2.5 font-semibold ${isSkors ? skorsTextClass : 'text-[#1B2421]'}`}>
                       <span>{stu.NAME}</span>
                       {isSkors && (
                         <span className="ml-2 rounded bg-yellow-500/20 px-1.5 py-0.5 text-[10px] font-bold text-yellow-700 dark:text-yellow-400">
@@ -414,19 +414,19 @@ export const ExtracurricularNotesPage: React.FC<ExtracurricularNotesPageProps> =
                         </span>
                       )}
                     </td>
-                    <td className={`px-3 py-2.5 text-center font-mono text-xs ${isSkors ? skorsTextClass : 'text-slate-800'}`}>
+                    <td className={`px-3 py-2.5 text-center font-mono text-xs ${isSkors ? skorsTextClass : 'text-[#1B2421]'}`}>
                       {n?.SICK ?? 0} / {n?.PERMISSION ?? 0} / {n?.ABSENT ?? 0}
                     </td>
-                    <td className={`font-arabic px-3 py-2.5 text-center text-base ${isSkors ? skorsTextClass : 'text-slate-900'}`} dir="rtl">
+                    <td className={`font-arabic px-3 py-2.5 text-center text-base ${isSkors ? skorsTextClass : 'text-[#1B2421]'}`} dir="rtl">
                       {n?.SYAKHSIYAH_SULUK || '-'}
                     </td>
-                    <td className={`font-arabic px-3 py-2.5 text-center text-base ${isSkors ? skorsTextClass : 'text-slate-900'}`} dir="rtl">
+                    <td className={`font-arabic px-3 py-2.5 text-center text-base ${isSkors ? skorsTextClass : 'text-[#1B2421]'}`} dir="rtl">
                       {n?.SYAKHSIYAH_NADHAFAH || '-'}
                     </td>
-                    <td className={`font-arabic px-3 py-2.5 text-center text-base ${isSkors ? skorsTextClass : 'text-slate-900'}`} dir="rtl">
+                    <td className={`font-arabic px-3 py-2.5 text-center text-base ${isSkors ? skorsTextClass : 'text-[#1B2421]'}`} dir="rtl">
                       {n?.SYAKHSIYAH_MUWAZHABAH || '-'}
                     </td>
-                    <td className={`px-4 py-2.5 text-xs ${isSkors ? skorsTextClass : 'text-slate-700'}`} dir="auto">
+                    <td className={`px-4 py-2.5 text-xs ${isSkors ? skorsTextClass : 'text-[#53625C]'}`} dir="auto">
                       {n?.NOTE || '-'}
                     </td>
                   </tr>
@@ -439,15 +439,15 @@ export const ExtracurricularNotesPage: React.FC<ExtracurricularNotesPageProps> =
 
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-lg rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] p-6 shadow-2xl">
-            <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-base font-bold text-slate-900">
+          <div className="w-full max-w-lg rounded-xl border border-[#DED7C8] bg-white p-6 shadow-xl">
+            <div className="mb-4 flex items-center justify-between border-b border-[#ECE6DA] pb-3">
+              <h3 className="text-base font-bold text-[#1B2421]">
                 {form.EXTRA_ID ? 'Edit Ekstrakurikuler' : 'Tambah Ekstrakurikuler'}
               </h3>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="rounded-lg p-1 text-slate-500 hover:bg-slate-200/60"
+                className="rounded-lg p-1 text-[#53625C] hover:bg-[#ECE6DA]"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -455,12 +455,12 @@ export const ExtracurricularNotesPage: React.FC<ExtracurricularNotesPageProps> =
 
             <form onSubmit={handleSave} className="space-y-4">
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">Siswa</label>
+                <label className="mb-1 block text-xs font-semibold text-[#1B2421]">Siswa</label>
                 <select
                   required
                   value={form.STUDENT_ID}
                   onChange={(e) => setForm({ ...form, STUDENT_ID: e.target.value })}
-                  className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900"
+                  className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                 >
                   {classStudents.map((s) => (
                     <option key={s.STUDENT_ID} value={s.STUDENT_ID} disabled={s.STATUS === 'SKORS'}>
@@ -470,7 +470,7 @@ export const ExtracurricularNotesPage: React.FC<ExtracurricularNotesPageProps> =
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                   Nama Kegiatan *
                 </label>
                 <input
@@ -478,18 +478,18 @@ export const ExtracurricularNotesPage: React.FC<ExtracurricularNotesPageProps> =
                   value={form.ACTIVITY}
                   onChange={(e) => setForm({ ...form, ACTIVITY: e.target.value })}
                   placeholder="Contoh: الخط العربي (Kaligrafi) / القراءة / Pramuka"
-                  className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900"
+                  className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                   Predikat (Bahasa Arab)
                 </label>
                 <select
                   dir="rtl"
                   value={form.PREDICATE}
                   onChange={(e) => setForm({ ...form, PREDICATE: e.target.value })}
-                  className="font-arabic w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-lg text-slate-900"
+                  className="font-arabic w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-lg text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                 >
                   {db.SETTINGS.EXTRA_CATEGORIES.filter(
                     (opt, i, arr) =>
@@ -503,12 +503,12 @@ export const ExtracurricularNotesPage: React.FC<ExtracurricularNotesPageProps> =
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">Deskripsi</label>
+                <label className="mb-1 block text-xs font-semibold text-[#1B2421]">Deskripsi</label>
                 <textarea
                   rows={2}
                   value={form.DESCRIPTION}
                   onChange={(e) => setForm({ ...form, DESCRIPTION: e.target.value })}
-                  className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900"
+                  className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                 />
               </div>
 
@@ -516,14 +516,14 @@ export const ExtracurricularNotesPage: React.FC<ExtracurricularNotesPageProps> =
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="rounded-lg border border-[#d9ceb4] bg-white px-4 py-2 text-sm font-medium text-slate-700"
+                  className="rounded-lg border border-[#DED7C8] bg-white px-4 py-2 text-sm font-medium text-[#1B2421] hover:bg-[#FCFAF6]"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-lg bg-blue-600 px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
+                  className="rounded-lg bg-[#0A5C43] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#074532]"
                 >
                   {saving ? 'Menyimpan...' : 'Simpan'}
                 </button>

@@ -71,6 +71,13 @@ export interface IjazahTemplateConfig {
   fields: Record<string, IjazahFieldConfig>;
 }
 
+export interface SubjectGroupConversionRule {
+  origMin: number;
+  origMax: number;
+  targetMin: number;
+  targetMax: number;
+}
+
 export interface SupportLink {
   id: string;
   label: string;
@@ -80,6 +87,7 @@ export interface SupportLink {
 
 export interface SchoolSettings {
   SCHOOL_NAME: string;
+  INSTITUTION_NAME?: string;
   SCHOOL_LEVEL: SchoolLevel;
   STATISTIC_NUMBER?: string;
   NPSN: string;
@@ -106,6 +114,8 @@ export interface SchoolSettings {
   CONVERSION_ORIG_MAX: number;
   CONVERSION_TARGET_MIN: number;
   CONVERSION_TARGET_MAX: number;
+  SUBJECT_GROUPS?: string[];
+  CONVERSION_BY_GROUP?: Record<string, SubjectGroupConversionRule>;
   GRADE_CATEGORIES: GradeCategory[];
   SYAKHSIYAH_CATEGORIES: PredicateOption[];
   EXTRA_CATEGORIES: PredicateOption[];

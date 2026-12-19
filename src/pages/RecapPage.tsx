@@ -6,9 +6,15 @@ import { SortableTh } from '../components/SortableTh';
 import { TabContentReveal } from '../components/TabContentReveal';
 import type { ERaporDatabase, ScoreRoundingMode } from '../types';
 import { numberToArabicWords, getGradeCategory } from '../utils/arabic';
-import { compareAcademicYears } from '../utils/date';
+import { compareAcademicYears, formatDateDDMMYYYY } from '../utils/date';
 import { exportRecapToExcel, exportTranscriptToExcel } from '../utils/excel';
-import { applyScoreRounding, convertScore, formatScoreNumber } from '../utils/score';
+import {
+  applyScoreRounding,
+  convertScore,
+  formatScoreNumber,
+  getConversionConfigForSubjectGroup,
+  normalizeConversionByGroup,
+} from '../utils/score';
 import { SortState, compareSortValues, sortClasses, sortRows, toggleSort } from '../utils/sort';
 import { resolveStudentEntryYear, resolveStudentsForYear } from '../utils/students';
 import { toProperCase } from '../utils/text';
@@ -522,6 +528,7 @@ export const RecapPage: React.FC<RecapPageProps> = ({ db, workingYear }) => {
         .sort((a, b) => a.DISPLAY_ORDER - b.DISPLAY_ORDER);
 
       const rows: TranscriptRow[] = subjects.map((sub, idx) => {
+        const groupConvConfig = getConversionConfigForSubjectGroup(db.SETTINGS, sub.GROUP_NAME);
         const scores = periods.map((p) => {
           const sc = db.SCORES.find(
             (x) =>
@@ -532,7 +539,9 @@ export const RecapPage: React.FC<RecapPageProps> = ({ db, workingYear }) => {
           );
           const raw = sc?.FINAL_SCORE ?? null;
           if (raw === null) return null;
-          return converted ? convertScore(raw, db.SETTINGS) : applyScoreRounding(raw, roundingMode);
+          return converted
+            ? convertScore(raw, groupConvConfig)
+            : applyScoreRounding(raw, roundingMode);
         });
         const valid = scores.filter((v): v is number => v !== null);
         const average =
@@ -654,7 +663,8 @@ export const RecapPage: React.FC<RecapPageProps> = ({ db, workingYear }) => {
     const data = converted ? buildTranscriptData.converted : buildTranscriptData.raw;
     const periodsCount = data.periods.length;
     const historyExtraRows = !converted ? Math.max(0, data.classHistory.length + 2) : 0;
-    const rowsCount = data.rows.length + 1 + historyExtraRows;
+    const signatureExtraRows = 6;
+    const rowsCount = data.rows.length + 1 + historyExtraRows + signatureExtraRows;
     const maxSubjectLen = Math.max(
       data.tahfidzRow.label.length,
       data.rows.reduce((m, r) => Math.max(m, r.subjectName.length), 14)
@@ -687,11 +697,11 @@ export const RecapPage: React.FC<RecapPageProps> = ({ db, workingYear }) => {
     const data = isConverted ? buildTranscriptData.converted : buildTranscriptData.raw;
     return (
       <div className="space-y-4">
-        <div className="relative z-30 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] p-4">
+        <div className="relative z-30 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#DED7C8] bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.02)]">
           {/* Searchable Student Selector */}
           <div ref={studentDropdownRef} className="relative w-full max-w-xl">
             <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+              <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#53625C]" />
               <input
                 value={
                   dropdownOpen
@@ -713,11 +723,11 @@ export const RecapPage: React.FC<RecapPageProps> = ({ db, workingYear }) => {
                   setDropdownOpen(true);
                 }}
                 placeholder="Cari nama / kabupaten / NIS..."
-                className="w-full rounded-lg border border-[#d9ceb4] bg-white py-2 pl-9 pr-3 text-sm font-medium text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                className="w-full rounded-lg border border-[#DED7C8] bg-white py-2 pl-9 pr-3 text-sm font-medium text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
               />
             </div>
             {dropdownOpen && (
-              <div className="search-dropdown-popover absolute z-50 mt-1.5 max-h-72 w-full overflow-y-auto rounded-xl border border-[#d9ceb4] shadow-2xl">
+              <div className="search-dropdown-popover absolute z-50 mt-1.5 max-h-72 w-full overflow-y-auto rounded-xl border border-[#DED7C8] shadow-2xl">
                 {filteredStudentsForSearch.map((s, idx) => (
                   <button
                     key={s.STUDENT_ID}
@@ -730,10 +740,10 @@ export const RecapPage: React.FC<RecapPageProps> = ({ db, workingYear }) => {
                     className="search-dropdown-item no-hud flex w-full items-center justify-between gap-3 border-b px-3.5 py-2.5 text-left text-sm transition-colors last:border-b-0"
                   >
                     <span className="flex min-w-0 items-center gap-2.5">
-                      <span className="w-6 shrink-0 font-mono text-xs font-semibold text-slate-600 tabular-nums">
+                      <span className="w-6 shrink-0 font-mono text-xs font-semibold text-[#53625C] tabular-nums">
                         {idx + 1}.
                       </span>
-                      <span className={`truncate font-semibold ${s.STATUS === 'SKORS' ? 'text-yellow-600 dark:text-yellow-400' : 'text-slate-900'}`}>
+                      <span className={`truncate font-semibold ${s.STATUS === 'SKORS' ? 'text-yellow-600 dark:text-yellow-400' : 'text-[#1B2421]'}`}>
                         {toProperCase(s.NAME)}
                         {s.STATUS === 'SKORS' && (
                           <span className="ml-1.5 rounded bg-yellow-500/20 px-1 py-0.5 text-[10px] font-bold text-yellow-700 dark:text-yellow-400">
@@ -742,14 +752,14 @@ export const RecapPage: React.FC<RecapPageProps> = ({ db, workingYear }) => {
                         )}
                       </span>
                     </span>
-                    <span className={`shrink-0 text-right font-mono text-xs ${s.STATUS === 'SKORS' ? 'text-yellow-600 dark:text-yellow-400' : 'text-slate-600'}`}>
+                    <span className={`shrink-0 text-right font-mono text-xs ${s.STATUS === 'SKORS' ? 'text-yellow-600 dark:text-yellow-400' : 'text-[#53625C]'}`}>
                       {s.NIS ? `${s.NIS} · ` : ''}
                       {s.REGENCY ? toProperCase(s.REGENCY) : '-'}
                     </span>
                   </button>
                 ))}
                 {filteredStudentsForSearch.length === 0 && (
-                  <div className="p-3 text-center text-xs font-medium text-slate-600">
+                  <div className="p-3 text-center text-xs font-medium text-[#53625C]">
                     Siswa tidak ditemukan.
                   </div>
                 )}
@@ -778,7 +788,7 @@ export const RecapPage: React.FC<RecapPageProps> = ({ db, workingYear }) => {
                 }
                 title="Ekspor Transkrip ke Excel"
                 aria-label="Ekspor Transkrip ke Excel"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#d9ceb4] bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#DED7C8] bg-white px-3.5 py-2 text-xs font-semibold text-[#1B2421] hover:bg-[#FCFAF6]"
               >
                 <ExcelIcon className="h-4 w-4" />
                 <span>Ekspor</span>
@@ -786,7 +796,7 @@ export const RecapPage: React.FC<RecapPageProps> = ({ db, workingYear }) => {
               <button
                 type="button"
                 onClick={() => handlePrintTranscript(isConverted)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#064e3b] px-4 py-2 text-xs font-semibold text-white hover:bg-[#042f24]"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#0A5C43] px-4 py-2 text-xs font-semibold text-white hover:bg-[#074532]"
               >
                 <Printer className="h-4 w-4" />
                 <span>
@@ -797,38 +807,53 @@ export const RecapPage: React.FC<RecapPageProps> = ({ db, workingYear }) => {
           )}
         </div>
 
-        {isConverted && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-2.5 text-xs text-[#042f24]">
-            <span>
-              <strong>Rumus Konversi Aktif:</strong> Nilai Asli ({db.SETTINGS.CONVERSION_ORIG_MIN ?? 0}–
-              {db.SETTINGS.CONVERSION_ORIG_MAX ?? 100}) → Nilai Konversi (
-              {db.SETTINGS.CONVERSION_TARGET_MIN ?? 75}–{db.SETTINGS.CONVERSION_TARGET_MAX ?? 95})
-            </span>
-            <span className="font-mono font-semibold">
-              Mode: {roundingMode === 'ROUND' ? 'Pembulatan' : 'Desimal (Koma)'}
-            </span>
-          </div>
-        )}
+        {isConverted && (() => {
+          const groupEntries = Object.entries(
+            normalizeConversionByGroup(db.SETTINGS.CONVERSION_BY_GROUP, db.SETTINGS)
+          );
+          return (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#0A5C43]/20 bg-[#E8F3EE] px-4 py-2.5 text-xs text-[#0A5C43]">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span>
+                  <strong>Rumus Konversi Aktif (Default):</strong> ({db.SETTINGS.CONVERSION_ORIG_MIN ?? 0}–
+                  {db.SETTINGS.CONVERSION_ORIG_MAX ?? 100}) → (
+                  {db.SETTINGS.CONVERSION_TARGET_MIN ?? 75}–{db.SETTINGS.CONVERSION_TARGET_MAX ?? 95})
+                </span>
+                {groupEntries.map(([grp, rule]) => (
+                  <span
+                    key={grp}
+                    className="rounded border border-[#0A5C43]/25 bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-[#0A5C43]"
+                  >
+                    {grp}: ({rule.origMin}–{rule.origMax}) → ({rule.targetMin}–{rule.targetMax})
+                  </span>
+                ))}
+              </div>
+              <span className="font-mono font-semibold">
+                Mode: {roundingMode === 'ROUND' ? 'Pembulatan' : 'Desimal (Koma)'}
+              </span>
+            </div>
+          );
+        })()}
 
         {transcriptStudent && (
-          <div className="space-y-4 rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] p-5">
+          <div className="space-y-4 rounded-xl border border-[#DED7C8] bg-white p-5 shadow-[0_1px_3px_rgba(0,0,0,0.02)]">
             {/* Student Identity Summary — WITHOUT "Kelas Saat Ini" text */}
-            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#e6dcc6] pb-4">
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#ECE6DA] pb-4">
               <div>
-                <h3 className="text-base font-bold uppercase text-slate-900">
+                <h3 className="text-base font-bold uppercase text-[#1B2421]">
                   {transcriptStudent.NAME}
                 </h3>
-                <p className="font-mono text-xs text-slate-600">
+                <p className="font-mono text-xs text-[#53625C]">
                   NIS: {transcriptStudent.NIS || '-'} · NISN: {transcriptStudent.NISN || '-'}
                 </p>
               </div>
               <div className="text-right">
-                <p className="text-xs text-slate-600">
+                <p className="text-xs text-[#53625C]">
                   {isConverted ? 'Rata-rata Kumulatif (Konversi)' : 'Rata-rata Kumulatif'}
                 </p>
-                <p className="font-mono text-xl font-bold text-[#064e3b]">
+                <p className="font-mono text-xl font-bold text-[#0A5C43]">
                   {formatScoreNumber(data.cumulativeAverage, roundingMode, true)}{' '}
-                  <span className="font-arabic text-base text-slate-800">
+                  <span className="font-arabic text-base text-[#1B2421]">
                     ({numberToArabicWords(data.cumulativeAverage)})
                   </span>
                 </p>
@@ -836,13 +861,13 @@ export const RecapPage: React.FC<RecapPageProps> = ({ db, workingYear }) => {
             </div>
 
             {/* Matrix Table — No, Mapel (UPPERCASE), Rata-rata, Nilai Semester */}
-            <div className="max-h-[65vh] overflow-auto rounded-xl border border-[#e6dcc6]">
+            <div className="max-h-[65vh] overflow-auto rounded-xl border border-[#DED7C8]">
               <table
                 className="table-auto text-left text-sm"
                 style={{ display: 'inline-table', width: 'auto' }}
               >
-                <thead className="sticky top-0 z-20 bg-[#064e3b] text-white">
-                  <tr className="border-b border-[#042f24] bg-[#064e3b] text-xs font-semibold text-white">
+                <thead className="sticky top-0 z-20 bg-[#063828] text-white">
+                  <tr className="border-b border-[#042419] bg-[#063828] text-xs font-semibold text-white">
                     <SortableTh
                       label="No"
                       sortKey="no"
@@ -873,7 +898,7 @@ export const RecapPage: React.FC<RecapPageProps> = ({ db, workingYear }) => {
                         label={
                           <span className="leading-tight">
                             <span className="block">Sem {p.semester}</span>
-                            <span className="block text-[10px] font-normal text-emerald-100/90">
+                            <span className="block text-[10px] font-normal text-white/75">
                               {p.year}
                             </span>
                           </span>
@@ -888,16 +913,16 @@ export const RecapPage: React.FC<RecapPageProps> = ({ db, workingYear }) => {
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#e6dcc6]/70">
+                <tbody className="divide-y divide-[#ECE6DA]">
                   {data.rows.map((r, rowIdx) => (
-                    <tr key={r.subjectId} className="hover:bg-[#f6f2e8]/60">
-                      <td className="whitespace-nowrap px-2.5 py-2 text-center font-mono text-xs">
+                    <tr key={r.subjectId} className="hover:bg-[#FCFAF6]">
+                      <td className="whitespace-nowrap px-2.5 py-2 text-center font-mono text-xs text-[#53625C]">
                         {rowIdx + 1}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2 font-semibold uppercase text-slate-900">
+                      <td className="whitespace-nowrap px-3 py-2 font-semibold uppercase text-[#1B2421]">
                         {r.subjectName}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2 text-right font-mono font-bold text-[#064e3b] tabular-nums">
+                      <td className="whitespace-nowrap px-3 py-2 text-right font-mono font-bold text-[#0A5C43] tabular-nums">
                         {r.average !== null ? formatScoreNumber(r.average, roundingMode, true) : '-'}
                       </td>
                       {r.scores.map((sc, idx) => (
@@ -911,14 +936,14 @@ export const RecapPage: React.FC<RecapPageProps> = ({ db, workingYear }) => {
                     </tr>
                   ))}
                   {/* Baris Tahfidz Al-Qur'an */}
-                  <tr className="border-t-2 border-[#d9ceb4] bg-emerald-50/40 font-semibold">
-                    <td className="whitespace-nowrap px-2.5 py-2 text-center font-mono text-xs text-[#064e3b]">
+                  <tr className="border-t-2 border-[#DED7C8] bg-[#E8F3EE] font-semibold">
+                    <td className="whitespace-nowrap px-2.5 py-2 text-center font-mono text-xs text-[#0A5C43]">
                       {data.rows.length + 1}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-2 font-bold uppercase text-[#064e3b]">
+                    <td className="whitespace-nowrap px-3 py-2 font-bold uppercase text-[#0A5C43]">
                       {data.tahfidzRow.label}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-2 text-right font-mono font-bold text-[#064e3b] tabular-nums">
+                    <td className="whitespace-nowrap px-3 py-2 text-right font-mono font-bold text-[#0A5C43] tabular-nums">
                       {data.tahfidzRow.average !== null
                         ? formatScoreNumber(data.tahfidzRow.average, roundingMode, true)
                         : '-'}
@@ -927,7 +952,7 @@ export const RecapPage: React.FC<RecapPageProps> = ({ db, workingYear }) => {
                       <td
                         key={idx}
                         title={data.tahfidzRow.types[idx] || undefined}
-                        className="whitespace-nowrap px-2.5 py-2 text-center font-mono tabular-nums text-[#064e3b]"
+                        className="whitespace-nowrap px-2.5 py-2 text-center font-mono tabular-nums text-[#0A5C43]"
                       >
                         {formatScoreNumber(sc, roundingMode)}
                       </td>
@@ -939,8 +964,8 @@ export const RecapPage: React.FC<RecapPageProps> = ({ db, workingYear }) => {
 
             {/* Tabel Riwayat Jenjang dan Kelas — Khusus Transkrip Nilai Asli */}
             {!isConverted && (
-              <div className="border-t border-[#e6dcc6] pt-4">
-                <h4 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-[#064e3b]">
+              <div className="border-t border-[#ECE6DA] pt-4">
+                <h4 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-[#0A5C43]">
                   Riwayat Jenjang dan Kelas
                 </h4>
                 <div className="max-h-64 overflow-auto">
@@ -948,18 +973,18 @@ export const RecapPage: React.FC<RecapPageProps> = ({ db, workingYear }) => {
                     className="table-auto text-left text-xs"
                     style={{ display: 'inline-table', width: 'auto' }}
                   >
-                    <thead className="sticky top-0 z-20 bg-[#064e3b] text-white">
-                      <tr className="border-b border-[#042f24] bg-[#064e3b] font-semibold text-white">
+                    <thead className="sticky top-0 z-20 bg-[#063828] text-white">
+                      <tr className="border-b border-[#042419] bg-[#063828] font-semibold text-white">
                         <th className="whitespace-nowrap px-2.5 py-2 text-center">No</th>
                         <th className="whitespace-nowrap px-3 py-2">Tahun Ajaran</th>
                         <th className="whitespace-nowrap px-3 py-2">Jenjang</th>
                         <th className="whitespace-nowrap px-3 py-2">Kelas</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#e6dcc6]/70">
+                    <tbody className="divide-y divide-[#ECE6DA]">
                       {data.classHistory.length === 0 ? (
                         <tr>
-                          <td colSpan={4} className="px-4 py-4 text-center text-slate-500">
+                          <td colSpan={4} className="px-4 py-4 text-center text-[#53625C]">
                             Belum ada riwayat kelas tercatat.
                           </td>
                         </tr>
@@ -967,18 +992,18 @@ export const RecapPage: React.FC<RecapPageProps> = ({ db, workingYear }) => {
                         data.classHistory.map((h) => (
                           <tr
                             key={`${h.no}-${h.academicYear}-${h.className}`}
-                            className="hover:bg-[#f6f2e8]/60"
+                            className="hover:bg-[#FCFAF6]"
                           >
-                            <td className="whitespace-nowrap px-2.5 py-2 text-center font-mono">
+                            <td className="whitespace-nowrap px-2.5 py-2 text-center font-mono text-[#53625C]">
                               {h.no}
                             </td>
-                            <td className="whitespace-nowrap px-3 py-2 font-mono font-semibold text-slate-900">
+                            <td className="whitespace-nowrap px-3 py-2 font-mono font-semibold text-[#1B2421]">
                               {h.academicYear}
                             </td>
-                            <td className="whitespace-nowrap px-3 py-2 font-semibold text-[#064e3b]">
+                            <td className="whitespace-nowrap px-3 py-2 font-semibold text-[#0A5C43]">
                               {h.level}
                             </td>
-                            <td className="whitespace-nowrap px-3 py-2 font-semibold text-slate-900">
+                            <td className="whitespace-nowrap px-3 py-2 font-semibold text-[#1B2421]">
                               {h.className}
                             </td>
                           </tr>
@@ -989,6 +1014,34 @@ export const RecapPage: React.FC<RecapPageProps> = ({ db, workingYear }) => {
                 </div>
               </div>
             )}
+
+            {/* Tanda Tangan Kepala Muadalah */}
+            <div className="flex justify-end border-t border-[#ECE6DA] pt-4">
+              <div className="w-64 text-center text-xs text-[#1B2421]">
+                <p>
+                  {db.SETTINGS.CITY || 'Kota'},{' '}
+                  {formatDateDDMMYYYY(
+                    db.SETTINGS.REPORT_DATE || new Date().toISOString().slice(0, 10)
+                  )}
+                </p>
+                <p className="mt-0.5 font-bold text-[#1B2421]">Kepala Muadalah</p>
+                <div className="my-1 flex h-16 items-center justify-center overflow-hidden py-1">
+                  {db.SETTINGS.PRINCIPAL_SIGNATURE && (
+                    <img
+                      src={db.SETTINGS.PRINCIPAL_SIGNATURE}
+                      alt="Tanda tangan Kepala Muadalah"
+                      className="max-h-full max-w-[155px] object-contain mix-blend-multiply"
+                    />
+                  )}
+                </div>
+                <p className="font-bold text-[#1B2421] underline">
+                  {db.SETTINGS.PRINCIPAL_NAME || '________________________'}
+                </p>
+                {db.SETTINGS.PRINCIPAL_NIP && (
+                  <p className="text-[11px] text-[#53625C]">NIP. {db.SETTINGS.PRINCIPAL_NIP}</p>
+                )}
+              </div>
+            </div>
           </div>
         )}
       </div>
@@ -1023,12 +1076,12 @@ export const RecapPage: React.FC<RecapPageProps> = ({ db, workingYear }) => {
         <TabContentReveal activeKey={tab}>
         {tab === 'class' && (
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#DED7C8] bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.02)]">
               <div className="flex flex-wrap items-center gap-3">
                 <select
                   value={classId}
                   onChange={(e) => setClassId(e.target.value)}
-                  className="rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm font-semibold text-slate-900"
+                  className="rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm font-semibold text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                 >
                   {classesInYear.map((c) => (
                     <option key={c.CLASS_ID} value={c.CLASS_ID}>
@@ -1039,14 +1092,14 @@ export const RecapPage: React.FC<RecapPageProps> = ({ db, workingYear }) => {
                 <select
                   value={semester}
                   onChange={(e) => setSemester(Number(e.target.value) as 1 | 2)}
-                  className="rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900"
+                  className="rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                 >
                   <option value={1}>Semester 1</option>
                   <option value={2}>Semester 2</option>
                 </select>
-                <span className="text-xs text-slate-600">
+                <span className="text-xs text-[#53625C]">
                   Basis Peringkat:{' '}
-                  <strong className="text-[#064e3b]">
+                  <strong className="text-[#0A5C43]">
                     {db.SETTINGS.RANK_BASIS === 'AVERAGE' ? 'Rata-rata Nilai' : 'Total Nilai'}
                   </strong>
                 </span>
@@ -1069,7 +1122,7 @@ export const RecapPage: React.FC<RecapPageProps> = ({ db, workingYear }) => {
                   }
                   title="Ekspor Rekap ke Excel"
                   aria-label="Ekspor Rekap ke Excel"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#d9ceb4] bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#DED7C8] bg-white px-3.5 py-2 text-xs font-semibold text-[#1B2421] hover:bg-[#FCFAF6]"
                 >
                   <ExcelIcon className="h-4 w-4" />
                   <span>Ekspor</span>
@@ -1078,7 +1131,7 @@ export const RecapPage: React.FC<RecapPageProps> = ({ db, workingYear }) => {
                   type="button"
                   disabled={!selectedClass || sortedRecapRows.length === 0}
                   onClick={handlePrintRecap}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#064e3b] px-4 py-2 text-xs font-semibold text-white hover:bg-[#042f24]"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#0A5C43] px-4 py-2 text-xs font-semibold text-white hover:bg-[#074532]"
                 >
                   <Printer className="h-4 w-4" />
                   <span>Cetak PDF A4 Landscape</span>
@@ -1086,11 +1139,11 @@ export const RecapPage: React.FC<RecapPageProps> = ({ db, workingYear }) => {
               </div>
             </div>
 
-            <div className="overflow-hidden rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3]">
+            <div className="overflow-hidden rounded-xl border border-[#DED7C8] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.02)]">
               <div className="max-h-[70vh] overflow-auto">
                 <table ref={legerTableRef} className="w-full text-left text-xs">
-                  <thead className="sticky top-0 z-20 bg-[#064e3b] text-white">
-                    <tr className="border-b border-[#042f24] bg-[#064e3b] font-semibold text-white">
+                  <thead className="sticky top-0 z-20 bg-[#063828] text-white">
+                    <tr className="border-b border-[#042419] bg-[#063828] font-semibold text-white">
                       <th className="px-2.5 py-3 text-center">No</th>
                       <SortableTh
                         label="NIS"
@@ -1175,18 +1228,18 @@ export const RecapPage: React.FC<RecapPageProps> = ({ db, workingYear }) => {
                       />
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#e6dcc6]/70">
+                  <tbody className="divide-y divide-[#ECE6DA]">
                     {sortedRecapRows.map((r) => {
                       const isSkors = r.status === 'SKORS';
                       const skorsTextClass = 'text-yellow-600 dark:text-yellow-400';
                       return (
                       <tr
                         key={r.studentId}
-                        className={isSkors ? 'bg-yellow-500/10 hover:bg-yellow-500/15' : 'hover:bg-[#f6f2e8]/60'}
+                        className={isSkors ? 'bg-yellow-500/10 hover:bg-yellow-500/15' : 'hover:bg-[#FCFAF6]'}
                       >
-                        <td className={`px-2.5 py-2 text-center font-mono ${isSkors ? skorsTextClass : ''}`}>{r.no}</td>
-                        <td className={`px-2.5 py-2 font-mono ${isSkors ? skorsTextClass : 'text-slate-700'}`}>{r.nis}</td>
-                        <td className={`px-2.5 py-2 font-semibold ${isSkors ? skorsTextClass : 'text-slate-900'}`}>
+                        <td className={`px-2.5 py-2 text-center font-mono ${isSkors ? skorsTextClass : 'text-[#53625C]'}`}>{r.no}</td>
+                        <td className={`px-2.5 py-2 font-mono ${isSkors ? skorsTextClass : 'text-[#53625C]'}`}>{r.nis}</td>
+                        <td className={`px-2.5 py-2 font-semibold ${isSkors ? skorsTextClass : 'text-[#1B2421]'}`}>
                           <span>{r.name}</span>
                           {isSkors && (
                             <span className="ml-1.5 rounded bg-yellow-500/20 px-1 py-0.5 text-[10px] font-bold text-yellow-700 dark:text-yellow-400">
@@ -1202,19 +1255,19 @@ export const RecapPage: React.FC<RecapPageProps> = ({ db, workingYear }) => {
                         <td className={`px-2 py-2 text-center font-mono tabular-nums ${isSkors ? skorsTextClass : ''}`}>
                           {formatScoreNumber(r.tahfidzScore, roundingMode)}
                         </td>
-                        <td className={`px-2.5 py-2 text-right font-mono font-bold tabular-nums ${isSkors ? skorsTextClass : 'text-slate-900'}`}>
+                        <td className={`px-2.5 py-2 text-right font-mono font-bold tabular-nums ${isSkors ? skorsTextClass : 'text-[#1B2421]'}`}>
                           {formatScoreNumber(r.total, roundingMode)}
                         </td>
-                        <td className={`px-2.5 py-2 text-right font-mono font-bold tabular-nums ${isSkors ? skorsTextClass : 'text-[#064e3b]'}`}>
+                        <td className={`px-2.5 py-2 text-right font-mono font-bold tabular-nums ${isSkors ? skorsTextClass : 'text-[#0A5C43]'}`}>
                           {formatScoreNumber(r.average, roundingMode, true)}
                         </td>
-                        <td className={`px-2.5 py-2 text-center font-mono font-bold ${isSkors ? skorsTextClass : 'text-[#064e3b]'}`}>
+                        <td className={`px-2.5 py-2 text-center font-mono font-bold ${isSkors ? skorsTextClass : 'text-[#0A5C43]'}`}>
                           {r.rank}
                         </td>
-                        <td className={`font-arabic px-2.5 py-2 text-center text-sm font-bold ${isSkors ? skorsTextClass : 'text-slate-900'}`} dir="rtl">
+                        <td className={`font-arabic px-2.5 py-2 text-center text-sm font-bold ${isSkors ? skorsTextClass : 'text-[#1B2421]'}`} dir="rtl">
                           {r.predicate}
                         </td>
-                        <td className={`px-2.5 py-2 text-xs ${isSkors ? skorsTextClass : 'text-slate-700'}`}>
+                        <td className={`px-2.5 py-2 text-xs ${isSkors ? skorsTextClass : 'text-[#53625C]'}`}>
                           {isSkors ? 'SKORS (Dibekukan)' : r.promotion}
                         </td>
                       </tr>
@@ -1246,7 +1299,12 @@ export const RecapPage: React.FC<RecapPageProps> = ({ db, workingYear }) => {
             <p className="font-arabic text-lg font-bold text-black" dir="rtl">
               {db.SETTINGS.SCHOOL_NAME}
             </p>
-            <h2 className="text-sm font-bold uppercase text-black">
+            {db.SETTINGS.INSTITUTION_NAME?.trim() && (
+              <p className="whitespace-pre-line text-xs font-bold uppercase leading-snug text-black">
+                {db.SETTINGS.INSTITUTION_NAME.trim()}
+              </p>
+            )}
+            <h2 className="mt-0.5 text-sm font-bold uppercase text-black">
               REKAPITULASI NILAI &amp; PERINGKAT — {selectedClass.CLASS_NAME} — SEMESTER {semester} ({workingYear})
             </h2>
           </div>
@@ -1312,40 +1370,32 @@ export const RecapPage: React.FC<RecapPageProps> = ({ db, workingYear }) => {
             <p className="font-arabic text-lg font-bold text-black" dir="rtl">
               {db.SETTINGS.SCHOOL_NAME}
             </p>
-            <h2 className="text-sm font-bold uppercase text-black">
+            {db.SETTINGS.INSTITUTION_NAME?.trim() && (
+              <p className="whitespace-pre-line text-xs font-bold uppercase leading-snug text-black">
+                {db.SETTINGS.INSTITUTION_NAME.trim()}
+              </p>
+            )}
+            {db.SETTINGS.SCHOOL_ADDRESS?.trim() && (
+              <p className="mt-0.5 text-[10px] leading-snug text-black">
+                {db.SETTINGS.SCHOOL_ADDRESS.trim()}
+              </p>
+            )}
+            <h2 className="mt-1 text-sm font-bold uppercase text-black">
               {printMode === 'transcript-converted'
                 ? 'TRANSKRIP NILAI SANTRI'
                 : 'TRANSKRIP NILAI MULTI-SEMESTER'}
             </h2>
           </div>
 
-          <div className="mb-2.5 flex items-baseline justify-between gap-4 text-[11px] text-black">
-            <div>
-              <p>
-                <strong>Nama Lengkap:</strong>{' '}
-                <span className="font-bold uppercase">{transcriptStudent.NAME}</span>
-              </p>
-              <p>
-                <strong>NIS / NISN:</strong> {transcriptStudent.NIS || '-'} /{' '}
-                {transcriptStudent.NISN || '-'}
-              </p>
-            </div>
-            <div className="text-right text-[10px]">
-              <p>
-                <strong>Rata-rata Kumulatif:</strong>{' '}
-                <span className="font-mono font-bold">
-                  {formatScoreNumber(activePrintTranscript.cumulativeAverage, roundingMode, true)}
-                </span>
-              </p>
-              {printMode === 'transcript-converted' && (
-                <p className="font-mono text-[9.5px]">
-                  Konversi: {db.SETTINGS.CONVERSION_ORIG_MIN ?? 0}–
-                  {db.SETTINGS.CONVERSION_ORIG_MAX ?? 100} →{' '}
-                  {db.SETTINGS.CONVERSION_TARGET_MIN ?? 75}–
-                  {db.SETTINGS.CONVERSION_TARGET_MAX ?? 95}
-                </p>
-              )}
-            </div>
+          <div className="mb-2.5 text-[11px] text-black">
+            <p>
+              <strong>Nama Lengkap:</strong>{' '}
+              <span className="font-bold uppercase">{transcriptStudent.NAME}</span>
+            </p>
+            <p>
+              <strong>NIS / NISN:</strong> {transcriptStudent.NIS || '-'} /{' '}
+              {transcriptStudent.NISN || '-'}
+            </p>
           </div>
 
           <div>
@@ -1423,6 +1473,12 @@ export const RecapPage: React.FC<RecapPageProps> = ({ db, workingYear }) => {
                 </tr>
               </tbody>
             </table>
+            <div className="mt-2 text-[11px] text-black">
+              <strong>Rata-rata Kumulatif:</strong>{' '}
+              <span className="font-mono font-bold">
+                {formatScoreNumber(activePrintTranscript.cumulativeAverage, roundingMode, true)}
+              </span>
+            </div>
           </div>
 
           {/* Tabel Riwayat Jenjang & Kelas — Khusus Transkrip Nilai Asli (Bukan Konversi) */}
@@ -1472,6 +1528,34 @@ export const RecapPage: React.FC<RecapPageProps> = ({ db, workingYear }) => {
               </table>
             </div>
           )}
+
+          {/* Tanda Tangan Kepala Muadalah */}
+          <div className="mt-5 flex justify-end text-[11px] text-black">
+            <div className="w-60 text-center">
+              <p>
+                {db.SETTINGS.CITY || 'Kota'},{' '}
+                {formatDateDDMMYYYY(
+                  db.SETTINGS.REPORT_DATE || new Date().toISOString().slice(0, 10)
+                )}
+              </p>
+              <p className="mt-0.5 font-bold">Kepala Muadalah</p>
+              <div className="my-0.5 flex h-[64px] items-center justify-center overflow-hidden py-1">
+                {db.SETTINGS.PRINCIPAL_SIGNATURE && (
+                  <img
+                    src={db.SETTINGS.PRINCIPAL_SIGNATURE}
+                    alt="Tanda tangan Kepala Muadalah"
+                    className="max-h-full max-w-[155px] object-contain mix-blend-multiply"
+                  />
+                )}
+              </div>
+              <p className="font-bold underline">
+                {db.SETTINGS.PRINCIPAL_NAME || '________________________'}
+              </p>
+              {db.SETTINGS.PRINCIPAL_NIP && (
+                <p className="text-[10px]">NIP. {db.SETTINGS.PRINCIPAL_NIP}</p>
+              )}
+            </div>
+          </div>
         </div>
       )}
     </>

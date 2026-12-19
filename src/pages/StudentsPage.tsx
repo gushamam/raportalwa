@@ -83,6 +83,8 @@ interface StudentsPageProps {
   db: Omit<ERaporDatabase, 'initialized'>;
   user: PublicUser;
   workingYear: string;
+  searchValue?: string;
+  onSearchChange?: (value: string) => void;
   onRefresh: () => Promise<void>;
   onToast: (type: 'success' | 'error' | 'info', msg: string) => void;
 }
@@ -494,6 +496,8 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
   db,
   user,
   workingYear,
+  searchValue,
+  onSearchChange,
   onRefresh,
   onToast,
 }) => {
@@ -509,7 +513,15 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
 
   const [classFilter, setClassFilter] = useState<string>('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'AKTIF_SKORS' | StudentStatus>('AKTIF_SKORS');
-  const [search, setSearch] = useState('');
+  const [localSearch, setLocalSearch] = useState('');
+  const search = searchValue !== undefined ? searchValue : localSearch;
+  const setSearch = (next: string) => {
+    if (onSearchChange) {
+      onSearchChange(next);
+    } else {
+      setLocalSearch(next);
+    }
+  };
   const [sort, setSort] = useState<SortState<StudentSortKey>>({
     key: 'name',
     direction: 'asc',
@@ -585,6 +597,26 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
   const lastKkFileRef = useRef<File | null>(null);
 
   const excelInputRef = useRef<HTMLInputElement | null>(null);
+  const [excelMenuOpen, setExcelMenuOpen] = useState(false);
+  const excelMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!excelMenuOpen) return;
+    const onDocDown = (e: MouseEvent) => {
+      if (excelMenuRef.current && !excelMenuRef.current.contains(e.target as Node)) {
+        setExcelMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setExcelMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onDocDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onDocDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [excelMenuOpen]);
 
   useEffect(() => {
     if (!parentDropdownOpen) return;
@@ -2283,12 +2315,14 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
               <p className="font-arabic text-[22px] font-bold leading-snug text-black" dir="auto">
                 {db.SETTINGS.SCHOOL_NAME}
               </p>
+              {db.SETTINGS.INSTITUTION_NAME?.trim() && (
+                <p className="mt-0.5 whitespace-pre-line text-[13px] font-bold uppercase leading-snug text-black">
+                  {db.SETTINGS.INSTITUTION_NAME.trim()}
+                </p>
+              )}
               <p className="font-arabic mt-1 text-[20px] font-bold leading-snug text-black" dir="rtl">
                 {arabicTitle}
               </p>
-              <h2 className="mt-1 text-[16px] font-extrabold uppercase tracking-wider text-black">
-                BIODATA PESERTA DIDIK
-              </h2>
             </div>
             {hasLogo && <div className="h-[22mm] w-[22mm] shrink-0" aria-hidden="true" />}
           </div>
@@ -2412,23 +2446,14 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
   return (
     <>
       <div className="no-print space-y-5">
-        {/* Action Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] p-4">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari nama / NIS / NISN / NIK..."
-                className="w-72 rounded-lg border border-[#d9ceb4] bg-white py-2 pl-9 pr-3 text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
-              />
-            </div>
-
+        {/* Action Toolbar — 1 Baris (Pencarian digabung di Header) */}
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#DED7C8] bg-white p-3.5 shadow-[0_1px_3px_rgba(0,0,0,0.02)] lg:flex-nowrap">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 lg:flex-nowrap">
             <select
               value={classFilter}
               onChange={(e) => setClassFilter(e.target.value)}
-              className="rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+              aria-label="Filter Kelas"
+              className="max-w-[150px] shrink-0 rounded-lg border border-[#DED7C8] bg-white px-2.5 py-2 text-xs text-[#1B2421] focus:border-[#0A5C43] focus:outline-none sm:text-sm"
             >
               <option value="ALL">Semua Kelas</option>
               {yearClasses.map((c) => (
@@ -2441,7 +2466,8 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as 'ALL' | 'AKTIF_SKORS' | StudentStatus)}
-              className="rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+              aria-label="Filter Status"
+              className="shrink-0 rounded-lg border border-[#DED7C8] bg-white px-2.5 py-2 text-xs text-[#1B2421] focus:border-[#0A5C43] focus:outline-none sm:text-sm"
             >
               <option value="AKTIF_SKORS">Status: Aktif &amp; Skors</option>
               <option value="AKTIF">Status: Aktif</option>
@@ -2451,29 +2477,31 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
             </select>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex shrink-0 flex-wrap items-center gap-1.5 lg:flex-nowrap">
             {!isPublik && selectedVisibleStudents.length > 0 && (
               <>
                 <button
                   type="button"
                   onClick={() => triggerPrintBiodata(selectedVisibleStudents)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#064e3b] bg-white px-3 py-2 text-xs font-semibold text-[#064e3b] hover:bg-emerald-50"
+                  title={`Cetak Biodata (${selectedVisibleStudents.length} siswa)`}
+                  className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#0A5C43] bg-white px-2.5 py-2 text-xs font-semibold text-[#0A5C43] hover:bg-[#E8F3EE]"
                 >
-                  <Printer className="h-4 w-4" />
-                  <span>Cetak Biodata ({selectedVisibleStudents.length})</span>
+                  <Printer className="h-3.5 w-3.5 shrink-0" />
+                  <span>Cetak ({selectedVisibleStudents.length})</span>
                 </button>
                 {canEdit && (
                   <button
                     type="button"
                     disabled={bulkDeleting}
                     onClick={() => setBulkDeleteConfirmOpen(true)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-60"
+                    title={`Hapus Terpilih (${selectedVisibleStudents.length} siswa)`}
+                    className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-red-300 bg-red-50 px-2.5 py-2 text-xs font-semibold text-[#C53030] hover:bg-red-100 disabled:opacity-60"
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <Trash2 className="h-3.5 w-3.5 shrink-0" />
                     <span>
                       {bulkDeleting
                         ? 'Menghapus...'
-                        : `Hapus Terpilih (${selectedVisibleStudents.length})`}
+                        : `Hapus (${selectedVisibleStudents.length})`}
                     </span>
                   </button>
                 )}
@@ -2488,50 +2516,14 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                 setOrphanSubFilter('ALL');
                 setStatsModalOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#d4af37] bg-amber-50 px-3 py-2 text-xs font-semibold text-[#064e3b] hover:bg-amber-100"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#DED7C8] bg-[#FCFAF6] px-2.5 py-2 text-xs font-semibold text-[#0A5C43] hover:bg-[#E8F3EE]"
             >
-              <BarChart3 className="h-4 w-4" />
+              <BarChart3 className="h-3.5 w-3.5 shrink-0" />
               <span>Statistik</span>
             </button>
 
             {!isPublik && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => downloadStudentTemplate(yearClasses)}
-                  title="Unduh Template Excel"
-                  aria-label="Unduh Template Excel"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                >
-                  <ExcelIcon className="h-4 w-4" />
-                  <span>Template</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => exportStudentsToExcel(sortedYearStudents, db.CLASSES)}
-                  title="Ekspor Data Siswa ke Excel"
-                  aria-label="Ekspor Data Siswa ke Excel"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                >
-                  <ExcelIcon className="h-4 w-4" />
-                  <span>Ekspor</span>
-                </button>
-              </>
-            )}
-
-            {canEdit && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => excelInputRef.current?.click()}
-                  title="Impor Data Siswa dari Excel"
-                  aria-label="Impor Data Siswa dari Excel"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                >
-                  <ExcelIcon className="h-4 w-4" />
-                  <span>Impor</span>
-                </button>
+              <div className="relative shrink-0" ref={excelMenuRef}>
                 <input
                   ref={excelInputRef}
                   type="file"
@@ -2539,33 +2531,97 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                   onChange={handleImportExcel}
                   className="hidden"
                 />
-
                 <button
                   type="button"
-                  onClick={openAdd}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-purple-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-purple-700"
+                  onClick={() => setExcelMenuOpen((prev) => !prev)}
+                  aria-expanded={excelMenuOpen}
+                  aria-haspopup="menu"
+                  title="Menu Excel (Template, Impor, Ekspor)"
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#DED7C8] bg-white px-2.5 py-2 text-xs font-semibold text-[#1B2421] hover:bg-[#FCFAF6]"
                 >
-                  <Plus className="h-4 w-4" />
-                  <span>Tambah Siswa</span>
+                  <ExcelIcon className="h-3.5 w-3.5 shrink-0" />
+                  <span>Excel</span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 text-[#53625C] transition-transform ${
+                      excelMenuOpen ? 'rotate-180' : ''
+                    }`}
+                  />
                 </button>
-              </>
+
+                {excelMenuOpen && (
+                  <div
+                    role="menu"
+                    className="absolute right-0 z-40 mt-2 w-48 overflow-hidden rounded-xl border border-[#DED7C8] bg-white py-1.5 shadow-xl"
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setExcelMenuOpen(false);
+                        downloadStudentTemplate(yearClasses);
+                      }}
+                      className="flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2 text-left text-xs font-medium text-[#1B2421] hover:bg-[#E8F3EE]"
+                    >
+                      <ExcelIcon className="h-4 w-4 shrink-0" />
+                      <span>Template Excel</span>
+                    </button>
+                    {canEdit && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setExcelMenuOpen(false);
+                          excelInputRef.current?.click();
+                        }}
+                        className="flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2 text-left text-xs font-medium text-[#1B2421] hover:bg-[#E8F3EE]"
+                      >
+                        <Upload className="h-4 w-4 shrink-0 text-[#0A5C43]" />
+                        <span>Import Excel</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setExcelMenuOpen(false);
+                        exportStudentsToExcel(sortedYearStudents, db.CLASSES);
+                      }}
+                      className="flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2 text-left text-xs font-medium text-[#1B2421] hover:bg-[#E8F3EE]"
+                    >
+                      <ExcelIcon className="h-4 w-4 shrink-0" />
+                      <span>Export Excel</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {canEdit && (
+              <button
+                type="button"
+                onClick={openAdd}
+                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0A5C43] px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#074532]"
+              >
+                <Plus className="h-3.5 w-3.5 shrink-0" />
+                <span>Tambah Siswa</span>
+              </button>
             )}
           </div>
         </div>
 
         {/* Students Table */}
-        <div className="overflow-hidden rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3]">
+        <div className="overflow-hidden rounded-xl border border-[#DED7C8] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.02)]">
           <div className="max-h-[70vh] overflow-auto">
             <table className="w-full text-left text-sm">
-              <thead className="sticky top-0 z-20 bg-[#064e3b] text-white">
-                <tr className="border-b border-[#042f24] bg-[#064e3b] text-xs font-semibold text-white">
+              <thead className="sticky top-0 z-20 bg-[#063828] text-white">
+                <tr className="border-b border-[#042419] bg-[#063828] text-xs font-semibold text-white">
                   {!isPublik && (
                     <th className="w-10 px-4 py-3">
                       <button type="button" onClick={toggleAll} aria-label="Pilih semua">
                         {selectedVisibleStudents.length === sortedYearStudents.length && sortedYearStudents.length > 0 ? (
-                          <CheckSquare className="h-4 w-4 text-[#fde047]" />
+                          <CheckSquare className="h-4 w-4 text-white" />
                         ) : (
-                          <Square className="h-4 w-4 text-emerald-200/80" />
+                          <Square className="h-4 w-4 text-white/75" />
                         )}
                       </button>
                     </th>
@@ -2610,10 +2666,10 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                   <th className="px-4 py-3 text-right">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#e6dcc6]/70">
+              <tbody className="divide-y divide-[#ECE6DA]">
                 {sortedYearStudents.length === 0 ? (
                   <tr>
-                    <td colSpan={isPublik ? 8 : 9} className="py-10 text-center text-sm text-slate-500">
+                    <td colSpan={isPublik ? 8 : 9} className="py-10 text-center text-sm text-[#53625C]">
                       Tidak ada data siswa yang sesuai filter.
                     </td>
                   </tr>
@@ -2626,15 +2682,15 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                     return (
                     <tr
                       key={s.STUDENT_ID}
-                      className={isSkors ? 'bg-yellow-500/10 hover:bg-yellow-500/15' : 'hover:bg-[#f6f2e8]/60'}
+                      className={isSkors ? 'bg-yellow-500/10 hover:bg-yellow-500/15' : 'hover:bg-[#FCFAF6]'}
                     >
                       {!isPublik && (
                         <td className="px-4 py-2.5">
                           <button type="button" onClick={() => toggleOne(s.STUDENT_ID)}>
                             {selectedIds.has(s.STUDENT_ID) ? (
-                              <CheckSquare className="h-4 w-4 text-[#064e3b]" />
+                              <CheckSquare className="h-4 w-4 text-[#0A5C43]" />
                             ) : (
-                              <Square className="h-4 w-4 text-slate-400" />
+                              <Square className="h-4 w-4 text-[#53625C]" />
                             )}
                           </button>
                         </td>
@@ -2644,39 +2700,39 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                           <img
                             src={s.PHOTO}
                             alt={`Foto ${toProperCase(s.NAME)}`}
-                            className="mx-auto h-11 w-9 rounded-md border border-[#d9ceb4] object-cover shadow-2xs"
+                            className="mx-auto h-11 w-9 rounded-md border border-[#DED7C8] object-cover shadow-2xs"
                             loading="lazy"
                           />
                         ) : (
                           <div
                             aria-label={`Belum ada foto ${toProperCase(s.NAME)}`}
-                            className="mx-auto flex h-11 w-9 items-center justify-center rounded-md border border-[#e6dcc6] bg-slate-100/80 text-slate-400 dark:border-white/15 dark:bg-white/[0.06]"
+                            className="mx-auto flex h-11 w-9 items-center justify-center rounded-md border border-[#DED7C8] bg-[#ECE6DA] text-[#53625C] dark:border-white/15 dark:bg-white/[0.06]"
                           >
                             <User className="h-4 w-4" />
                           </div>
                         )}
                       </td>
-                      <td className={`px-3 py-2.5 text-center font-mono text-xs tabular-nums ${isSkors ? skorsTextClass : 'text-slate-600'}`}>
+                      <td className={`px-3 py-2.5 text-center font-mono text-xs tabular-nums ${isSkors ? skorsTextClass : 'text-[#53625C]'}`}>
                         {rowNo}
                       </td>
-                      <td className={`px-3 py-2.5 font-mono text-xs tabular-nums ${isSkors ? skorsTextClass : 'text-slate-700'}`}>
+                      <td className={`px-3 py-2.5 font-mono text-xs tabular-nums ${isSkors ? skorsTextClass : 'text-[#1B2421]'}`}>
                         {s.NISN || '-'}
                       </td>
-                      <td className={`px-3 py-2.5 font-semibold ${isSkors ? skorsTextClass : 'text-slate-900'}`}>
+                      <td className={`px-3 py-2.5 font-semibold ${isSkors ? skorsTextClass : 'text-[#1B2421]'}`}>
                         <div>{toProperCase(s.NAME)}</div>
                         {s.STATUS !== 'AKTIF' && (
-                          <div className={`font-mono text-xs font-normal ${isSkors ? 'text-yellow-600/80 dark:text-yellow-400/80' : 'text-red-600'}`}>
+                          <div className={`font-mono text-xs font-normal ${isSkors ? 'text-yellow-600/80 dark:text-yellow-400/80' : 'text-[#C53030]'}`}>
                             {s.STATUS === 'NONAKTIF' ? 'NON AKTIF' : 'SKORS'}
                           </div>
                         )}
                       </td>
-                      <td className={`px-3 py-2.5 text-xs font-medium ${isSkors ? skorsTextClass : 'text-slate-800'}`}>
+                      <td className={`px-3 py-2.5 text-xs font-medium ${isSkors ? skorsTextClass : 'text-[#1B2421]'}`}>
                         {classMap.get(s.CLASS_ID)?.CLASS_NAME || '-'}
                       </td>
-                      <td className={`px-3 py-2.5 font-mono text-xs tabular-nums ${isSkors ? skorsTextClass : 'text-slate-700'}`}>
+                      <td className={`px-3 py-2.5 font-mono text-xs tabular-nums ${isSkors ? skorsTextClass : 'text-[#1B2421]'}`}>
                         {formatDateDDMMYYYY(s.BIRTH_DATE) || '-'}
                       </td>
-                      <td className={`px-3 py-2.5 text-xs ${isSkors ? skorsTextClass : 'text-slate-700'}`}>
+                      <td className={`px-3 py-2.5 text-xs ${isSkors ? skorsTextClass : 'text-[#1B2421]'}`}>
                         {s.REGENCY || '-'}
                       </td>
                       <td className="px-4 py-2.5 text-right">
@@ -2684,7 +2740,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                           <button
                             type="button"
                             onClick={() => setPreviewBio(s)}
-                            className="rounded-lg border border-[#d9ceb4] bg-white p-1.5 text-[#064e3b] transition-colors hover:bg-emerald-50"
+                            className="rounded-lg border border-[#DED7C8] bg-white p-1.5 text-[#0A5C43] transition-colors hover:bg-[#E8F3EE]"
                             title={isPublik ? 'Lihat Biodata Siswa' : 'Lihat & Cetak Biodata'}
                             aria-label="Biodata"
                           >
@@ -2695,7 +2751,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                               <button
                                 type="button"
                                 onClick={() => openEdit(s)}
-                                className="rounded-lg border border-[#d9ceb4] bg-white p-1.5 text-[#064e3b] transition-colors hover:bg-emerald-50"
+                                className="rounded-lg border border-[#DED7C8] bg-white p-1.5 text-[#0A5C43] transition-colors hover:bg-[#E8F3EE]"
                                 title="Edit Biodata Siswa"
                                 aria-label="Edit"
                               >
@@ -2704,7 +2760,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                               <button
                                 type="button"
                                 onClick={() => setDeleteTarget(s)}
-                                className="rounded-lg border border-red-200 bg-white p-1.5 text-red-700 transition-colors hover:bg-red-50"
+                                className="rounded-lg border border-red-200 bg-white p-1.5 text-[#C53030] transition-colors hover:bg-red-50"
                                 title="Hapus"
                                 aria-label="Hapus"
                               >
@@ -2723,26 +2779,26 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
           </div>
 
           {/* Pagination Footer */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e6dcc6] bg-[#f8f3e6] px-4 py-3">
-            <div className="flex flex-wrap items-center gap-3 text-sm text-slate-700">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#DED7C8] bg-[#FCFAF6] px-4 py-3">
+            <div className="flex flex-wrap items-center gap-3 text-sm text-[#53625C]">
               <span>
                 Menampilkan{' '}
-                <strong className="font-mono text-slate-900">
+                <strong className="font-mono text-[#1B2421]">
                   {sortedYearStudents.length === 0 ? 0 : (safePage - 1) * pageSize + 1}
                 </strong>
                 {' – '}
-                <strong className="font-mono text-slate-900">
+                <strong className="font-mono text-[#1B2421]">
                   {Math.min(safePage * pageSize, sortedYearStudents.length)}
                 </strong>{' '}
                 dari{' '}
-                <strong className="font-mono text-slate-900">{sortedYearStudents.length}</strong>{' '}
+                <strong className="font-mono text-[#1B2421]">{sortedYearStudents.length}</strong>{' '}
                 siswa
               </span>
               <select
                 aria-label="Jumlah baris per halaman"
                 value={pageSize}
                 onChange={(e) => setPageSize(Number(e.target.value))}
-                className="rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1 text-sm font-medium text-slate-800"
+                className="rounded-lg border border-[#DED7C8] bg-white px-2.5 py-1 text-sm font-medium text-[#1B2421]"
               >
                 {[10, 25, 50, 100].map((sz) => (
                   <option key={sz} value={sz}>
@@ -2757,19 +2813,19 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                 type="button"
                 disabled={safePage <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#d9ceb4] bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-45"
+                className="inline-flex items-center gap-1 rounded-lg border border-[#DED7C8] bg-white px-3 py-1.5 text-sm font-semibold text-[#1B2421] hover:bg-[#FCFAF6] disabled:opacity-45"
               >
                 <ChevronLeft className="h-4 w-4" />
                 <span>Sebelumnya</span>
               </button>
-              <span className="px-2.5 font-mono text-sm font-semibold text-slate-800">
+              <span className="px-2.5 font-mono text-sm font-semibold text-[#1B2421]">
                 Hal {safePage} / {totalPages}
               </span>
               <button
                 type="button"
                 disabled={safePage >= totalPages}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#d9ceb4] bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-45"
+                className="inline-flex items-center gap-1 rounded-lg border border-[#DED7C8] bg-white px-3 py-1.5 text-sm font-semibold text-[#1B2421] hover:bg-[#FCFAF6] disabled:opacity-45"
               >
                 <span>Berikutnya</span>
                 <ChevronRight className="h-4 w-4" />
@@ -2781,21 +2837,21 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
         {/* Add/Edit Student Modal */}
         {modalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-            <div className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] shadow-2xl">
-              <div className="sticky top-0 z-10 border-b border-[#e6dcc6] bg-[#fdfaf3] px-6 pt-4 pb-0">
+            <div className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-[#DED7C8] bg-white shadow-2xl">
+              <div className="sticky top-0 z-10 border-b border-[#DED7C8] bg-white px-6 pt-4 pb-0">
                 <div className="flex items-center justify-between pb-3">
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <h3 className="text-base font-bold text-slate-900">
+                    <h3 className="text-base font-bold text-[#1B2421]">
                       {form.STUDENT_ID ? 'Edit Biodata Siswa' : 'Tambah Siswa Baru'}
                     </h3>
-                    <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#064e3b]">
+                    <span className="rounded-md border border-[#0A5C43]/25 bg-[#E8F3EE] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#0A5C43]">
                       Riwayat dari TA {form.ENTRY_YEAR || workingYear}
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={() => setModalOpen(false)}
-                    className="rounded-lg p-1 text-slate-500 hover:bg-slate-200/60"
+                    className="rounded-lg p-1 text-[#53625C] hover:bg-[#ECE6DA]"
                   >
                     <X className="h-5 w-5" />
                   </button>
@@ -2823,7 +2879,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                 {/* Identity & Photo */}
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                       NIK (16 Digit — Auto Deteksi Wilayah &amp; TTL)
                     </label>
                     <div className="flex gap-1.5">
@@ -2848,12 +2904,12 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                           }
                         }}
                         placeholder="330201..."
-                        className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 font-mono text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                        className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 font-mono text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                       />
                       <button
                         type="button"
                         onClick={() => handleNikLookup(form.NIK)}
-                        className="shrink-0 rounded-lg border border-[#d9ceb4] bg-white px-2.5 text-xs font-semibold text-[#064e3b] hover:bg-emerald-50"
+                        className="shrink-0 rounded-lg border border-[#DED7C8] bg-white px-2.5 text-xs font-semibold text-[#0A5C43] hover:bg-[#E8F3EE]"
                         title="Deteksi Wilayah NIK"
                       >
                         <Sparkles className="h-4 w-4" />
@@ -2862,19 +2918,19 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                   </div>
 
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                       Nomor Kartu Keluarga (KK)
                     </label>
                     <input
                       value={form.KK_NUMBER}
                       maxLength={16}
                       onChange={(e) => handleKkNumberChange(e.target.value)}
-                      className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 font-mono text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                      className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 font-mono text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                     />
                   </div>
 
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                       NIS / NISN
                     </label>
                     <div className="grid grid-cols-2 gap-2">
@@ -2882,22 +2938,22 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                         placeholder="NIS"
                         value={form.NIS}
                         onChange={(e) => setForm({ ...form, NIS: e.target.value })}
-                        className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 font-mono text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                        className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 font-mono text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                       />
                       <input
                         placeholder="NISN"
                         value={form.NISN}
                         onChange={(e) => setForm({ ...form, NISN: e.target.value })}
-                        className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 font-mono text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                        className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 font-mono text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                       />
                     </div>
                   </div>
                 </div>
 
                 {siblingMatch && (
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#d4af37]/60 bg-amber-50/70 px-4 py-3 text-xs text-slate-800">
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#0A5C43]/25 bg-[#E8F3EE] px-4 py-3 text-xs text-[#1B2421]">
                     <div className="flex items-center gap-2">
-                      <UserCheck className="h-4 w-4 text-[#064e3b]" />
+                      <UserCheck className="h-4 w-4 text-[#0A5C43]" />
                       <span>
                         No. KK cocok dengan <strong>{siblingMatch.NAME}</strong> (saudara). Nama Ayah &amp; Ibu otomatis diisi; salin juga alamat &amp; no. HP?
                       </span>
@@ -2957,7 +3013,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                             : next;
                         });
                       }}
-                      className="rounded-lg bg-[#064e3b] px-3 py-1.5 font-semibold text-white hover:bg-[#042f24]"
+                      className="rounded-lg bg-[#0A5C43] px-3 py-1.5 font-semibold text-white hover:bg-[#074532]"
                     >
                       Salin Alamat &amp; Keluarga
                     </button>
@@ -2966,7 +3022,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
 
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                   <div className="md:col-span-2">
-                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                       Nama Lengkap Siswa *
                     </label>
                     <input
@@ -2979,17 +3035,17 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                           NAME: toProperCase(prev.NAME),
                         }))
                       }
-                      className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                      className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                       Jenis Kelamin
                     </label>
                     <select
                       value={form.GENDER}
                       onChange={(e) => setForm({ ...form, GENDER: e.target.value as Gender })}
-                      className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                      className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                     >
                       <option value="L">Laki-laki (L)</option>
                       <option value="P">Perempuan (P)</option>
@@ -2997,17 +3053,17 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                   </div>
 
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                       Tempat Lahir
                     </label>
                     <input
                       value={form.BIRTH_PLACE}
                       onChange={(e) => setForm({ ...form, BIRTH_PLACE: e.target.value })}
-                      className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                      className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                       Tanggal Lahir (dd/mm/yyyy)
                     </label>
                     <DateInputDDMMYYYY
@@ -3016,13 +3072,13 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                       Kelas ({workingYear})
                     </label>
                     <select
                       value={form.CLASS_ID}
                       onChange={(e) => setForm({ ...form, CLASS_ID: e.target.value })}
-                      className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                      className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                     >
                       <option value="">-- Pilih Kelas --</option>
                       {yearClasses.map((c) => (
@@ -3034,10 +3090,10 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                   </div>
 
                   <div className="md:col-span-3">
-                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                       Urutan Anak dalam Keluarga
                     </label>
-                    <div className="flex flex-wrap items-center gap-2 text-sm text-slate-700">
+                    <div className="flex flex-wrap items-center gap-2 text-sm text-[#1B2421]">
                       <span>Anak ke</span>
                       <input
                         type="number"
@@ -3048,7 +3104,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                           setForm({ ...form, CHILD_ORDER: e.target.value.replace(/\D/g, '') })
                         }
                         placeholder="1"
-                        className="w-24 rounded-lg border border-[#d9ceb4] bg-white px-3 py-1.5 text-center font-mono text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                        className="w-24 rounded-lg border border-[#DED7C8] bg-white px-3 py-1.5 text-center font-mono text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                       />
                       <span>dari</span>
                       <input
@@ -3060,7 +3116,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                           setForm({ ...form, SIBLING_COUNT: e.target.value.replace(/\D/g, '') })
                         }
                         placeholder="2"
-                        className="w-24 rounded-lg border border-[#d9ceb4] bg-white px-3 py-1.5 text-center font-mono text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                        className="w-24 rounded-lg border border-[#DED7C8] bg-white px-3 py-1.5 text-center font-mono text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                       />
                       <span>bersaudara</span>
                     </div>
@@ -3068,9 +3124,9 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                 </div>
 
                 {/* Address */}
-                <div className="space-y-4 rounded-xl border border-[#e6dcc6] bg-white p-4">
+                <div className="space-y-4 rounded-xl border border-[#DED7C8] bg-white p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-bold uppercase tracking-wide text-slate-700">
+                    <span className="text-xs font-bold uppercase tracking-wide text-[#1B2421]">
                       Alamat Domisili
                     </span>
                     <div className="flex flex-wrap gap-2">
@@ -3079,8 +3135,8 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                         onClick={() => void handleSwitchAddressMode('NIK')}
                         className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                           addressMode === 'NIK'
-                            ? 'bg-[#064e3b] text-white'
-                            : 'border border-[#d9ceb4] bg-[#fdfaf3] text-slate-700 hover:bg-[#f6f2e8]'
+                            ? 'bg-[#0A5C43] text-white'
+                            : 'border border-[#DED7C8] bg-[#FCFAF6] text-[#1B2421] hover:bg-[#E8F3EE]'
                         }`}
                       >
                         Sesuai NIK (Default)
@@ -3090,8 +3146,8 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                         onClick={() => void handleSwitchAddressMode('CASCADE')}
                         className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                           addressMode === 'CASCADE'
-                            ? 'bg-[#064e3b] text-white'
-                            : 'border border-[#d9ceb4] bg-[#fdfaf3] text-slate-700 hover:bg-[#f6f2e8]'
+                            ? 'bg-[#0A5C43] text-white'
+                            : 'border border-[#DED7C8] bg-[#FCFAF6] text-[#1B2421] hover:bg-[#E8F3EE]'
                         }`}
                       >
                         Berbeda dengan NIK (Pilih Wilayah)
@@ -3101,7 +3157,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
 
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                     <div className="md:col-span-2">
-                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                      <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                         Alamat Jalan / Dusun
                       </label>
                       <input
@@ -3118,16 +3174,16 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                               : {}),
                           }));
                         }}
-                        className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                        className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-semibold text-slate-700">RT / RW</label>
+                      <label className="mb-1 block text-xs font-semibold text-[#1B2421]">RT / RW</label>
                       <input
                         value={form.RT_RW}
                         placeholder="001/002"
                         onChange={(e) => setForm({ ...form, RT_RW: e.target.value })}
-                        className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 font-mono text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                        className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 font-mono text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                       />
                     </div>
                   </div>
@@ -3136,47 +3192,47 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                     <div className="space-y-3">
                       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                         <div>
-                          <label className="mb-1 block text-xs font-semibold text-slate-700">
-                            1. Provinsi <span className="font-normal text-slate-500">(Otomatis dari NIK)</span>
+                          <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
+                            1. Provinsi <span className="font-normal text-[#53625C]">(Otomatis dari NIK)</span>
                           </label>
                           <input
                             readOnly
                             value={form.PROVINCE}
                             placeholder="Otomatis terisi dari 16 digit NIK"
-                            className="w-full rounded-lg border border-[#d9ceb4] bg-[#f8f5ec] px-3 py-2 text-sm text-slate-700 focus:outline-none"
+                            className="w-full rounded-lg border border-[#DED7C8] bg-[#FCFAF6] px-3 py-2 text-sm text-[#1B2421] focus:outline-none"
                           />
                         </div>
                         <div>
-                          <label className="mb-1 block text-xs font-semibold text-slate-700">
-                            2. Kabupaten / Kota <span className="font-normal text-slate-500">(Otomatis dari NIK)</span>
+                          <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
+                            2. Kabupaten / Kota <span className="font-normal text-[#53625C]">(Otomatis dari NIK)</span>
                           </label>
                           <input
                             readOnly
                             value={form.REGENCY}
                             placeholder="Otomatis terisi dari 16 digit NIK"
-                            className="w-full rounded-lg border border-[#d9ceb4] bg-[#f8f5ec] px-3 py-2 text-sm text-slate-700 focus:outline-none"
+                            className="w-full rounded-lg border border-[#DED7C8] bg-[#FCFAF6] px-3 py-2 text-sm text-[#1B2421] focus:outline-none"
                           />
                         </div>
                         <div>
-                          <label className="mb-1 block text-xs font-semibold text-slate-700">
-                            3. Kecamatan <span className="font-normal text-slate-500">(Otomatis dari NIK)</span>
+                          <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
+                            3. Kecamatan <span className="font-normal text-[#53625C]">(Otomatis dari NIK)</span>
                           </label>
                           <input
                             readOnly
                             value={form.DISTRICT}
                             placeholder="Otomatis terisi dari 16 digit NIK"
-                            className="w-full rounded-lg border border-[#d9ceb4] bg-[#f8f5ec] px-3 py-2 text-sm text-slate-700 focus:outline-none"
+                            className="w-full rounded-lg border border-[#DED7C8] bg-[#FCFAF6] px-3 py-2 text-sm text-[#1B2421] focus:outline-none"
                           />
                         </div>
                         <div>
-                          <label className="mb-1 block text-xs font-semibold text-slate-700">
+                          <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                             4. Desa / Kelurahan
                           </label>
                           {villages.length > 0 ? (
                             <select
                               value={form.VILLAGE}
                               onChange={(e) => setForm({ ...form, VILLAGE: e.target.value })}
-                              className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                              className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                             >
                               <option value="">-- Pilih Desa/Kelurahan --</option>
                               {form.VILLAGE &&
@@ -3194,13 +3250,13 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                               value={form.VILLAGE}
                               onChange={(e) => setForm({ ...form, VILLAGE: e.target.value })}
                               placeholder="Isi NIK 16 digit atau tulis desa/kelurahan"
-                              className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                              className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                             />
                           )}
                         </div>
                       </div>
                       {form.NIK.replace(/\D/g, '').length === 16 && nikRegion && !nikRegion.province && (
-                        <p className="text-[11px] font-medium text-amber-700">
+                        <p className="text-[11px] font-medium text-[#8A6112]">
                           Wilayah NIK tidak terdeteksi secara otomatis. Silakan klik &ldquo;Berbeda dengan NIK (Pilih Wilayah)&rdquo; untuk memilih Provinsi–Desa.
                         </p>
                       )}
@@ -3208,14 +3264,14 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                   ) : (
                     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                       <div>
-                        <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                           1. Provinsi
                         </label>
                         <select
                           value={selectedProvinceCode}
                           disabled={Boolean(loadingWilayah.provinces)}
                           onChange={(e) => void handleCascadeProvinceChange(e.target.value)}
-                          className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none disabled:bg-slate-100"
+                          className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none disabled:bg-[#ECE6DA]"
                         >
                           <option value="">
                             {loadingWilayah.provinces
@@ -3233,14 +3289,14 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                       </div>
 
                       <div>
-                        <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                           2. Kabupaten / Kota
                         </label>
                         <select
                           value={selectedRegencyCode}
                           disabled={!selectedProvinceCode || Boolean(loadingWilayah.regencies)}
                           onChange={(e) => void handleCascadeRegencyChange(e.target.value)}
-                          className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none disabled:bg-slate-100 disabled:text-slate-500"
+                          className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none disabled:bg-[#ECE6DA] disabled:text-[#53625C]"
                         >
                           <option value="">
                             {!selectedProvinceCode
@@ -3260,14 +3316,14 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                       </div>
 
                       <div>
-                        <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                           3. Kecamatan
                         </label>
                         <select
                           value={selectedDistrictCode}
                           disabled={!selectedRegencyCode || Boolean(loadingWilayah.districts)}
                           onChange={(e) => void handleCascadeDistrictChange(e.target.value)}
-                          className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none disabled:bg-slate-100 disabled:text-slate-500"
+                          className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none disabled:bg-[#ECE6DA] disabled:text-[#53625C]"
                         >
                           <option value="">
                             {!selectedRegencyCode
@@ -3287,14 +3343,14 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                       </div>
 
                       <div>
-                        <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                           4. Desa / Kelurahan
                         </label>
                         <select
                           value={form.VILLAGE}
                           disabled={!selectedDistrictCode || Boolean(loadingWilayah.villages)}
                           onChange={(e) => setForm({ ...form, VILLAGE: e.target.value })}
-                          className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none disabled:bg-slate-100 disabled:text-slate-500"
+                          className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none disabled:bg-[#ECE6DA] disabled:text-[#53625C]"
                         >
                           <option value="">
                             {!selectedDistrictCode
@@ -3319,7 +3375,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
 
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <div>
-                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                      <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                         Kedatangan / Tanggal Masuk (dd/mm/yyyy)
                       </label>
                       <DateInputDDMMYYYY
@@ -3328,27 +3384,27 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                      <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                         No. HP Orang Tua / Wali
                       </label>
                       <input
                         value={form.PHONE}
                         onChange={(e) => setForm({ ...form, PHONE: e.target.value })}
-                        className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 font-mono text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                        className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 font-mono text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                       />
                     </div>
                   </div>
                 </div>
 
                 {/* Parents & Wali Mode */}
-                <div className="space-y-4 rounded-xl border border-[#e6dcc6] bg-white p-4">
+                <div className="space-y-4 rounded-xl border border-[#DED7C8] bg-white p-4">
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <div>
                       <div className="mb-1 flex items-center justify-between gap-2">
-                        <label className="block text-xs font-semibold text-slate-700">
+                        <label className="block text-xs font-semibold text-[#1B2421]">
                           Nama Ayah Kandung
                         </label>
-                        <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-slate-700">
+                        <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-[#1B2421]">
                           <input
                             type="checkbox"
                             checked={Boolean(form.FATHER_DECEASED)}
@@ -3366,7 +3422,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                   : updated
                               );
                             }}
-                            className="h-3.5 w-3.5 rounded border-[#d9ceb4] text-[#064e3b] focus:ring-[#064e3b]"
+                            className="h-3.5 w-3.5 rounded border-[#DED7C8] text-[#0A5C43] focus:ring-[#0A5C43]"
                           />
                           <span>Sudah wafat (alm)</span>
                         </label>
@@ -3392,16 +3448,16 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                             );
                           }
                         }}
-                        className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                        className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                       />
                     </div>
 
                     <div>
                       <div className="mb-1 flex items-center justify-between gap-2">
-                        <label className="block text-xs font-semibold text-slate-700">
+                        <label className="block text-xs font-semibold text-[#1B2421]">
                           Nama Ibu Kandung
                         </label>
-                        <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-slate-700">
+                        <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-[#1B2421]">
                           <input
                             type="checkbox"
                             checked={Boolean(form.MOTHER_DECEASED)}
@@ -3419,7 +3475,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                   : updated
                               );
                             }}
-                            className="h-3.5 w-3.5 rounded border-[#d9ceb4] text-[#064e3b] focus:ring-[#064e3b]"
+                            className="h-3.5 w-3.5 rounded border-[#DED7C8] text-[#0A5C43] focus:ring-[#0A5C43]"
                           />
                           <span>Sudah wafat (alm)</span>
                         </label>
@@ -3445,13 +3501,13 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                             );
                           }
                         }}
-                        className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                        className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <span className="mb-1.5 block text-xs font-semibold text-slate-700">
+                    <span className="mb-1.5 block text-xs font-semibold text-[#1B2421]">
                       Input Wali
                     </span>
                     <div className="flex flex-wrap gap-2">
@@ -3480,8 +3536,8 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                           }}
                           className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                             form.WALI_MODE === mode
-                              ? 'bg-[#064e3b] text-white'
-                              : 'border border-[#d9ceb4] bg-[#fdfaf3] text-slate-700 hover:bg-[#f6f2e8]'
+                              ? 'bg-[#0A5C43] text-white'
+                              : 'border border-[#DED7C8] bg-[#FCFAF6] text-[#1B2421] hover:bg-[#E8F3EE]'
                           }`}
                         >
                           {label}
@@ -3491,12 +3547,12 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                   </div>
 
                   {form.WALI_MODE === 'ORANG_TUA_LAIN' && (
-                    <div ref={parentDropdownRef} className="relative rounded-xl border border-[#d4af37]/60 bg-amber-50/40 p-3">
-                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    <div ref={parentDropdownRef} className="relative rounded-xl border border-[#0A5C43]/25 bg-[#E8F3EE]/60 p-3">
+                      <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                         Cari &amp; Pilih dari Data Orang Tua Siswa Lain
                       </label>
                       <div className="relative">
-                        <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                        <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#53625C]" />
                         <input
                           value={parentSearch}
                           onFocus={() => setParentDropdownOpen(true)}
@@ -3505,22 +3561,22 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                             setParentDropdownOpen(true);
                           }}
                           placeholder="Ketik nama orang tua atau nama siswa lain..."
-                          className="w-full rounded-lg border border-[#d9ceb4] bg-white py-2 pl-9 pr-9 text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                          className="w-full rounded-lg border border-[#DED7C8] bg-white py-2 pl-9 pr-9 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                         />
                         <button
                           type="button"
                           onClick={() => setParentDropdownOpen((o) => !o)}
                           aria-label="Buka daftar orang tua"
-                          className="absolute right-2 top-1.5 rounded p-1 text-slate-500 hover:bg-slate-100"
+                          className="absolute right-2 top-1.5 rounded p-1 text-[#53625C] hover:bg-[#ECE6DA]"
                         >
                           <ChevronDown className="h-4 w-4" />
                         </button>
                       </div>
 
                       {parentDropdownOpen && (
-                        <div className="mt-1.5 max-h-52 w-full overflow-y-auto rounded-xl border border-[#d9ceb4] bg-white shadow-lg">
+                        <div className="mt-1.5 max-h-52 w-full overflow-y-auto rounded-xl border border-[#DED7C8] bg-white shadow-lg">
                           {filteredOtherParentOptions.length === 0 ? (
-                            <div className="px-3 py-4 text-center text-xs text-slate-500">
+                            <div className="px-3 py-4 text-center text-xs text-[#53625C]">
                               Tidak ada data orang tua yang cocok.
                             </div>
                           ) : (
@@ -3546,26 +3602,26 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                   setParentSearch(opt.parentName);
                                   setParentDropdownOpen(false);
                                 }}
-                                className="flex w-full flex-col items-start gap-0.5 border-b border-slate-100 px-3 py-2 text-left text-xs last:border-b-0 hover:bg-emerald-50"
+                                className="flex w-full flex-col items-start gap-0.5 border-b border-[#ECE6DA] px-3 py-2 text-left text-xs last:border-b-0 hover:bg-[#E8F3EE]"
                               >
                                 <div className="flex items-center gap-2">
-                                  <span className="font-semibold text-slate-900">
+                                  <span className="font-semibold text-[#1B2421]">
                                     {opt.parentName}
                                   </span>
-                                  <span className="rounded bg-[#064e3b]/10 px-1.5 py-0.5 text-[10px] font-semibold text-[#064e3b]">
+                                  <span className="rounded bg-[#E8F3EE] px-1.5 py-0.5 text-[10px] font-semibold text-[#0A5C43]">
                                     {opt.roleLabel}
                                   </span>
                                   {opt.deceased && (
-                                    <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700">
+                                    <span className="rounded bg-[#ECE6DA] px-1.5 py-0.5 text-[10px] font-semibold text-[#1B2421]">
                                       Alm
                                     </span>
                                   )}
                                 </div>
-                                <div className="text-[11px] text-slate-600">
+                                <div className="text-[11px] text-[#53625C]">
                                   Orang tua dari: {opt.childrenLabels.join(', ')}
                                 </div>
                                 {opt.address && (
-                                  <div className="text-[11px] text-slate-400">{opt.address}</div>
+                                  <div className="text-[11px] text-[#53625C]">{opt.address}</div>
                                 )}
                               </button>
                             ))
@@ -3577,7 +3633,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
 
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                     <div>
-                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                      <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                         Nama Wali
                       </label>
                       <input
@@ -3600,11 +3656,11 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                 : prev.WALI_RELATION,
                           }));
                         }}
-                        className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                        className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                      <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                         Hubungan Wali
                       </label>
                       <input
@@ -3619,11 +3675,11 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                             WALI_RELATION: e.target.value,
                           }))
                         }
-                        className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                        className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                      <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                         Alamat Wali
                       </label>
                       <input
@@ -3638,7 +3694,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                             WALI_ADDRESS: e.target.value,
                           }))
                         }
-                        className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                        className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                       />
                     </div>
                   </div>
@@ -3647,7 +3703,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                 {/* Photo & Status */}
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                       Pas Foto 3x4
                     </label>
                     <div className="flex items-center gap-3">
@@ -3655,7 +3711,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                         <img
                           src={form.PHOTO}
                           alt="Preview"
-                          className="h-14 w-11 rounded border border-[#d9ceb4] object-cover"
+                          className="h-14 w-11 rounded border border-[#DED7C8] object-cover"
                         />
                       )}
                       <input
@@ -3671,33 +3727,33 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                             onToast('error', 'Gagal memproses foto siswa.');
                           }
                         }}
-                        className="text-xs text-slate-600 file:mr-2 file:rounded-lg file:border-0 file:bg-[#064e3b] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white"
+                        className="text-xs text-[#53625C] file:mr-2 file:rounded-lg file:border-0 file:bg-[#0A5C43] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-700">Status</label>
+                    <label className="mb-1 block text-xs font-semibold text-[#1B2421]">Status</label>
                     <select
                       value={form.STATUS}
                       onChange={(e) =>
                         setForm({ ...form, STATUS: e.target.value as StudentStatus })
                       }
-                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:border-[#064e3b] focus:outline-none ${
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:border-[#0A5C43] focus:outline-none ${
                         form.STATUS === 'NONAKTIF'
-                          ? 'border-red-300 bg-red-50/40 font-bold text-red-700'
+                          ? 'border-red-300 bg-red-50/40 font-bold text-[#C53030]'
                           : form.STATUS === 'SKORS'
                           ? 'border-yellow-400 bg-yellow-50/50 font-bold text-yellow-600 dark:border-yellow-500/50 dark:bg-yellow-950/30 dark:text-yellow-400'
-                          : 'border-[#d9ceb4] bg-white font-semibold text-[#064e3b]'
+                          : 'border-[#DED7C8] bg-white font-semibold text-[#0A5C43]'
                       }`}
                     >
-                      <option value="AKTIF" className="font-semibold text-[#064e3b]">
+                      <option value="AKTIF" className="font-semibold text-[#0A5C43]">
                         AKTIF
                       </option>
                       <option value="SKORS" className="font-bold text-yellow-600 dark:text-yellow-400">
                         SKORS
                       </option>
-                      <option value="NONAKTIF" className="font-bold text-red-700">
+                      <option value="NONAKTIF" className="font-bold text-[#C53030]">
                         NON AKTIF
                       </option>
                     </select>
@@ -3707,14 +3763,14 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                       </p>
                     )}
                     {form.STATUS === 'NONAKTIF' && editInactiveReason && (
-                      <p className="mt-1 text-[11px] font-semibold text-red-700">
+                      <p className="mt-1 text-[11px] font-semibold text-[#C53030]">
                         Otomatis NON AKTIF (Keputusan kenaikan: {editInactiveReason})
                       </p>
                     )}
                   </div>
 
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                       {form.STATUS === 'NONAKTIF'
                         ? 'Tanggal Nonaktif / Lulus / Pindah (dd/mm/yyyy)'
                         : form.STATUS === 'SKORS'
@@ -3733,16 +3789,16 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                 {studentModalTab === 'keluarga' && (
                   <div className="space-y-5">
                     {/* Upload KK (Gambar / PDF) */}
-                    <div className="space-y-3.5 rounded-xl border border-[#d4af37]/60 bg-gradient-to-br from-emerald-50/70 via-[#fdfaf3] to-amber-50/50 p-4 dark:border-emerald-400/35 dark:from-emerald-950/75 dark:via-[#061f19]/90 dark:to-teal-950/60">
+                    <div className="space-y-3.5 rounded-xl border border-[#0A5C43]/25 bg-[#E8F3EE]/60 p-4 dark:border-emerald-400/35 dark:from-emerald-950/75 dark:via-[#061f19]/90 dark:to-teal-950/60">
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="space-y-1">
                           <div className="flex items-center gap-2">
-                            <FileText className="h-4 w-4 text-[#064e3b]" />
-                            <h4 className="text-xs font-bold uppercase tracking-wide text-[#064e3b]">
+                            <FileText className="h-4 w-4 text-[#0A5C43]" />
+                            <h4 className="text-xs font-bold uppercase tracking-wide text-[#0A5C43]">
                               Input Otomatis dari Upload Kartu Keluarga (KK)
                             </h4>
                           </div>
-                          <p className="text-[11px] leading-relaxed text-slate-600">
+                          <p className="text-[11px] leading-relaxed text-[#53625C]">
                             Unggah foto/scan (JPG, PNG, WEBP) atau PDF Kartu Keluarga. Sistem membaca No. KK (16 digit),
                             alamat lengkap (disinkronkan ke Biodata Utama untuk kolom yang masih kosong), NIK Ayah &amp; Ibu otomatis,
                             serta seluruh tabel anggota keluarga.
@@ -3765,7 +3821,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                             type="button"
                             disabled={kkExtracting}
                             onClick={() => kkFileInputRef.current?.click()}
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-purple-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-purple-700 disabled:opacity-60"
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0A5C43] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#074532] disabled:opacity-60"
                           >
                             {kkExtracting ? (
                               <>
@@ -3783,14 +3839,14 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                       </div>
 
                       {kkExtractError && (
-                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-[#C53030]">
                           <span className="min-w-0 flex-1">{kkExtractError}</span>
                           {lastKkFileRef.current && (
                             <button
                               type="button"
                               disabled={kkExtracting}
                               onClick={() => void handleUploadKkFile(lastKkFileRef.current)}
-                              className="shrink-0 rounded-md border border-red-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50"
+                              className="shrink-0 rounded-md border border-red-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#C53030] hover:bg-red-100 disabled:opacity-50"
                             >
                               Coba Lagi
                             </button>
@@ -3799,18 +3855,18 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                       )}
 
                       {kkExtractedResult && (
-                        <div className="space-y-3 rounded-xl border border-[#e6dcc6] bg-white p-3.5">
-                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e6dcc6] pb-2.5">
+                        <div className="space-y-3 rounded-xl border border-[#DED7C8] bg-white p-3.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ECE6DA] pb-2.5">
                             <div className="text-xs">
-                              <span className="font-bold text-[#064e3b]">Hasil Ekstraksi KK</span>
+                              <span className="font-bold text-[#0A5C43]">Hasil Ekstraksi KK</span>
                               {kkExtractedResult.no_kk && (
-                                <span className="ml-2 rounded bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#064e3b]">
+                                <span className="ml-2 rounded bg-[#E8F3EE] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#0A5C43]">
                                   No. KK: {kkExtractedResult.no_kk}
                                 </span>
                               )}
                               {kkExtractedResult.nama_kepala_keluarga && (
-                                <span className="ml-2 text-slate-600">
-                                  Kepala Keluarga: <strong>{kkExtractedResult.nama_kepala_keluarga}</strong>
+                                <span className="ml-2 text-[#53625C]">
+                                  Kepala Keluarga: <strong className="text-[#1B2421]">{kkExtractedResult.nama_kepala_keluarga}</strong>
                                 </span>
                               )}
                             </div>
@@ -3822,7 +3878,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                   applyKkToForm(kkExtractedResult, { overwriteExisting: false });
                                   onToast('info', 'Kolom kosong telah disinkronkan dari data KK.');
                                 }}
-                                className="rounded-lg bg-blue-600 px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-blue-700"
+                                className="rounded-lg bg-[#0A5C43] px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-[#074532]"
                               >
                                 Lengkapi Kolom Kosong
                               </button>
@@ -3832,14 +3888,14 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                   applyKkToForm(kkExtractedResult, { overwriteExisting: true });
                                   onToast('success', 'Seluruh data form diperbarui dari hasil KK.');
                                 }}
-                                className="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-700 transition-colors hover:bg-blue-100"
+                                className="rounded-lg border border-[#0A5C43]/25 bg-[#E8F3EE] px-2.5 py-1 text-[11px] font-semibold text-[#0A5C43] transition-colors hover:bg-[#D5EAE1]"
                               >
                                 Timpa Semua ke Form
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setKkShowJson((v) => !v)}
-                                className="inline-flex items-center gap-1 rounded-lg border border-[#d9ceb4] bg-[#fdfaf3] px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-[#f6f2e8]"
+                                className="inline-flex items-center gap-1 rounded-lg border border-[#DED7C8] bg-[#FCFAF6] px-2.5 py-1 text-[11px] font-semibold text-[#1B2421] hover:bg-[#E8F3EE]"
                               >
                                 <Code2 className="h-3.5 w-3.5" />
                                 <span>{kkShowJson ? 'Tutup JSON' : 'Lihat JSON'}</span>
@@ -3847,29 +3903,29 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                             </div>
                           </div>
 
-                          <div className="grid grid-cols-1 gap-2 rounded-lg bg-[#fdfaf3] p-2.5 text-[11px] text-slate-700 sm:grid-cols-2 lg:grid-cols-3">
+                          <div className="grid grid-cols-1 gap-2 rounded-lg bg-[#FCFAF6] p-2.5 text-[11px] text-[#1B2421] sm:grid-cols-2 lg:grid-cols-3">
                             <div>
-                              <span className="font-semibold text-slate-500">Alamat:</span>{' '}
+                              <span className="font-semibold text-[#53625C]">Alamat:</span>{' '}
                               {kkExtractedResult.alamat || '-'}
                             </div>
                             <div>
-                              <span className="font-semibold text-slate-500">RT / RW:</span>{' '}
+                              <span className="font-semibold text-[#53625C]">RT / RW:</span>{' '}
                               <span className="font-mono">{kkExtractedResult.rt_rw || '-'}</span>
                             </div>
                             <div>
-                              <span className="font-semibold text-slate-500">Desa/Kelurahan:</span>{' '}
+                              <span className="font-semibold text-[#53625C]">Desa/Kelurahan:</span>{' '}
                               {kkExtractedResult.desa_kelurahan || '-'}
                             </div>
                             <div>
-                              <span className="font-semibold text-slate-500">Kecamatan:</span>{' '}
+                              <span className="font-semibold text-[#53625C]">Kecamatan:</span>{' '}
                               {kkExtractedResult.kecamatan || '-'}
                             </div>
                             <div>
-                              <span className="font-semibold text-slate-500">Kabupaten/Kota:</span>{' '}
+                              <span className="font-semibold text-[#53625C]">Kabupaten/Kota:</span>{' '}
                               {kkExtractedResult.kabupaten_kota || '-'}
                             </div>
                             <div>
-                              <span className="font-semibold text-slate-500">Provinsi:</span>{' '}
+                              <span className="font-semibold text-[#53625C]">Provinsi:</span>{' '}
                               {kkExtractedResult.provinsi || '-'}
                             </div>
                           </div>
@@ -3917,17 +3973,17 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                           {kkExtractedResult.anggota_keluarga.length > 0 && (
                             <div className="space-y-1.5">
                               <div className="flex flex-wrap items-center justify-between gap-2">
-                                <span className="text-[11px] font-semibold text-slate-700">
+                                <span className="text-[11px] font-semibold text-[#1B2421]">
                                   Daftar Anggota Keluarga ({kkExtractedResult.anggota_keluarga.length} orang)
                                 </span>
-                                <span className="text-[11px] text-slate-500">
+                                <span className="text-[11px] text-[#53625C]">
                                   Klik &ldquo;Pilih Siswa&rdquo; jika siswa belum terpilih otomatis untuk sinkronisasi NIK, TTL &amp; Orang Tua.
                                 </span>
                               </div>
-                              <div className="max-h-64 overflow-auto rounded-lg border border-[#e6dcc6]">
+                              <div className="max-h-64 overflow-auto rounded-lg border border-[#DED7C8]">
                                 <table className="w-full min-w-[980px] text-left text-[11px]">
-                                  <thead className="sticky top-0 z-20 bg-[#064e3b] text-white">
-                                    <tr className="border-b border-[#042f24]">
+                                  <thead className="sticky top-0 z-20 bg-[#063828] text-white">
+                                    <tr className="border-b border-[#042419]">
                                       <th className="px-2 py-2 text-center">No</th>
                                       <th className="px-2 py-2">Nama Lengkap</th>
                                       <th className="px-2 py-2">NIK</th>
@@ -3944,53 +4000,53 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                       <th className="px-2 py-2 text-center">Siswa</th>
                                     </tr>
                                   </thead>
-                                  <tbody className="divide-y divide-[#e6dcc6]/70 bg-white">
+                                  <tbody className="divide-y divide-[#ECE6DA] bg-white">
                                     {kkExtractedResult.anggota_keluarga.map((m) => {
                                       const isSelectedStudent = kkSelectedStudentNo === m.no;
                                       return (
                                         <tr
                                           key={`${m.no}-${m.nik || m.nama_lengkap}`}
                                           className={
-                                            isSelectedStudent ? 'bg-emerald-50/70' : 'hover:bg-[#fdfaf3]'
+                                            isSelectedStudent ? 'bg-[#E8F3EE]' : 'hover:bg-[#FCFAF6]'
                                           }
                                         >
-                                          <td className="px-2 py-1.5 text-center font-mono text-slate-600">
+                                          <td className="px-2 py-1.5 text-center font-mono text-[#53625C]">
                                             {m.no}
                                           </td>
-                                          <td className="px-2 py-1.5 font-semibold text-slate-900">
+                                          <td className="px-2 py-1.5 font-semibold text-[#1B2421]">
                                             {m.nama_lengkap || '-'}
                                           </td>
-                                          <td className="px-2 py-1.5 font-mono text-slate-700">
+                                          <td className="px-2 py-1.5 font-mono text-[#1B2421]">
                                             {m.nik || '-'}
                                           </td>
-                                          <td className="px-2 py-1.5 text-slate-700">
+                                          <td className="px-2 py-1.5 text-[#1B2421]">
                                             {m.jenis_kelamin || '-'}
                                           </td>
-                                          <td className="px-2 py-1.5 text-slate-700">
+                                          <td className="px-2 py-1.5 text-[#1B2421]">
                                             {[m.tempat_lahir, m.tanggal_lahir].filter(Boolean).join(', ') || '-'}
                                           </td>
-                                          <td className="px-2 py-1.5 text-slate-700">
+                                          <td className="px-2 py-1.5 text-[#1B2421]">
                                             {m.agama || '-'}
                                           </td>
-                                          <td className="px-2 py-1.5 text-slate-700">
+                                          <td className="px-2 py-1.5 text-[#1B2421]">
                                             {m.pendidikan || '-'}
                                           </td>
-                                          <td className="px-2 py-1.5 text-slate-700">
+                                          <td className="px-2 py-1.5 text-[#1B2421]">
                                             {m.jenis_pekerjaan || '-'}
                                           </td>
-                                          <td className="px-2 py-1.5 text-slate-700">
+                                          <td className="px-2 py-1.5 text-[#1B2421]">
                                             {m.status_perkawinan || '-'}
                                           </td>
-                                          <td className="px-2 py-1.5 text-slate-700">
+                                          <td className="px-2 py-1.5 text-[#1B2421]">
                                             {m.status_hubungan_keluarga || '-'}
                                           </td>
-                                          <td className="px-2 py-1.5 text-slate-700">
+                                          <td className="px-2 py-1.5 text-[#1B2421]">
                                             {m.kewarganegaraan || '-'}
                                           </td>
-                                          <td className="px-2 py-1.5 text-slate-700">
+                                          <td className="px-2 py-1.5 text-[#1B2421]">
                                             {m.nama_ayah || '-'}
                                           </td>
-                                          <td className="px-2 py-1.5 text-slate-700">
+                                          <td className="px-2 py-1.5 text-[#1B2421]">
                                             {m.nama_ibu || '-'}
                                           </td>
                                           <td className="px-2 py-1.5 text-center">
@@ -4009,8 +4065,8 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                               }}
                                               className={`rounded px-2 py-1 text-[10px] font-semibold transition-colors ${
                                                 isSelectedStudent
-                                                  ? 'bg-[#064e3b] text-white'
-                                                  : 'border border-[#d9ceb4] bg-[#fdfaf3] text-slate-700 hover:bg-emerald-50'
+                                                  ? 'bg-[#0A5C43] text-white'
+                                                  : 'border border-[#DED7C8] bg-[#FCFAF6] text-[#1B2421] hover:bg-[#E8F3EE]'
                                               }`}
                                             >
                                               {isSelectedStudent ? 'Siswa Terpilih' : 'Pilih Siswa'}
@@ -4028,7 +4084,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                       )}
                     </div>
 
-                    <div className="rounded-xl border border-[#e6dcc6] bg-[#f8f5ec] px-4 py-2.5 text-xs text-slate-700">
+                    <div className="rounded-xl border border-[#DED7C8] bg-[#FCFAF6] px-4 py-2.5 text-xs text-[#1B2421]">
                       Nama Ayah dan Nama Ibu di bawah otomatis mengikuti data pada Tab <strong>Biodata Utama</strong>.
                     </div>
 
@@ -4068,24 +4124,24 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
 
                     <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                       {/* Data Ayah */}
-                      <div className="space-y-3.5 rounded-xl border border-[#e6dcc6] bg-white p-4">
-                        <h4 className="border-b border-[#e6dcc6] pb-2 text-xs font-bold uppercase tracking-wide text-[#064e3b]">
+                      <div className="space-y-3.5 rounded-xl border border-[#DED7C8] bg-white p-4">
+                        <h4 className="border-b border-[#ECE6DA] pb-2 text-xs font-bold uppercase tracking-wide text-[#0A5C43]">
                           Data Keluarga — Ayah
                         </h4>
 
                         <div>
-                          <label className="mb-1 block text-xs font-semibold text-slate-700">
-                            Nama Ayah <span className="font-normal text-slate-500">(Otomatis dari Biodata Utama)</span>
+                          <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
+                            Nama Ayah <span className="font-normal text-[#53625C]">(Otomatis dari Biodata Utama)</span>
                           </label>
                           <input
                             readOnly
                             value={form.FATHER_NAME || '-'}
-                            className="w-full rounded-lg border border-[#d9ceb4] bg-[#f8f5ec] px-3 py-2 text-sm font-semibold text-slate-800 focus:outline-none"
+                            className="w-full rounded-lg border border-[#DED7C8] bg-[#FCFAF6] px-3 py-2 text-sm font-semibold text-[#1B2421] focus:outline-none"
                           />
                         </div>
 
                         <div>
-                          <label className="mb-1 block text-xs font-semibold text-slate-700">
+                          <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                             NIK Ayah (16 Digit)
                           </label>
                           <input
@@ -4095,19 +4151,19 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                               setForm({ ...form, FATHER_NIK: e.target.value.replace(/\D/g, '') })
                             }
                             placeholder="330201..."
-                            className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 font-mono text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                            className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 font-mono text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                           />
                         </div>
 
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                           <div>
-                            <label className="mb-1 block text-xs font-semibold text-slate-700">
+                            <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                               Pendidikan Terakhir Formal (Jenjang)
                             </label>
                             <select
                               value={form.FATHER_EDU_LEVEL || ''}
                               onChange={(e) => setForm({ ...form, FATHER_EDU_LEVEL: e.target.value })}
-                              className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                              className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                             >
                               <option value="">-- Pilih Jenjang --</option>
                               {EDU_LEVEL_OPTIONS.map((opt) => (
@@ -4118,21 +4174,21 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                             </select>
                           </div>
                           <div>
-                            <label className="mb-1 block text-xs font-semibold text-slate-700">
+                            <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                               Nama Sekolah / PT
                             </label>
                             <input
                               value={form.FATHER_EDU_SCHOOL || ''}
                               onChange={(e) => setForm({ ...form, FATHER_EDU_SCHOOL: e.target.value })}
                               placeholder="Nama sekolah / universitas..."
-                              className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                              className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                             />
                           </div>
                         </div>
 
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                           <div>
-                            <label className="mb-1 block text-xs font-semibold text-slate-700">
+                            <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                               Pekerjaan Ayah
                             </label>
                             <input
@@ -4140,11 +4196,11 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                               value={form.FATHER_JOB || ''}
                               onChange={(e) => setForm({ ...form, FATHER_JOB: e.target.value })}
                               placeholder="Pilih atau ketik pekerjaan..."
-                              className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                              className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                             />
                           </div>
                           <div>
-                            <label className="mb-1 block text-xs font-semibold text-slate-700">
+                            <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                               Penghasilan Ayah
                             </label>
                             <input
@@ -4152,13 +4208,13 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                               value={form.FATHER_INCOME || ''}
                               onChange={(e) => setForm({ ...form, FATHER_INCOME: e.target.value })}
                               placeholder="Pilih atau ketik nominal..."
-                              className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                              className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                             />
                           </div>
                         </div>
 
                         <div>
-                          <label className="mb-1 block text-xs font-semibold text-slate-700">
+                          <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                             Latar Belakang Ormas / Kelompok Keislaman
                           </label>
                           <input
@@ -4166,12 +4222,12 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                             value={form.FATHER_ISLAMIC_ORG || ''}
                             onChange={(e) => setForm({ ...form, FATHER_ISLAMIC_ORG: e.target.value })}
                             placeholder="Contoh: NU, Muhammadiyah, Persis, Salafi, dll."
-                            className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                            className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                           />
                         </div>
 
                         <div>
-                          <label className="mb-1 block text-xs font-semibold text-slate-700">
+                          <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                             Pengalaman Pendidikan Nonformal Ayah
                           </label>
                           <textarea
@@ -4179,30 +4235,30 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                             value={form.FATHER_NONFORMAL_EDU || ''}
                             onChange={(e) => setForm({ ...form, FATHER_NONFORMAL_EDU: e.target.value })}
                             placeholder="Pesantren, Madrasah Diniyah, Majelis Taklim, kursus, dll."
-                            className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                            className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                           />
                         </div>
                       </div>
 
                       {/* Data Ibu */}
-                      <div className="space-y-3.5 rounded-xl border border-[#e6dcc6] bg-white p-4">
-                        <h4 className="border-b border-[#e6dcc6] pb-2 text-xs font-bold uppercase tracking-wide text-[#064e3b]">
+                      <div className="space-y-3.5 rounded-xl border border-[#DED7C8] bg-white p-4">
+                        <h4 className="border-b border-[#ECE6DA] pb-2 text-xs font-bold uppercase tracking-wide text-[#0A5C43]">
                           Data Keluarga — Ibu
                         </h4>
 
                         <div>
-                          <label className="mb-1 block text-xs font-semibold text-slate-700">
-                            Nama Ibu <span className="font-normal text-slate-500">(Otomatis dari Biodata Utama)</span>
+                          <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
+                            Nama Ibu <span className="font-normal text-[#53625C]">(Otomatis dari Biodata Utama)</span>
                           </label>
                           <input
                             readOnly
                             value={form.MOTHER_NAME || '-'}
-                            className="w-full rounded-lg border border-[#d9ceb4] bg-[#f8f5ec] px-3 py-2 text-sm font-semibold text-slate-800 focus:outline-none"
+                            className="w-full rounded-lg border border-[#DED7C8] bg-[#FCFAF6] px-3 py-2 text-sm font-semibold text-[#1B2421] focus:outline-none"
                           />
                         </div>
 
                         <div>
-                          <label className="mb-1 block text-xs font-semibold text-slate-700">
+                          <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                             NIK Ibu (16 Digit)
                           </label>
                           <input
@@ -4212,19 +4268,19 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                               setForm({ ...form, MOTHER_NIK: e.target.value.replace(/\D/g, '') })
                             }
                             placeholder="330201..."
-                            className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 font-mono text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                            className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 font-mono text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                           />
                         </div>
 
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                           <div>
-                            <label className="mb-1 block text-xs font-semibold text-slate-700">
+                            <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                               Pendidikan Terakhir Formal (Jenjang)
                             </label>
                             <select
                               value={form.MOTHER_EDU_LEVEL || ''}
                               onChange={(e) => setForm({ ...form, MOTHER_EDU_LEVEL: e.target.value })}
-                              className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                              className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                             >
                               <option value="">-- Pilih Jenjang --</option>
                               {EDU_LEVEL_OPTIONS.map((opt) => (
@@ -4235,21 +4291,21 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                             </select>
                           </div>
                           <div>
-                            <label className="mb-1 block text-xs font-semibold text-slate-700">
+                            <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                               Nama Sekolah / PT
                             </label>
                             <input
                               value={form.MOTHER_EDU_SCHOOL || ''}
                               onChange={(e) => setForm({ ...form, MOTHER_EDU_SCHOOL: e.target.value })}
                               placeholder="Nama sekolah / universitas..."
-                              className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                              className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                             />
                           </div>
                         </div>
 
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                           <div>
-                            <label className="mb-1 block text-xs font-semibold text-slate-700">
+                            <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                               Pekerjaan Ibu
                             </label>
                             <input
@@ -4257,11 +4313,11 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                               value={form.MOTHER_JOB || ''}
                               onChange={(e) => setForm({ ...form, MOTHER_JOB: e.target.value })}
                               placeholder="Pilih atau ketik pekerjaan..."
-                              className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                              className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                             />
                           </div>
                           <div>
-                            <label className="mb-1 block text-xs font-semibold text-slate-700">
+                            <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                               Penghasilan Ibu
                             </label>
                             <input
@@ -4269,13 +4325,13 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                               value={form.MOTHER_INCOME || ''}
                               onChange={(e) => setForm({ ...form, MOTHER_INCOME: e.target.value })}
                               placeholder="Pilih atau ketik nominal..."
-                              className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                              className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                             />
                           </div>
                         </div>
 
                         <div>
-                          <label className="mb-1 block text-xs font-semibold text-slate-700">
+                          <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                             Latar Belakang Ormas / Kelompok Keislaman
                           </label>
                           <input
@@ -4283,12 +4339,12 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                             value={form.MOTHER_ISLAMIC_ORG || ''}
                             onChange={(e) => setForm({ ...form, MOTHER_ISLAMIC_ORG: e.target.value })}
                             placeholder="Contoh: NU, Muhammadiyah, Persis, Salafi, dll."
-                            className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                            className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                           />
                         </div>
 
                         <div>
-                          <label className="mb-1 block text-xs font-semibold text-slate-700">
+                          <label className="mb-1 block text-xs font-semibold text-[#1B2421]">
                             Pengalaman Pendidikan Nonformal Ibu
                           </label>
                           <textarea
@@ -4296,7 +4352,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                             value={form.MOTHER_NONFORMAL_EDU || ''}
                             onChange={(e) => setForm({ ...form, MOTHER_NONFORMAL_EDU: e.target.value })}
                             placeholder="Pesantren, Madrasah Diniyah, Majelis Taklim, kursus, dll."
-                            className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                            className="w-full rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                           />
                         </div>
                       </div>
@@ -4316,13 +4372,13 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                     </datalist>
 
                     {/* 1. Pengalaman Pesantren Lain */}
-                    <div className="space-y-3 rounded-xl border border-[#e6dcc6] bg-white p-4">
+                    <div className="space-y-3 rounded-xl border border-[#DED7C8] bg-white p-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
-                          <h4 className="text-xs font-bold uppercase tracking-wide text-[#064e3b]">
+                          <h4 className="text-xs font-bold uppercase tracking-wide text-[#0A5C43]">
                             Pengalaman Pesantren Lain
                           </h4>
-                          <p className="text-[11px] text-slate-500">
+                          <p className="text-[11px] text-[#53625C]">
                             Riwayat pondok pesantren yang pernah diikuti siswa sebelumnya.
                           </p>
                         </div>
@@ -4337,7 +4393,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                               ],
                             }))
                           }
-                          className="inline-flex items-center gap-1 rounded-lg bg-purple-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-purple-700"
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#0A5C43] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#074532]"
                         >
                           <Plus className="h-3.5 w-3.5" />
                           <span>Tambah Pesantren</span>
@@ -4345,14 +4401,14 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                       </div>
 
                       {(form.PESANTREN_HISTORY || []).length === 0 ? (
-                        <div className="rounded-lg border border-dashed border-[#d9ceb4] bg-[#fdfaf3] px-4 py-4 text-center text-xs text-slate-500">
+                        <div className="rounded-lg border border-dashed border-[#DED7C8] bg-[#FCFAF6] px-4 py-4 text-center text-xs text-[#53625C]">
                           Belum ada data pengalaman pesantren lain.
                         </div>
                       ) : (
-                        <div className="max-h-64 overflow-auto rounded-lg border border-[#e6dcc6]">
+                        <div className="max-h-64 overflow-auto rounded-lg border border-[#DED7C8]">
                           <table className="w-full text-left text-xs">
-                            <thead className="sticky top-0 z-20 bg-[#064e3b] text-white">
-                              <tr className="border-b border-[#042f24] bg-[#064e3b] text-white">
+                            <thead className="sticky top-0 z-20 bg-[#063828] text-white">
+                              <tr className="border-b border-[#042419] bg-[#063828] text-white">
                                 <th className="w-10 px-2.5 py-2 text-center">No</th>
                                 <th className="px-2.5 py-2">Nama Pesantren</th>
                                 <th className="px-2.5 py-2">Alamat</th>
@@ -4361,10 +4417,10 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                 <th className="w-12 px-2.5 py-2 text-center">Hapus</th>
                               </tr>
                             </thead>
-                            <tbody className="divide-y divide-[#e6dcc6]/70">
+                            <tbody className="divide-y divide-[#ECE6DA]">
                               {(form.PESANTREN_HISTORY || []).map((item, idx) => (
                                 <tr key={idx}>
-                                  <td className="px-2.5 py-2 text-center font-mono text-slate-600">
+                                  <td className="px-2.5 py-2 text-center font-mono text-[#53625C]">
                                     {idx + 1}
                                   </td>
                                   <td className="px-2 py-2">
@@ -4376,7 +4432,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                         setForm({ ...form, PESANTREN_HISTORY: list });
                                       }}
                                       placeholder="Nama pesantren..."
-                                      className="w-full rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                                      className="w-full rounded-lg border border-[#DED7C8] bg-white px-2.5 py-1.5 text-xs text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                                     />
                                   </td>
                                   <td className="px-2 py-2">
@@ -4388,7 +4444,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                         setForm({ ...form, PESANTREN_HISTORY: list });
                                       }}
                                       placeholder="Kota / alamat..."
-                                      className="w-full rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                                      className="w-full rounded-lg border border-[#DED7C8] bg-white px-2.5 py-1.5 text-xs text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                                     />
                                   </td>
                                   <td className="px-2 py-2">
@@ -4401,7 +4457,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                         setForm({ ...form, PESANTREN_HISTORY: list });
                                       }}
                                       placeholder="2020"
-                                      className="w-full rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                                      className="w-full rounded-lg border border-[#DED7C8] bg-white px-2.5 py-1.5 font-mono text-xs text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                                     />
                                   </td>
                                   <td className="px-2 py-2">
@@ -4414,7 +4470,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                         setForm({ ...form, PESANTREN_HISTORY: list });
                                       }}
                                       placeholder="2023"
-                                      className="w-full rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                                      className="w-full rounded-lg border border-[#DED7C8] bg-white px-2.5 py-1.5 font-mono text-xs text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                                     />
                                   </td>
                                   <td className="px-2 py-2 text-center">
@@ -4426,7 +4482,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                           PESANTREN_HISTORY: (prev.PESANTREN_HISTORY || []).filter((_, i) => i !== idx),
                                         }))
                                       }
-                                      className="rounded-lg border border-red-200 bg-white p-1.5 text-red-700 hover:bg-red-50"
+                                      className="rounded-lg border border-red-200 bg-white p-1.5 text-[#C53030] hover:bg-red-50"
                                       title="Hapus baris"
                                     >
                                       <Trash2 className="h-3.5 w-3.5" />
@@ -4441,13 +4497,13 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                     </div>
 
                     {/* 2. Prestasi */}
-                    <div className="space-y-3 rounded-xl border border-[#e6dcc6] bg-white p-4">
+                    <div className="space-y-3 rounded-xl border border-[#DED7C8] bg-white p-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
-                          <h4 className="text-xs font-bold uppercase tracking-wide text-[#064e3b]">
+                          <h4 className="text-xs font-bold uppercase tracking-wide text-[#0A5C43]">
                             Prestasi Siswa
                           </h4>
-                          <p className="text-[11px] text-slate-500">
+                          <p className="text-[11px] text-[#53625C]">
                             Catatan kejuaraan, lomba, atau penghargaan akademik/non-akademik siswa.
                           </p>
                         </div>
@@ -4462,7 +4518,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                               ],
                             }))
                           }
-                          className="inline-flex items-center gap-1 rounded-lg bg-purple-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-purple-700"
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#0A5C43] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#074532]"
                         >
                           <Plus className="h-3.5 w-3.5" />
                           <span>Tambah Prestasi</span>
@@ -4470,14 +4526,14 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                       </div>
 
                       {(form.ACHIEVEMENTS || []).length === 0 ? (
-                        <div className="rounded-lg border border-dashed border-[#d9ceb4] bg-[#fdfaf3] px-4 py-4 text-center text-xs text-slate-500">
+                        <div className="rounded-lg border border-dashed border-[#DED7C8] bg-[#FCFAF6] px-4 py-4 text-center text-xs text-[#53625C]">
                           Belum ada data prestasi siswa.
                         </div>
                       ) : (
-                        <div className="max-h-64 overflow-auto rounded-lg border border-[#e6dcc6]">
+                        <div className="max-h-64 overflow-auto rounded-lg border border-[#DED7C8]">
                           <table className="w-full text-left text-xs">
-                            <thead className="sticky top-0 z-20 bg-[#064e3b] text-white">
-                              <tr className="border-b border-[#042f24] bg-[#064e3b] text-white">
+                            <thead className="sticky top-0 z-20 bg-[#063828] text-white">
+                              <tr className="border-b border-[#042419] bg-[#063828] text-white">
                                 <th className="w-10 px-2.5 py-2 text-center">No</th>
                                 <th className="px-2.5 py-2">Nama Prestasi</th>
                                 <th className="px-2.5 py-2">Jenis / Bidang</th>
@@ -4487,10 +4543,10 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                 <th className="w-12 px-2.5 py-2 text-center">Hapus</th>
                               </tr>
                             </thead>
-                            <tbody className="divide-y divide-[#e6dcc6]/70">
+                            <tbody className="divide-y divide-[#ECE6DA]">
                               {(form.ACHIEVEMENTS || []).map((item, idx) => (
                                 <tr key={idx}>
-                                  <td className="px-2.5 py-2 text-center font-mono text-slate-600">
+                                  <td className="px-2.5 py-2 text-center font-mono text-[#53625C]">
                                     {idx + 1}
                                   </td>
                                   <td className="px-2 py-2">
@@ -4502,7 +4558,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                         setForm({ ...form, ACHIEVEMENTS: list });
                                       }}
                                       placeholder="Juara 1 MHQ..."
-                                      className="w-full rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                                      className="w-full rounded-lg border border-[#DED7C8] bg-white px-2.5 py-1.5 text-xs text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                                     />
                                   </td>
                                   <td className="px-2 py-2">
@@ -4537,7 +4593,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                             }
                                           }}
                                           placeholder="Ketik bidang baru..."
-                                          className="w-full min-w-[120px] rounded-lg border border-[#064e3b] bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none"
+                                          className="w-full min-w-[120px] rounded-lg border border-[#0A5C43] bg-white px-2.5 py-1.5 text-xs text-[#1B2421] focus:outline-none"
                                         />
                                         <button
                                           type="button"
@@ -4560,7 +4616,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                             setNewAchievementCategoryText('');
                                           }}
                                           title="Simpan bidang baru"
-                                          className="shrink-0 rounded-lg bg-[#064e3b] p-1.5 text-white hover:bg-[#042f24]"
+                                          className="shrink-0 rounded-lg bg-[#0A5C43] p-1.5 text-white hover:bg-[#074532]"
                                         >
                                           <Check className="h-3.5 w-3.5" />
                                         </button>
@@ -4571,7 +4627,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                             setNewAchievementCategoryText('');
                                           }}
                                           title="Batal"
-                                          className="shrink-0 rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-100"
+                                          className="shrink-0 rounded-lg border border-[#DED7C8] bg-white p-1.5 text-[#53625C] hover:bg-[#ECE6DA]"
                                         >
                                           <X className="h-3.5 w-3.5" />
                                         </button>
@@ -4595,7 +4651,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                           list[idx] = { ...list[idx], category: val };
                                           setForm({ ...form, ACHIEVEMENTS: list });
                                         }}
-                                        className="w-full min-w-[155px] rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                                        className="w-full min-w-[155px] rounded-lg border border-[#DED7C8] bg-white px-2.5 py-1.5 text-xs text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                                       >
                                         <option value="">-- Pilih Bidang --</option>
                                         {achievementCategoryOptions.map((cat) => (
@@ -4617,7 +4673,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                         setForm({ ...form, ACHIEVEMENTS: list });
                                       }}
                                       placeholder="Kabupaten / Provinsi..."
-                                      className="w-full rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                                      className="w-full rounded-lg border border-[#DED7C8] bg-white px-2.5 py-1.5 text-xs text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                                     />
                                   </td>
                                   <td className="px-2 py-2">
@@ -4630,7 +4686,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                         setForm({ ...form, ACHIEVEMENTS: list });
                                       }}
                                       placeholder="2025"
-                                      className="w-full rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                                      className="w-full rounded-lg border border-[#DED7C8] bg-white px-2.5 py-1.5 font-mono text-xs text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                                     />
                                   </td>
                                   <td className="px-2 py-2">
@@ -4642,7 +4698,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                         setForm({ ...form, ACHIEVEMENTS: list });
                                       }}
                                       placeholder="Catatan tambahan..."
-                                      className="w-full rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                                      className="w-full rounded-lg border border-[#DED7C8] bg-white px-2.5 py-1.5 text-xs text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                                     />
                                   </td>
                                   <td className="px-2 py-2 text-center">
@@ -4654,7 +4710,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                           ACHIEVEMENTS: (prev.ACHIEVEMENTS || []).filter((_, i) => i !== idx),
                                         }))
                                       }
-                                      className="rounded-lg border border-red-200 bg-white p-1.5 text-red-700 hover:bg-red-50"
+                                      className="rounded-lg border border-red-200 bg-white p-1.5 text-[#C53030] hover:bg-red-50"
                                       title="Hapus baris"
                                     >
                                       <Trash2 className="h-3.5 w-3.5" />
@@ -4669,13 +4725,13 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                     </div>
 
                     {/* 3. Riwayat Medis */}
-                    <div className="space-y-3 rounded-xl border border-[#e6dcc6] bg-white p-4">
+                    <div className="space-y-3 rounded-xl border border-[#DED7C8] bg-white p-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
-                          <h4 className="text-xs font-bold uppercase tracking-wide text-[#064e3b]">
+                          <h4 className="text-xs font-bold uppercase tracking-wide text-[#0A5C43]">
                             Riwayat Medis
                           </h4>
-                          <p className="text-[11px] text-slate-500">
+                          <p className="text-[11px] text-[#53625C]">
                             Catatan kesehatan, alergi, penyakit bawaan, atau riwayat perawatan siswa.
                           </p>
                         </div>
@@ -4690,7 +4746,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                               ],
                             }))
                           }
-                          className="inline-flex items-center gap-1 rounded-lg bg-purple-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-purple-700"
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#0A5C43] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#074532]"
                         >
                           <Plus className="h-3.5 w-3.5" />
                           <span>Tambah Riwayat Medis</span>
@@ -4698,23 +4754,23 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                       </div>
 
                       {(form.MEDICAL_HISTORY || []).length === 0 ? (
-                        <div className="rounded-lg border border-dashed border-[#d9ceb4] bg-[#fdfaf3] px-4 py-4 text-center text-xs text-slate-500">
+                        <div className="rounded-lg border border-dashed border-[#DED7C8] bg-[#FCFAF6] px-4 py-4 text-center text-xs text-[#53625C]">
                           Belum ada catatan riwayat medis.
                         </div>
                       ) : (
-                        <div className="max-h-64 overflow-auto rounded-lg border border-[#e6dcc6]">
+                        <div className="max-h-64 overflow-auto rounded-lg border border-[#DED7C8]">
                           <table className="w-full text-left text-xs">
-                            <thead className="sticky top-0 z-20 bg-[#064e3b] text-white">
-                              <tr className="border-b border-[#042f24] bg-[#064e3b] text-white">
+                            <thead className="sticky top-0 z-20 bg-[#063828] text-white">
+                              <tr className="border-b border-[#042419] bg-[#063828] text-white">
                                 <th className="w-12 px-2.5 py-2 text-center">No</th>
                                 <th className="px-2.5 py-2">Deskripsi</th>
                                 <th className="w-12 px-2.5 py-2 text-center">Hapus</th>
                               </tr>
                             </thead>
-                            <tbody className="divide-y divide-[#e6dcc6]/70">
+                            <tbody className="divide-y divide-[#ECE6DA]">
                               {(form.MEDICAL_HISTORY || []).map((item, idx) => (
                                 <tr key={idx}>
-                                  <td className="px-2.5 py-2 text-center font-mono text-slate-600">
+                                  <td className="px-2.5 py-2 text-center font-mono text-[#53625C]">
                                     {idx + 1}
                                   </td>
                                   <td className="px-2 py-2">
@@ -4726,7 +4782,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                         setForm({ ...form, MEDICAL_HISTORY: list });
                                       }}
                                       placeholder="Alergi obat / makanan, asma, riwayat rawat inap, dll..."
-                                      className="w-full rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                                      className="w-full rounded-lg border border-[#DED7C8] bg-white px-2.5 py-1.5 text-xs text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                                     />
                                   </td>
                                   <td className="px-2 py-2 text-center">
@@ -4738,7 +4794,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                           MEDICAL_HISTORY: (prev.MEDICAL_HISTORY || []).filter((_, i) => i !== idx),
                                         }))
                                       }
-                                      className="rounded-lg border border-red-200 bg-white p-1.5 text-red-700 hover:bg-red-50"
+                                      className="rounded-lg border border-red-200 bg-white p-1.5 text-[#C53030] hover:bg-red-50"
                                       title="Hapus baris"
                                     >
                                       <Trash2 className="h-3.5 w-3.5" />
@@ -4755,18 +4811,18 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                 )}
                 </TabContentReveal>
 
-                <div className="flex justify-end gap-2.5 border-t border-[#e6dcc6] pt-4">
+                <div className="flex justify-end gap-2.5 border-t border-[#DED7C8] pt-4">
                   <button
                     type="button"
                     onClick={() => setModalOpen(false)}
-                    className="rounded-lg border border-[#d9ceb4] bg-white px-4 py-2 text-sm font-medium text-slate-700"
+                    className="rounded-lg border border-[#DED7C8] bg-white px-4 py-2 text-sm font-medium text-[#1B2421] hover:bg-[#FCFAF6]"
                   >
                     Batal
                   </button>
                   <button
                     type="submit"
                     disabled={saving || isArchiveYear}
-                    className="rounded-lg bg-blue-600 px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-60"
+                    className="rounded-lg bg-[#0A5C43] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#074532] disabled:opacity-60"
                   >
                     {saving ? 'Menyimpan...' : 'Simpan Data Siswa'}
                   </button>
@@ -4784,11 +4840,11 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
               onClick={() => setPreviewBio(null)}
             >
               <div
-                className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
+                className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[#DED7C8] bg-white shadow-2xl"
                 onClick={(e) => e.stopPropagation()}
               >
-                <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-3">
-                  <span className="truncate text-sm font-bold text-slate-900">
+                <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#DED7C8] bg-white px-5 py-3">
+                  <span className="truncate text-sm font-bold text-[#1B2421]">
                     Pratinjau Biodata A4 — {previewBio.NAME}
                   </span>
                   <div className="flex shrink-0 items-center gap-2">
@@ -4796,7 +4852,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                       <button
                         type="button"
                         onClick={() => triggerPrintBiodata([previewBio])}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#064e3b] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#042f24]"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#0A5C43] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#074532]"
                       >
                         <Printer className="h-3.5 w-3.5" />
                         <span>Cetak PDF</span>
@@ -4806,13 +4862,13 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                       type="button"
                       onClick={() => setPreviewBio(null)}
                       aria-label="Tutup pratinjau biodata"
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 hover:text-slate-900"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#DED7C8] bg-white text-[#53625C] hover:bg-[#ECE6DA] hover:text-[#1B2421]"
                     >
                       <X className="h-5 w-5" />
                     </button>
                   </div>
                 </div>
-                <div className="flex-1 overflow-y-auto bg-slate-100 p-4">
+                <div className="flex-1 overflow-y-auto bg-[#F4F1EA] p-4">
                   {renderBiodataSheet(previewBio)}
                 </div>
               </div>
@@ -4828,17 +4884,17 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
               onClick={() => setFamilyModalTarget(null)}
             >
               <div
-                className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] shadow-2xl"
+                className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-[#DED7C8] bg-white shadow-2xl"
                 onClick={(e) => e.stopPropagation()}
               >
-                <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#e6dcc6] bg-white px-5 py-3.5">
+                <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#DED7C8] bg-white px-5 py-3.5">
                   <div className="flex items-center gap-2.5">
-                    <Users className="h-5 w-5 text-[#064e3b]" />
+                    <Users className="h-5 w-5 text-[#0A5C43]" />
                     <div>
-                      <h3 className="text-sm font-bold text-slate-900">
+                      <h3 className="text-sm font-bold text-[#1B2421]">
                         Daftar Anak / Siswa dengan Orang Tua atau Wali yang Sama
                       </h3>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-[#53625C]">
                         Ayah: {familyModalTarget.FATHER_NAME || '-'} · Ibu:{' '}
                         {familyModalTarget.MOTHER_NAME || '-'}
                         {familyModalTarget.WALI_NAME ? ` · Wali: ${familyModalTarget.WALI_NAME}` : ''}
@@ -4849,7 +4905,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                     type="button"
                     onClick={() => setFamilyModalTarget(null)}
                     aria-label="Tutup daftar keluarga"
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 hover:text-slate-900"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#DED7C8] bg-white text-[#53625C] hover:bg-[#ECE6DA] hover:text-[#1B2421]"
                   >
                     <X className="h-5 w-5" />
                   </button>
@@ -4867,8 +4923,8 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                           key={item.STUDENT_ID}
                           className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3.5 ${
                             reason === 'CURRENT'
-                              ? 'border-[#064e3b]/40 bg-emerald-50/50'
-                              : 'border-[#e6dcc6] bg-white'
+                              ? 'border-[#0A5C43]/25 bg-[#E8F3EE]'
+                              : 'border-[#DED7C8] bg-white'
                           }`}
                         >
                           <div>
@@ -4877,7 +4933,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                 className={`font-semibold ${
                                   item.STATUS === 'SKORS'
                                     ? 'text-yellow-600 dark:text-yellow-400'
-                                    : 'text-slate-900'
+                                    : 'text-[#1B2421]'
                                 }`}
                               >
                                 {item.NAME}
@@ -4885,15 +4941,15 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                               <span
                                 className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${
                                   item.STATUS === 'AKTIF'
-                                    ? 'bg-emerald-100 text-[#064e3b]'
+                                    ? 'bg-[#E8F3EE] text-[#0A5C43]'
                                     : item.STATUS === 'SKORS'
                                     ? 'bg-yellow-500/20 text-yellow-700 dark:text-yellow-400'
-                                    : 'bg-red-100 text-red-700'
+                                    : 'bg-red-100 text-[#C53030]'
                                 }`}
                               >
                                 {item.STATUS}
                               </span>
-                              <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-900">
+                              <span className="rounded border border-[#EEDBB3] bg-[#FDF7E7] px-1.5 py-0.5 text-[11px] font-semibold text-[#8A6112]">
                                 {reason === 'CURRENT'
                                   ? 'Siswa Dipilih'
                                   : reason === 'ORANG_TUA'
@@ -4901,13 +4957,13 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                   : 'Wali Siswa Sama'}
                               </span>
                             </div>
-                            <div className="mt-1 text-xs text-slate-600">
+                            <div className="mt-1 text-xs text-[#53625C]">
                               <span className="font-mono">
                                 NIS: {item.NIS || '-'} / NISN: {item.NISN || '-'}
                               </span>{' '}
-                              · Kelas: <span className="font-medium text-slate-800">{clsName}</span>
+                              · Kelas: <span className="font-medium text-[#1B2421]">{clsName}</span>
                             </div>
-                            <div className="mt-0.5 text-xs text-slate-500">
+                            <div className="mt-0.5 text-xs text-[#53625C]">
                               Ayah: {item.FATHER_NAME || '-'} · Ibu: {item.MOTHER_NAME || '-'}
                               {item.WALI_NAME ? ` · Wali: ${item.WALI_NAME}` : ''}
                             </div>
@@ -4922,7 +4978,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                 setStatusFilter('ALL');
                                 setSearch(item.NISN || item.NIS || item.NAME);
                               }}
-                              className="rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                              className="rounded-lg border border-[#DED7C8] bg-white px-2.5 py-1 text-xs font-semibold text-[#1B2421] hover:bg-[#FCFAF6]"
                             >
                               Tampilkan
                             </button>
@@ -4932,7 +4988,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                 setFamilyModalTarget(null);
                                 setPreviewBio(item);
                               }}
-                              className="rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                              className="rounded-lg border border-[#DED7C8] bg-white px-2.5 py-1 text-xs font-semibold text-[#1B2421] hover:bg-[#FCFAF6]"
                             >
                               Biodata
                             </button>
@@ -4943,7 +4999,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                   setFamilyModalTarget(null);
                                   openEdit(item);
                                 }}
-                                className="rounded-lg bg-[#064e3b] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#042f24]"
+                                className="rounded-lg bg-[#0A5C43] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#074532]"
                               >
                                 Edit
                               </button>
@@ -4967,31 +5023,31 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
               onClick={() => setStatsModalOpen(false)}
             >
               <div
-                className="flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] shadow-2xl"
+                className="flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-[#DED7C8] bg-white shadow-2xl"
                 onClick={(e) => e.stopPropagation()}
               >
-                <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[#e6dcc6] bg-white px-5 py-3.5">
+                <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[#DED7C8] bg-white px-5 py-3.5">
                   <div className="flex items-center gap-2.5">
-                    <BarChart3 className="h-5 w-5 text-[#064e3b]" />
+                    <BarChart3 className="h-5 w-5 text-[#0A5C43]" />
                     <div>
-                      <h3 className="text-sm font-bold text-slate-900">
+                      <h3 className="text-sm font-bold text-[#1B2421]">
                         Statistik Siswa, Orang Tua &amp; Wali
                       </h3>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-[#53625C]">
                         Cakupan: {studentStatistics.scopedCount} siswa ({statScope === 'AKTIF' ? 'Status Aktif' : 'Semua Status'})
                       </p>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <div className="inline-flex rounded-lg border border-[#d9ceb4] bg-[#f6f2e8] p-0.5 text-xs">
+                    <div className="inline-flex rounded-lg border border-[#DED7C8] bg-[#FCFAF6] p-0.5 text-xs">
                       <button
                         type="button"
                         onClick={() => setStatScope('AKTIF')}
                         className={`rounded-md px-2.5 py-1 font-semibold transition-colors ${
                           statScope === 'AKTIF'
-                            ? 'bg-[#064e3b] text-white'
-                            : 'text-slate-700 hover:text-slate-900'
+                            ? 'bg-[#0A5C43] text-white'
+                            : 'text-[#53625C] hover:text-[#1B2421]'
                         }`}
                       >
                         Siswa Aktif
@@ -5001,8 +5057,8 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                         onClick={() => setStatScope('ALL')}
                         className={`rounded-md px-2.5 py-1 font-semibold transition-colors ${
                           statScope === 'ALL'
-                            ? 'bg-[#064e3b] text-white'
-                            : 'text-slate-700 hover:text-slate-900'
+                            ? 'bg-[#0A5C43] text-white'
+                            : 'text-[#53625C] hover:text-[#1B2421]'
                         }`}
                       >
                         Semua Siswa
@@ -5013,7 +5069,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                       type="button"
                       onClick={() => setStatsModalOpen(false)}
                       aria-label="Tutup statistik"
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 hover:text-slate-900"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#DED7C8] bg-white text-[#53625C] hover:bg-[#ECE6DA] hover:text-[#1B2421]"
                     >
                       <X className="h-5 w-5" />
                     </button>
@@ -5031,20 +5087,20 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                       <SpotlightCard
                         className={`p-4 ${
                           selectedStatTab === 'MULTI_CHILD'
-                            ? 'border-[#064e3b] bg-emerald-50/70 ring-2 ring-[#064e3b]/30'
+                            ? 'border-[#0A5C43] bg-[#E8F3EE] ring-2 ring-[#0A5C43]/25'
                             : ''
                         }`}
                       >
                         <div className="flex items-center justify-between">
-                          <span className="text-xs font-semibold text-slate-600">
+                          <span className="text-xs font-semibold text-[#53625C]">
                             Orang Tua Punya Anak &gt; 1
                           </span>
-                          <Users className="h-4 w-4 text-[#064e3b]" />
+                          <Users className="h-4 w-4 text-[#0A5C43]" />
                         </div>
-                        <div className="mt-2 font-mono text-2xl font-bold text-[#064e3b] tabular-nums">
+                        <div className="mt-2 font-mono text-2xl font-bold text-[#0A5C43] tabular-nums">
                           {studentStatistics.multiChildFamilies.length}
                         </div>
-                        <div className="mt-1 text-xs text-slate-500">
+                        <div className="mt-1 text-xs text-[#53625C]">
                           Total {studentStatistics.totalMultiChildStudents} anak · Klik untuk lihat data
                         </div>
                       </SpotlightCard>
@@ -5058,20 +5114,20 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                       <SpotlightCard
                         className={`p-4 ${
                           selectedStatTab === 'WALI_OTHER'
-                            ? 'border-[#064e3b] bg-amber-50/80 ring-2 ring-[#d4af37]/40'
+                            ? 'border-[#C28B1E] bg-[#FDF7E7] ring-2 ring-[#C28B1E]/35'
                             : ''
                         }`}
                       >
                         <div className="flex items-center justify-between">
-                          <span className="text-xs font-semibold text-slate-600">
+                          <span className="text-xs font-semibold text-[#53625C]">
                             Orang Tua Jadi Wali Siswa Lain
                           </span>
-                          <UserCheck className="h-4 w-4 text-amber-700" />
+                          <UserCheck className="h-4 w-4 text-[#8A6112]" />
                         </div>
-                        <div className="mt-2 font-mono text-2xl font-bold text-amber-800 tabular-nums">
+                        <div className="mt-2 font-mono text-2xl font-bold text-[#8A6112] tabular-nums">
                           {studentStatistics.waliOtherParents.length}
                         </div>
-                        <div className="mt-1 text-xs text-slate-500">
+                        <div className="mt-1 text-xs text-[#53625C]">
                           Mengasuh {studentStatistics.totalWaliWards} siswa lain · Klik untuk lihat data
                         </div>
                       </SpotlightCard>
@@ -5085,12 +5141,12 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                       <SpotlightCard
                         className={`p-4 ${
                           selectedStatTab === 'ORPHAN'
-                            ? 'border-[#064e3b] bg-rose-50/70 ring-2 ring-rose-300/60'
+                            ? 'border-rose-600 bg-rose-50/70 ring-2 ring-rose-300/60'
                             : ''
                         }`}
                       >
                         <div className="flex items-center justify-between">
-                          <span className="text-xs font-semibold text-slate-600">
+                          <span className="text-xs font-semibold text-[#53625C]">
                             Anak Yatim / Piatu
                           </span>
                           <HeartHandshake className="h-4 w-4 text-rose-700" />
@@ -5098,7 +5154,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                         <div className="mt-2 font-mono text-2xl font-bold text-rose-800 tabular-nums">
                           {studentStatistics.orphanStudents.length}
                         </div>
-                        <div className="mt-1 text-xs text-slate-500">
+                        <div className="mt-1 text-xs text-[#53625C]">
                           Yatim: {studentStatistics.yatimCount} · Piatu: {studentStatistics.piatuCount} · Yatim Piatu: {studentStatistics.yatimPiatuCount}
                         </div>
                       </SpotlightCard>
@@ -5123,7 +5179,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                         }`}
                       >
                         <div className="flex items-center justify-between">
-                          <span className="text-xs font-semibold text-slate-600">
+                          <span className="text-xs font-semibold text-[#53625C]">
                             Siswa Berdasar Prestasi
                           </span>
                           <Award className="h-4 w-4 text-purple-700" />
@@ -5131,7 +5187,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                         <div className="mt-2 font-mono text-2xl font-bold text-purple-800 tabular-nums">
                           {studentStatistics.achievementStudents.length}
                         </div>
-                        <div className="mt-1 text-xs text-slate-500">
+                        <div className="mt-1 text-xs text-[#53625C]">
                           {studentStatistics.totalAchievements} prestasi · {studentStatistics.achievementCategories.length} bidang
                         </div>
                       </SpotlightCard>
@@ -5153,7 +5209,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                         }`}
                       >
                         <div className="flex items-center justify-between">
-                          <span className="text-xs font-semibold text-slate-600">
+                          <span className="text-xs font-semibold text-[#53625C]">
                             Orang Tua Berdasar Pekerjaan
                           </span>
                           <Briefcase className="h-4 w-4 text-sky-700" />
@@ -5161,7 +5217,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                         <div className="mt-2 font-mono text-2xl font-bold text-sky-800 tabular-nums">
                           {studentStatistics.jobFilledCount}
                         </div>
-                        <div className="mt-1 text-xs text-slate-500">
+                        <div className="mt-1 text-xs text-[#53625C]">
                           {studentStatistics.distinctJobCount} jenis pekerjaan terdata
                         </div>
                       </SpotlightCard>
@@ -5183,7 +5239,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                         }`}
                       >
                         <div className="flex items-center justify-between">
-                          <span className="text-xs font-semibold text-slate-600">
+                          <span className="text-xs font-semibold text-[#53625C]">
                             Pendidikan Formal Terakhir
                           </span>
                           <GraduationCap className="h-4 w-4 text-indigo-700" />
@@ -5191,7 +5247,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                         <div className="mt-2 font-mono text-2xl font-bold text-indigo-800 tabular-nums">
                           {studentStatistics.eduFilledCount}
                         </div>
-                        <div className="mt-1 text-xs text-slate-500">
+                        <div className="mt-1 text-xs text-[#53625C]">
                           {studentStatistics.distinctEduCount} jenjang pendidikan terdata
                         </div>
                       </SpotlightCard>
@@ -5208,20 +5264,20 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                       <SpotlightCard
                         className={`p-4 ${
                           selectedStatTab === 'ISLAMIC_ORG'
-                            ? 'border-teal-600 bg-teal-50/70 ring-2 ring-teal-300/70'
+                            ? 'border-[#0A5C43] bg-[#E8F3EE] ring-2 ring-[#0A5C43]/25'
                             : ''
                         }`}
                       >
                         <div className="flex items-center justify-between">
-                          <span className="text-xs font-semibold text-slate-600">
+                          <span className="text-xs font-semibold text-[#53625C]">
                             Ormas / Kelompok Keislaman
                           </span>
-                          <Landmark className="h-4 w-4 text-teal-700" />
+                          <Landmark className="h-4 w-4 text-[#0A5C43]" />
                         </div>
-                        <div className="mt-2 font-mono text-2xl font-bold text-teal-800 tabular-nums">
+                        <div className="mt-2 font-mono text-2xl font-bold text-[#0A5C43] tabular-nums">
                           {studentStatistics.orgFilledCount}
                         </div>
-                        <div className="mt-1 text-xs text-slate-500">
+                        <div className="mt-1 text-xs text-[#53625C]">
                           {studentStatistics.distinctOrgCount} ormas/kelompok terdata
                         </div>
                       </SpotlightCard>
@@ -5230,38 +5286,38 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
 
                   {/* Detail Panel */}
                   {selectedStatTab === null && (
-                    <div className="rounded-xl border border-dashed border-[#d9ceb4] bg-white px-4 py-8 text-center text-xs text-slate-500">
+                    <div className="rounded-xl border border-dashed border-[#DED7C8] bg-white px-4 py-8 text-center text-xs text-[#53625C]">
                       Klik salah satu kartu statistik di atas untuk menampilkan rincian datanya.
                     </div>
                   )}
 
                   {selectedStatTab === 'MULTI_CHILD' && (
                     <div className="space-y-3">
-                      <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-[#1B2421]">
                         Rincian Orang Tua dengan Anak Lebih dari 1 ({studentStatistics.multiChildFamilies.length})
                       </h4>
                       {studentStatistics.multiChildFamilies.length === 0 ? (
-                        <div className="rounded-xl border border-[#e6dcc6] bg-white p-6 text-center text-xs text-slate-500">
+                        <div className="rounded-xl border border-[#DED7C8] bg-white p-6 text-center text-xs text-[#53625C]">
                           Belum ada data orang tua yang memiliki lebih dari 1 anak.
                         </div>
                       ) : (
                         studentStatistics.multiChildFamilies.map((fam) => (
                           <div
                             key={fam.id}
-                            className="rounded-xl border border-[#e6dcc6] bg-white p-4"
+                            className="rounded-xl border border-[#DED7C8] bg-white p-4"
                           >
-                            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ECE6DA] pb-2.5">
                               <div>
-                                <div className="text-sm font-bold text-slate-900">
+                                <div className="text-sm font-bold text-[#1B2421]">
                                   Ayah: {fam.fatherName} · Ibu: {fam.motherName}
                                 </div>
                                 {fam.kkNumber && (
-                                  <div className="font-mono text-xs text-slate-500">
+                                  <div className="font-mono text-xs text-[#53625C]">
                                     No. KK: {fam.kkNumber}
                                   </div>
                                 )}
                               </div>
-                              <span className="rounded-md bg-emerald-100 px-2.5 py-1 text-xs font-bold text-[#064e3b]">
+                              <span className="rounded-md bg-[#E8F3EE] px-2.5 py-1 text-xs font-bold text-[#0A5C43]">
                                 {fam.students.length} Anak
                               </span>
                             </div>
@@ -5269,31 +5325,31 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                               {fam.students.map((child) => (
                                 <div
                                   key={child.STUDENT_ID}
-                                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#fdfaf3] px-3 py-2 text-xs"
+                                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#FCFAF6] px-3 py-2 text-xs"
                                 >
                                   <div>
                                     <span
                                       className={`font-semibold ${
                                         child.STATUS === 'SKORS'
                                           ? 'text-yellow-600 dark:text-yellow-400'
-                                          : 'text-slate-900'
+                                          : 'text-[#1B2421]'
                                       }`}
                                     >
                                       {child.NAME}
                                     </span>
-                                    <span className="ml-2 font-mono text-slate-500">
+                                    <span className="ml-2 font-mono text-[#53625C]">
                                       ({child.NIS || '-'} / {child.NISN || '-'})
                                     </span>
-                                    <span className="ml-2 font-medium text-slate-700">
+                                    <span className="ml-2 font-medium text-[#1B2421]">
                                       · {classMap.get(child.CLASS_ID)?.CLASS_NAME || '-'}
                                     </span>
                                     <span
                                       className={`ml-2 rounded px-1.5 py-0.5 text-[10px] font-semibold ${
                                         child.STATUS === 'AKTIF'
-                                          ? 'bg-emerald-100 text-[#064e3b]'
+                                          ? 'bg-[#E8F3EE] text-[#0A5C43]'
                                           : child.STATUS === 'SKORS'
                                           ? 'bg-yellow-500/20 text-yellow-700 dark:text-yellow-400'
-                                          : 'bg-red-100 text-red-700'
+                                          : 'bg-red-100 text-[#C53030]'
                                       }`}
                                     >
                                       {child.STATUS}
@@ -5308,7 +5364,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                         setStatusFilter('ALL');
                                         setSearch(child.NISN || child.NIS || child.NAME);
                                       }}
-                                      className="rounded border border-[#d9ceb4] bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                                      className="rounded border border-[#DED7C8] bg-white px-2 py-0.5 text-[11px] font-semibold text-[#1B2421] hover:bg-[#FCFAF6]"
                                     >
                                       Tampilkan
                                     </button>
@@ -5318,7 +5374,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                         setStatsModalOpen(false);
                                         setPreviewBio(child);
                                       }}
-                                      className="rounded border border-[#d9ceb4] bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                                      className="rounded border border-[#DED7C8] bg-white px-2 py-0.5 text-[11px] font-semibold text-[#1B2421] hover:bg-[#FCFAF6]"
                                     >
                                       Biodata
                                     </button>
@@ -5329,7 +5385,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                           setStatsModalOpen(false);
                                           openEdit(child);
                                         }}
-                                        className="rounded bg-[#064e3b] px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-[#042f24]"
+                                        className="rounded bg-[#0A5C43] px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-[#074532]"
                                       >
                                         Edit
                                       </button>
@@ -5346,27 +5402,27 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
 
                   {selectedStatTab === 'WALI_OTHER' && (
                     <div className="space-y-3">
-                      <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-[#1B2421]">
                         Rincian Orang Tua yang Menjadi Wali Siswa Lain ({studentStatistics.waliOtherParents.length})
                       </h4>
                       {studentStatistics.waliOtherParents.length === 0 ? (
-                        <div className="rounded-xl border border-[#e6dcc6] bg-white p-6 text-center text-xs text-slate-500">
+                        <div className="rounded-xl border border-[#DED7C8] bg-white p-6 text-center text-xs text-[#53625C]">
                           Belum ada data orang tua siswa yang menjadi wali bagi siswa lain.
                         </div>
                       ) : (
                         studentStatistics.waliOtherParents.map((entry) => (
                           <div
                             key={entry.id}
-                            className="rounded-xl border border-[#e6dcc6] bg-white p-4"
+                            className="rounded-xl border border-[#DED7C8] bg-white p-4"
                           >
-                            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ECE6DA] pb-2.5">
                               <div>
-                                <div className="text-sm font-bold text-slate-900">
+                                <div className="text-sm font-bold text-[#1B2421]">
                                   {entry.waliDisplayName}
                                 </div>
-                                <div className="text-xs text-slate-500">
+                                <div className="text-xs text-[#53625C]">
                                   Orang tua dari:{' '}
-                                  <span className="font-medium text-slate-700">
+                                  <span className="font-medium text-[#1B2421]">
                                     {entry.ownChildren
                                       .map(
                                         (c) =>
@@ -5376,7 +5432,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                   </span>
                                 </div>
                               </div>
-                              <span className="rounded-md bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900">
+                              <span className="rounded-md border border-[#EEDBB3] bg-[#FDF7E7] px-2.5 py-1 text-xs font-bold text-[#8A6112]">
                                 Wali {entry.wards.length} Siswa Lain
                               </span>
                             </div>
@@ -5385,25 +5441,25 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                               {entry.wards.map((ward) => (
                                 <div
                                   key={ward.STUDENT_ID}
-                                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#fdfaf3] px-3 py-2 text-xs"
+                                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#FCFAF6] px-3 py-2 text-xs"
                                 >
                                   <div>
                                     <span
                                       className={`font-semibold ${
                                         ward.STATUS === 'SKORS'
                                           ? 'text-yellow-600 dark:text-yellow-400'
-                                          : 'text-slate-900'
+                                          : 'text-[#1B2421]'
                                       }`}
                                     >
                                       {ward.NAME}
                                     </span>
-                                    <span className="ml-2 font-mono text-slate-500">
+                                    <span className="ml-2 font-mono text-[#53625C]">
                                       ({ward.NIS || '-'} / {ward.NISN || '-'})
                                     </span>
-                                    <span className="ml-2 font-medium text-slate-700">
+                                    <span className="ml-2 font-medium text-[#1B2421]">
                                       · {classMap.get(ward.CLASS_ID)?.CLASS_NAME || '-'}
                                     </span>
-                                    <span className="ml-2 text-slate-500">
+                                    <span className="ml-2 text-[#53625C]">
                                       · Hubungan: {ward.WALI_RELATION || '-'}
                                     </span>
                                   </div>
@@ -5416,7 +5472,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                         setStatusFilter('ALL');
                                         setSearch(ward.NISN || ward.NIS || ward.NAME);
                                       }}
-                                      className="rounded border border-[#d9ceb4] bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                                      className="rounded border border-[#DED7C8] bg-white px-2 py-0.5 text-[11px] font-semibold text-[#1B2421] hover:bg-[#FCFAF6]"
                                     >
                                       Tampilkan
                                     </button>
@@ -5426,7 +5482,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                         setStatsModalOpen(false);
                                         setPreviewBio(ward);
                                       }}
-                                      className="rounded border border-[#d9ceb4] bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                                      className="rounded border border-[#DED7C8] bg-white px-2 py-0.5 text-[11px] font-semibold text-[#1B2421] hover:bg-[#FCFAF6]"
                                     >
                                       Biodata
                                     </button>
@@ -5437,7 +5493,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                           setStatsModalOpen(false);
                                           openEdit(ward);
                                         }}
-                                        className="rounded bg-[#064e3b] px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-[#042f24]"
+                                        className="rounded bg-[#0A5C43] px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-[#074532]"
                                       >
                                         Edit
                                       </button>
@@ -5455,7 +5511,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                   {selectedStatTab === 'ORPHAN' && (
                     <div className="space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-[#1B2421]">
                           Rincian Anak Yatim / Piatu ({studentStatistics.orphanStudents.length})
                         </h4>
                         <div className="flex flex-wrap gap-1.5 text-xs">
@@ -5473,8 +5529,8 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                               onClick={() => setOrphanSubFilter(tab.id)}
                               className={`rounded-lg px-2.5 py-1 font-semibold ${
                                 orphanSubFilter === tab.id
-                                  ? 'bg-[#064e3b] text-white'
-                                  : 'border border-[#d9ceb4] bg-white text-slate-700 hover:bg-slate-50'
+                                  ? 'bg-[#0A5C43] text-white'
+                                  : 'border border-[#DED7C8] bg-white text-[#1B2421] hover:bg-[#FCFAF6]'
                               }`}
                             >
                               {tab.label}
@@ -5486,7 +5542,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                       {studentStatistics.orphanStudents.filter(
                         (o) => orphanSubFilter === 'ALL' || o.category === orphanSubFilter
                       ).length === 0 ? (
-                        <div className="rounded-xl border border-[#e6dcc6] bg-white p-6 text-center text-xs text-slate-500">
+                        <div className="rounded-xl border border-[#DED7C8] bg-white p-6 text-center text-xs text-[#53625C]">
                           Tidak ada data anak yatim/piatu pada kategori ini.
                         </div>
                       ) : (
@@ -5498,7 +5554,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                             .map(({ student: item, category }) => (
                               <div
                                 key={item.STUDENT_ID}
-                                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e6dcc6] bg-white p-3.5 text-xs"
+                                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#DED7C8] bg-white p-3.5 text-xs"
                               >
                                 <div>
                                   <div className="flex flex-wrap items-center gap-2">
@@ -5506,7 +5562,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                       className={`text-sm font-semibold ${
                                         item.STATUS === 'SKORS'
                                           ? 'text-yellow-600 dark:text-yellow-400'
-                                          : 'text-slate-900'
+                                          : 'text-[#1B2421]'
                                       }`}
                                     >
                                       {item.NAME}
@@ -5516,7 +5572,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                         category === 'YATIM_PIATU'
                                           ? 'bg-rose-100 text-rose-800'
                                           : category === 'YATIM'
-                                          ? 'bg-amber-100 text-amber-900'
+                                          ? 'border border-[#EEDBB3] bg-[#FDF7E7] text-[#8A6112]'
                                           : 'bg-sky-100 text-sky-900'
                                       }`}
                                     >
@@ -5526,13 +5582,13 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                         ? 'Yatim'
                                         : 'Piatu'}
                                     </span>
-                                    <span className="font-medium text-slate-700">
+                                    <span className="font-medium text-[#1B2421]">
                                       {classMap.get(item.CLASS_ID)?.CLASS_NAME || '-'}
                                     </span>
                                   </div>
-                                  <div className="mt-1 text-slate-600">
-                                    Ayah: <span className="font-medium">{item.FATHER_NAME || '-'}</span> · Ibu:{' '}
-                                    <span className="font-medium">{item.MOTHER_NAME || '-'}</span>
+                                  <div className="mt-1 text-[#53625C]">
+                                    Ayah: <span className="font-medium text-[#1B2421]">{item.FATHER_NAME || '-'}</span> · Ibu:{' '}
+                                    <span className="font-medium text-[#1B2421]">{item.MOTHER_NAME || '-'}</span>
                                     {item.WALI_NAME ? ` · Wali: ${item.WALI_NAME}` : ''}
                                   </div>
                                 </div>
@@ -5545,7 +5601,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                       setStatusFilter('ALL');
                                       setSearch(item.NISN || item.NIS || item.NAME);
                                     }}
-                                    className="rounded border border-[#d9ceb4] bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                                    className="rounded border border-[#DED7C8] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1B2421] hover:bg-[#FCFAF6]"
                                   >
                                     Tampilkan
                                   </button>
@@ -5555,7 +5611,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                       setStatsModalOpen(false);
                                       setPreviewBio(item);
                                     }}
-                                    className="rounded border border-[#d9ceb4] bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                                    className="rounded border border-[#DED7C8] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1B2421] hover:bg-[#FCFAF6]"
                                   >
                                     Biodata
                                   </button>
@@ -5566,7 +5622,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                         setStatsModalOpen(false);
                                         openEdit(item);
                                       }}
-                                      className="rounded bg-[#064e3b] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#042f24]"
+                                      className="rounded bg-[#0A5C43] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#074532]"
                                     >
                                       Edit
                                     </button>
@@ -5582,7 +5638,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                   {selectedStatTab === 'ACHIEVEMENT' && (
                     <div className="space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-[#1B2421]">
                           Rincian Siswa Berdasar Prestasi ({studentStatistics.achievementStudents.length} siswa · {studentStatistics.totalAchievements} prestasi)
                         </h4>
                       </div>
@@ -5594,8 +5650,8 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                             onClick={() => setStatAchievementCatFilter('ALL')}
                             className={`rounded-lg px-2.5 py-1 font-semibold transition-colors ${
                               statAchievementCatFilter === 'ALL'
-                                ? 'bg-[#064e3b] text-white'
-                                : 'border border-[#d9ceb4] bg-white text-slate-700 hover:bg-slate-50'
+                                ? 'bg-[#0A5C43] text-white'
+                                : 'border border-[#DED7C8] bg-white text-[#1B2421] hover:bg-[#FCFAF6]'
                             }`}
                           >
                             Semua Bidang ({studentStatistics.achievementStudents.length})
@@ -5607,8 +5663,8 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                               onClick={() => setStatAchievementCatFilter(cat.label)}
                               className={`rounded-lg px-2.5 py-1 font-semibold transition-colors ${
                                 statAchievementCatFilter.toLowerCase() === cat.label.toLowerCase()
-                                  ? 'bg-purple-700 text-white'
-                                  : 'border border-[#d9ceb4] bg-white text-slate-700 hover:bg-slate-50'
+                                  ? 'bg-[#0A5C43] text-white'
+                                  : 'border border-[#DED7C8] bg-white text-[#1B2421] hover:bg-[#FCFAF6]'
                               }`}
                             >
                               {cat.label} ({cat.studentCount} siswa / {cat.achievementCount})
@@ -5635,7 +5691,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
 
                         if (filtered.length === 0) {
                           return (
-                            <div className="rounded-xl border border-[#e6dcc6] bg-white p-6 text-center text-xs text-slate-500">
+                            <div className="rounded-xl border border-[#DED7C8] bg-white p-6 text-center text-xs text-[#53625C]">
                               Belum ada data prestasi siswa pada filter ini.
                             </div>
                           );
@@ -5646,23 +5702,23 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                             {filtered.map(({ student: stu, achievements }) => (
                               <div
                                 key={stu.STUDENT_ID}
-                                className="rounded-xl border border-[#e6dcc6] bg-white p-3.5 text-xs"
+                                className="rounded-xl border border-[#DED7C8] bg-white p-3.5 text-xs"
                               >
-                                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ECE6DA] pb-2">
                                   <div className="flex flex-wrap items-center gap-2">
                                     <span
                                       className={`text-sm font-semibold ${
                                         stu.STATUS === 'SKORS'
                                           ? 'text-yellow-600 dark:text-yellow-400'
-                                          : 'text-slate-900'
+                                          : 'text-[#1B2421]'
                                       }`}
                                     >
                                       {stu.NAME}
                                     </span>
-                                    <span className="font-mono text-slate-500">
+                                    <span className="font-mono text-[#53625C]">
                                       ({stu.NIS || '-'} / {stu.NISN || '-'})
                                     </span>
-                                    <span className="font-medium text-slate-700">
+                                    <span className="font-medium text-[#1B2421]">
                                       · {classMap.get(stu.CLASS_ID)?.CLASS_NAME || '-'}
                                     </span>
                                     <span className="rounded bg-purple-100 px-2 py-0.5 text-[11px] font-bold text-purple-800">
@@ -5678,7 +5734,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                         setStatusFilter('ALL');
                                         setSearch(stu.NISN || stu.NIS || stu.NAME);
                                       }}
-                                      className="rounded border border-[#d9ceb4] bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                                      className="rounded border border-[#DED7C8] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1B2421] hover:bg-[#FCFAF6]"
                                     >
                                       Tampilkan
                                     </button>
@@ -5688,7 +5744,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                         setStatsModalOpen(false);
                                         setPreviewBio(stu);
                                       }}
-                                      className="rounded border border-[#d9ceb4] bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                                      className="rounded border border-[#DED7C8] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1B2421] hover:bg-[#FCFAF6]"
                                     >
                                       Biodata
                                     </button>
@@ -5699,7 +5755,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                           setStatsModalOpen(false);
                                           openEdit(stu);
                                         }}
-                                        className="rounded bg-[#064e3b] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#042f24]"
+                                        className="rounded bg-[#0A5C43] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#074532]"
                                       >
                                         Edit
                                       </button>
@@ -5710,27 +5766,27 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                   {achievements.map((ach, aIdx) => (
                                     <div
                                       key={aIdx}
-                                      className="flex flex-wrap items-center gap-2 rounded-lg bg-[#fdfaf3] px-3 py-1.5"
+                                      className="flex flex-wrap items-center gap-2 rounded-lg bg-[#FCFAF6] px-3 py-1.5"
                                     >
                                       <span className="rounded bg-purple-100 px-1.5 py-0.5 text-[10px] font-semibold text-purple-900">
                                         {canonicalizeLabel(ach.category || '', DEFAULT_ACHIEVEMENT_CATEGORIES) ||
                                           'Umum'}
                                       </span>
-                                      <span className="font-semibold text-slate-800">
+                                      <span className="font-semibold text-[#1B2421]">
                                         {ach.title || '-'}
                                       </span>
                                       {ach.level && (
-                                        <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-medium text-[#064e3b]">
+                                        <span className="rounded bg-[#E8F3EE] px-1.5 py-0.5 text-[10px] font-medium text-[#0A5C43]">
                                           {ach.level}
                                         </span>
                                       )}
                                       {ach.year && (
-                                        <span className="font-mono text-[11px] text-slate-500">
+                                        <span className="font-mono text-[11px] text-[#53625C]">
                                           ({ach.year})
                                         </span>
                                       )}
                                       {ach.notes && (
-                                        <span className="text-[11px] text-slate-500">
+                                        <span className="text-[11px] text-[#53625C]">
                                           · {ach.notes}
                                         </span>
                                       )}
@@ -5782,9 +5838,9 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                 groups: parentBreakdownData.orgs,
                                 activeFilter: statOrgFilter,
                                 setFilter: setStatOrgFilter,
-                                badgeClass: 'bg-teal-100 text-teal-900',
-                                barClass: 'bg-teal-600',
-                                activeBtnClass: 'bg-teal-700 text-white',
+                                badgeClass: 'bg-[#E8F3EE] text-[#0A5C43]',
+                                barClass: 'bg-[#0A5C43]',
+                                activeBtnClass: 'bg-[#0A5C43] text-white',
                                 getAttr: (p: (typeof studentStatistics.uniqueParentProfiles)[number]) =>
                                   p.islamicOrg || 'Belum Diisi',
                                 getSubAttr: () => '',
@@ -5802,10 +5858,10 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                       return (
                         <div className="space-y-3">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                            <h4 className="text-xs font-bold uppercase tracking-wider text-[#1B2421]">
                               {modeConfig.title} ({flatParents.length} orang tua)
                             </h4>
-                            <div className="inline-flex rounded-lg border border-[#d9ceb4] bg-white p-0.5 text-xs">
+                            <div className="inline-flex rounded-lg border border-[#DED7C8] bg-white p-0.5 text-xs">
                               {(
                                 [
                                   { id: 'ALL', label: 'Ayah & Ibu' },
@@ -5819,8 +5875,8 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                   onClick={() => setStatParentRoleFilter(roleTab.id)}
                                   className={`rounded-md px-2.5 py-1 font-semibold transition-colors ${
                                     statParentRoleFilter === roleTab.id
-                                      ? 'bg-[#064e3b] text-white'
-                                      : 'text-slate-700 hover:text-slate-900'
+                                      ? 'bg-[#0A5C43] text-white'
+                                      : 'text-[#53625C] hover:text-[#1B2421]'
                                   }`}
                                 >
                                   {roleTab.label}
@@ -5831,15 +5887,15 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
 
                           {/* Category distribution summary */}
                           {modeConfig.groups.length > 0 && (
-                            <div className="space-y-2 rounded-xl border border-[#e6dcc6] bg-white p-3.5">
+                            <div className="space-y-2 rounded-xl border border-[#DED7C8] bg-white p-3.5">
                               <div className="flex flex-wrap gap-1.5 text-xs">
                                 <button
                                   type="button"
                                   onClick={() => modeConfig.setFilter('ALL')}
                                   className={`rounded-lg px-2.5 py-1 font-semibold transition-colors ${
                                     modeConfig.activeFilter === 'ALL'
-                                      ? 'bg-[#064e3b] text-white'
-                                      : 'border border-[#d9ceb4] bg-[#fdfaf3] text-slate-700 hover:bg-slate-50'
+                                      ? 'bg-[#0A5C43] text-white'
+                                      : 'border border-[#DED7C8] bg-[#FCFAF6] text-[#1B2421] hover:bg-[#E8F3EE]'
                                   }`}
                                 >
                                   Semua ({parentBreakdownData.totalParents})
@@ -5852,7 +5908,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                     className={`rounded-lg px-2.5 py-1 font-semibold transition-colors ${
                                       modeConfig.activeFilter.toLowerCase() === grp.label.toLowerCase()
                                         ? modeConfig.activeBtnClass
-                                        : 'border border-[#d9ceb4] bg-[#fdfaf3] text-slate-700 hover:bg-slate-50'
+                                        : 'border border-[#DED7C8] bg-[#FCFAF6] text-[#1B2421] hover:bg-[#E8F3EE]'
                                     }`}
                                   >
                                     {grp.label} ({grp.items.length})
@@ -5874,20 +5930,20 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                             : grp.label
                                         )
                                       }
-                                      className="rounded-lg border border-slate-100 bg-[#fdfaf3] p-2 text-left transition-colors hover:border-[#d9ceb4]"
+                                      className="rounded-lg border border-[#ECE6DA] bg-[#FCFAF6] p-2 text-left transition-colors hover:border-[#DED7C8]"
                                     >
                                       <div className="flex items-center justify-between gap-2 text-xs">
-                                        <span className="truncate font-semibold text-slate-800">
+                                        <span className="truncate font-semibold text-[#1B2421]">
                                           {grp.label}
                                         </span>
-                                        <span className="shrink-0 font-mono text-[11px] font-semibold text-slate-600 tabular-nums">
+                                        <span className="shrink-0 font-mono text-[11px] font-semibold text-[#53625C] tabular-nums">
                                           {grp.items.length} org ({pct}%) · {grp.studentCount} siswa
                                         </span>
                                       </div>
-                                      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                                      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#ECE6DA]">
                                         <div
                                           className={`h-full rounded-full ${
-                                            grp.label === 'Belum Diisi' ? 'bg-slate-400' : modeConfig.barClass
+                                            grp.label === 'Belum Diisi' ? 'bg-[#53625C]/50' : modeConfig.barClass
                                           }`}
                                           style={{ width: `${Math.max(pct, 2)}%` }}
                                         />
@@ -5900,7 +5956,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                           )}
 
                           {flatParents.length === 0 ? (
-                            <div className="rounded-xl border border-[#e6dcc6] bg-white p-6 text-center text-xs text-slate-500">
+                            <div className="rounded-xl border border-[#DED7C8] bg-white p-6 text-center text-xs text-[#53625C]">
                               Belum ada data pada kategori ini.
                             </div>
                           ) : (
@@ -5912,33 +5968,33 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                 return (
                                   <div
                                     key={parent.key}
-                                    className="rounded-xl border border-[#e6dcc6] bg-white p-3.5 text-xs"
+                                    className="rounded-xl border border-[#DED7C8] bg-white p-3.5 text-xs"
                                   >
                                     <div className="flex flex-wrap items-center justify-between gap-2">
                                       <div className="flex flex-wrap items-center gap-2">
                                         <span
                                           className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
                                             parent.role === 'AYAH'
-                                              ? 'bg-emerald-100 text-[#064e3b]'
-                                              : 'bg-amber-100 text-amber-900'
+                                              ? 'bg-[#E8F3EE] text-[#0A5C43]'
+                                              : 'border border-[#EEDBB3] bg-[#FDF7E7] text-[#8A6112]'
                                           }`}
                                         >
                                           {parent.role === 'AYAH' ? 'Ayah' : 'Ibu'}
                                         </span>
-                                        <span className="text-sm font-bold text-slate-900">
+                                        <span className="text-sm font-bold text-[#1B2421]">
                                           {parent.parentName}
                                         </span>
                                         <span
                                           className={`rounded px-2 py-0.5 text-[11px] font-semibold ${
                                             attrVal === 'Belum Diisi'
-                                              ? 'bg-slate-100 text-slate-600'
+                                              ? 'bg-[#ECE6DA] text-[#53625C]'
                                               : modeConfig.badgeClass
                                           }`}
                                         >
                                           {attrVal}
                                         </span>
                                         {subAttr && (
-                                          <span className="text-slate-500">· {subAttr}</span>
+                                          <span className="text-[#53625C]">· {subAttr}</span>
                                         )}
                                       </div>
                                       {primaryStudent && (
@@ -5955,7 +6011,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                                   primaryStudent.NAME
                                               );
                                             }}
-                                            className="rounded border border-[#d9ceb4] bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                                            className="rounded border border-[#DED7C8] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1B2421] hover:bg-[#FCFAF6]"
                                           >
                                             Tampilkan
                                           </button>
@@ -5966,7 +6022,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                                 setStatsModalOpen(false);
                                                 openEdit(primaryStudent);
                                               }}
-                                              className="rounded bg-[#064e3b] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#042f24]"
+                                              className="rounded bg-[#0A5C43] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#074532]"
                                             >
                                               Edit
                                             </button>
@@ -5983,19 +6039,19 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
                                             setStatsModalOpen(false);
                                             setPreviewBio(child);
                                           }}
-                                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#e6dcc6] bg-[#fdfaf3] px-2.5 py-1 text-[11px] hover:bg-emerald-50/70"
+                                          className="inline-flex items-center gap-1.5 rounded-lg border border-[#DED7C8] bg-[#FCFAF6] px-2.5 py-1 text-[11px] hover:bg-[#E8F3EE]"
                                           title="Lihat Biodata Siswa"
                                         >
                                           <span
                                             className={`font-semibold ${
                                               child.STATUS === 'SKORS'
                                                 ? 'text-yellow-600 dark:text-yellow-400'
-                                                : 'text-slate-800'
+                                                : 'text-[#1B2421]'
                                             }`}
                                           >
                                             {child.NAME}
                                           </span>
-                                          <span className="text-slate-500">
+                                          <span className="text-[#53625C]">
                                             ({classMap.get(child.CLASS_ID)?.CLASS_NAME || '-'})
                                           </span>
                                         </button>

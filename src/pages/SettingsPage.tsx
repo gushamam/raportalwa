@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ArrowDown,
   ArrowUp,
+  Calculator,
   CloudDownload,
   CloudUpload,
   Copy,
@@ -31,6 +32,7 @@ import type {
   SchoolSettings,
   ScoreRoundingMode,
   ScoreScaleMode,
+  SubjectGroupConversionRule,
   SupportLink,
 } from '../types';
 import { apiFetch, clearSheetsSyncBackup } from '../utils/api';
@@ -45,11 +47,48 @@ import { normalizeSupportLinkUrl } from '../utils/links';
 import {
   convertGradeCategoriesForScale,
   convertScore,
+  getConversionConfigForSubjectGroup,
   getScoreScaleConfig,
   makeAssessmentCategoryId,
   normalizeAssessmentCategories,
+  normalizeConversionByGroup,
+  normalizeSubjectGroups,
 } from '../utils/score';
 import { SortDirection, SortState, sortRows, toggleSort } from '../utils/sort';
+
+function buildSimulationRange(
+  origMin: number,
+  origMax: number,
+  scale?: ScoreScaleMode
+): number[] {
+  const rawMin = Number(origMin);
+  const rawMax = Number(origMax);
+  if (!Number.isFinite(rawMin) || !Number.isFinite(rawMax)) return [];
+  const min = Math.min(rawMin, rawMax);
+  const max = Math.max(rawMin, rawMax);
+  const step = scale === 'SATUAN' ? 0.5 : 5;
+  const eps = 1e-9;
+  const maxItems = 201;
+  const round2 = (v: number) => Math.round(v * 100) / 100;
+
+  const values: number[] = [round2(min)];
+  if (max - min <= eps) return values;
+
+  const nextIdx = Math.floor((min + eps) / step) + 1;
+  for (let i = nextIdx; values.length < maxItems; i++) {
+    const current = round2(i * step);
+    if (current > max + eps) break;
+    if (current - values[values.length - 1] > eps) {
+      values.push(current);
+    }
+  }
+
+  if (max - values[values.length - 1] > eps && values.length < maxItems) {
+    values.push(round2(max));
+  }
+
+  return values;
+}
 
 type GradeCatSortKey = 'min' | 'max' | 'labelArab';
 
@@ -127,14 +166,16 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   const [form, setForm] = useState<SchoolSettings>(() => ({
     ...db.SETTINGS,
     ASSESSMENT_CATEGORIES: normalizeAssessmentCategories(db.SETTINGS),
+    CONVERSION_BY_GROUP: normalizeConversionByGroup(db.SETTINGS.CONVERSION_BY_GROUP, db.SETTINGS),
     SUPPORT_LINKS: Array.isArray(db.SETTINGS.SUPPORT_LINKS) ? db.SETTINGS.SUPPORT_LINKS : [],
   }));
   const [saving, setSaving] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [activeScriptView, setActiveScriptView] = useState<'SyncWebhook.gs' | 'Code.gs' | 'Index.html'>('SyncWebhook.gs');
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
-  const [sampleRawScore, setSampleRawScore] = useState<string>(() =>
-    getScoreScaleConfig(db.SETTINGS.SCORE_SCALE).sampleScore
+  const [showSimulationModal, setShowSimulationModal] = useState(false);
+  const [simulationGroup, setSimulationGroup] = useState<string>(
+    () => normalizeSubjectGroups(db.SETTINGS, db.SUBJECTS)[0] || ''
   );
   const [gradeCatSort, setGradeCatSort] = useState<SortState<GradeCatSortKey> | null>(null);
   const workbookInputRef = useRef<HTMLInputElement | null>(null);
@@ -316,9 +357,109 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       ...db.SETTINGS,
       SCORE_SCALE: db.SETTINGS.SCORE_SCALE || 'PULUHAN',
       ASSESSMENT_CATEGORIES: normalizeAssessmentCategories(db.SETTINGS),
+      CONVERSION_BY_GROUP: normalizeConversionByGroup(db.SETTINGS.CONVERSION_BY_GROUP, db.SETTINGS),
     });
-    setSampleRawScore(getScoreScaleConfig(db.SETTINGS.SCORE_SCALE).sampleScore);
   }, [db.SETTINGS]);
+
+  useEffect(() => {
+    if (!showSimulationModal) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowSimulationModal(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showSimulationModal]);
+
+  const subjectGroupsForConversion = useMemo(
+    () => normalizeSubjectGroups(form, db.SUBJECTS),
+    [form.SUBJECT_GROUPS, db.SUBJECTS]
+  );
+
+  useEffect(() => {
+    if (
+      simulationGroup !== '' &&
+      !subjectGroupsForConversion.some(
+        (g) => g.toLowerCase() === simulationGroup.toLowerCase()
+      )
+    ) {
+      setSimulationGroup(subjectGroupsForConversion[0] || '');
+    }
+  }, [simulationGroup, subjectGroupsForConversion]);
+
+  const resolveGroupRule = (groupName: string): SubjectGroupConversionRule => {
+    const byGroup = form.CONVERSION_BY_GROUP;
+    const direct =
+      byGroup && typeof byGroup === 'object'
+        ? byGroup[groupName] ||
+          Object.entries(byGroup).find(
+            ([k]) => k.trim().toLowerCase() === groupName.trim().toLowerCase()
+          )?.[1]
+        : undefined;
+    if (direct) {
+      return {
+        origMin: Number(direct.origMin ?? form.CONVERSION_ORIG_MIN ?? 0),
+        origMax: Number(direct.origMax ?? form.CONVERSION_ORIG_MAX ?? 100),
+        targetMin: Number(direct.targetMin ?? form.CONVERSION_TARGET_MIN ?? 75),
+        targetMax: Number(direct.targetMax ?? form.CONVERSION_TARGET_MAX ?? 95),
+      };
+    }
+    return {
+      origMin: Number(form.CONVERSION_ORIG_MIN ?? 0),
+      origMax: Number(form.CONVERSION_ORIG_MAX ?? 100),
+      targetMin: Number(form.CONVERSION_TARGET_MIN ?? 75),
+      targetMax: Number(form.CONVERSION_TARGET_MAX ?? 95),
+    };
+  };
+
+  const hasCustomGroupRule = (groupName: string): boolean => {
+    const byGroup = form.CONVERSION_BY_GROUP;
+    if (!byGroup || typeof byGroup !== 'object') return false;
+    return Object.keys(byGroup).some(
+      (k) => k.trim().toLowerCase() === groupName.trim().toLowerCase()
+    );
+  };
+
+  const handleUpdateGroupRule = (
+    groupName: string,
+    patch: Partial<SubjectGroupConversionRule>
+  ) => {
+    setForm((prev) => {
+      const currentByGroup = { ...(prev.CONVERSION_BY_GROUP || {}) };
+      const existingKey =
+        Object.keys(currentByGroup).find(
+          (k) => k.trim().toLowerCase() === groupName.trim().toLowerCase()
+        ) || groupName;
+      const base = currentByGroup[existingKey] || {
+        origMin: Number(prev.CONVERSION_ORIG_MIN ?? 0),
+        origMax: Number(prev.CONVERSION_ORIG_MAX ?? 100),
+        targetMin: Number(prev.CONVERSION_TARGET_MIN ?? 75),
+        targetMax: Number(prev.CONVERSION_TARGET_MAX ?? 95),
+      };
+      currentByGroup[existingKey] = {
+        ...base,
+        ...patch,
+      };
+      return {
+        ...prev,
+        CONVERSION_BY_GROUP: currentByGroup,
+      };
+    });
+  };
+
+  const handleResetGroupRule = (groupName: string) => {
+    setForm((prev) => {
+      const currentByGroup = { ...(prev.CONVERSION_BY_GROUP || {}) };
+      for (const key of Object.keys(currentByGroup)) {
+        if (key.trim().toLowerCase() === groupName.trim().toLowerCase()) {
+          delete currentByGroup[key];
+        }
+      }
+      return {
+        ...prev,
+        CONVERSION_BY_GROUP: currentByGroup,
+      };
+    });
+  };
 
   const handleSortGradeCategories = (key: GradeCatSortKey, defaultDir: SortDirection = 'asc') => {
     const nextSort = toggleSort(gradeCatSort, key, defaultDir);
@@ -450,8 +591,18 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       return;
     }
     if (Number(form.CONVERSION_ORIG_MAX) <= Number(form.CONVERSION_ORIG_MIN)) {
-      onToast('error', 'Nilai Asli Max harus lebih besar dari Nilai Asli Min.');
+      onToast('error', 'Rumus Default: Nilai Asli Max harus lebih besar dari Nilai Asli Min.');
       return;
+    }
+    const normalizedGroupRules = normalizeConversionByGroup(form.CONVERSION_BY_GROUP, form);
+    for (const [grpName, rule] of Object.entries(normalizedGroupRules)) {
+      if (Number(rule.origMax) <= Number(rule.origMin)) {
+        onToast(
+          'error',
+          `Rumus Kelompok "${grpName}": Nilai Asli Max harus lebih besar dari Nilai Asli Min.`
+        );
+        return;
+      }
     }
     const supportLinks = Array.isArray(form.SUPPORT_LINKS) ? form.SUPPORT_LINKS : [];
     const validatedSupportLinks: SupportLink[] = [];
@@ -498,6 +649,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         REPORT_DATE: db.SETTINGS.REPORT_DATE || form.REPORT_DATE,
         REPORT_SIGNATURE_OPTION:
           db.SETTINGS.REPORT_SIGNATURE_OPTION || form.REPORT_SIGNATURE_OPTION || 'WALI_KELAS',
+        CONVERSION_BY_GROUP: normalizedGroupRules,
         SYAKHSIYAH_CATEGORIES: cleanPredicates(form.SYAKHSIYAH_CATEGORIES),
         EXTRA_CATEGORIES: cleanPredicates(form.EXTRA_CATEGORIES),
         SUPPORT_LINKS: validatedSupportLinks,
@@ -691,7 +843,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
     db.ACADEMIC_YEARS.length > 1;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <DynamicTabs
           layoutId="settings-main-tabs"
@@ -711,9 +863,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             type="button"
             disabled={saving}
             onClick={() => handleSaveSettings()}
-            className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-blue-700 disabled:opacity-60"
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-[#0A5C43] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#074532] disabled:opacity-60"
           >
-            <Save className="h-4 w-4" />
+            <Save className="h-3.5 w-3.5" />
             <span>{saving ? 'Menyimpan...' : 'Simpan Pengaturan'}</span>
           </button>
         )}
@@ -724,26 +876,46 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       {tab === 'school' && (
         <form
           onSubmit={handleSaveSettings}
-          className="grid grid-cols-1 gap-5 rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] p-6 md:grid-cols-2"
+          className="grid grid-cols-1 gap-4 rounded-lg border border-[#DED7C8] bg-white p-5 shadow-[0_1px_2px_rgba(27,36,33,0.03)] md:grid-cols-2"
         >
           <div className="md:col-span-2">
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
+            <label className="mb-1 block text-xs font-semibold text-[#53625C]">
               Nama Sekolah / Pesantren (Bahasa Arab)
             </label>
             <input
               dir="rtl"
               value={form.SCHOOL_NAME}
               onChange={(e) => setForm({ ...form, SCHOOL_NAME: e.target.value })}
-              className="font-arabic w-full rounded-lg border border-[#d9ceb4] bg-white px-3.5 py-2 text-xl text-slate-900"
+              className="font-arabic w-full rounded-md border border-[#DED7C8] bg-white px-3.5 py-2 text-xl text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
             />
           </div>
 
           <div className="md:col-span-2">
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Jenjang Utama</label>
+            <label
+              htmlFor="settings-institution-name"
+              className="mb-1 block text-xs font-semibold text-[#53625C]"
+            >
+              Nama Lembaga (2 Baris)
+            </label>
+            <textarea
+              id="settings-institution-name"
+              rows={2}
+              value={form.INSTITUTION_NAME || ''}
+              onChange={(e) => setForm({ ...form, INSTITUTION_NAME: e.target.value })}
+              placeholder={"Baris 1: Pondok Pesantren ...\nBaris 2: Satuan Pendidikan Muadalah ..."}
+              className="w-full resize-y rounded-md border border-[#DED7C8] bg-white px-3.5 py-2 text-sm font-semibold text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
+            />
+            <p className="mt-1 text-[11px] text-[#53625C]">
+              Terdiri dari 2 baris (tekan Enter untuk baris kedua), ditampilkan di bawah nama pesantren pada kop dokumen.
+            </p>
+          </div>
+
+          <div className="md:col-span-2">
+            <label className="mb-1 block text-xs font-semibold text-[#53625C]">Jenjang Utama</label>
             <select
               value={form.SCHOOL_LEVEL}
               onChange={(e) => setForm({ ...form, SCHOOL_LEVEL: e.target.value as SchoolLevel })}
-              className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900"
+              className="h-9 w-full rounded-md border border-[#DED7C8] bg-white px-3 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
             >
               <option value="WUSTHA">WUSTHA</option>
               <option value="ULYA">ULYA</option>
@@ -752,63 +924,63 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
+            <label className="mb-1 block text-xs font-semibold text-[#53625C]">
               No. Statistik (SPM / NSPP / NSM)
             </label>
             <input
               value={form.STATISTIC_NUMBER || ''}
               onChange={(e) => setForm({ ...form, STATISTIC_NUMBER: e.target.value })}
               placeholder="Contoh: 232333050016"
-              className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 font-mono text-sm text-slate-900"
+              className="h-9 w-full rounded-md border border-[#DED7C8] bg-white px-3 font-mono text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">NPSN</label>
+            <label className="mb-1 block text-xs font-semibold text-[#53625C]">NPSN</label>
             <input
               value={form.NPSN}
               onChange={(e) => setForm({ ...form, NPSN: e.target.value })}
               placeholder="Contoh: 69952855"
-              className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 font-mono text-sm text-slate-900"
+              className="h-9 w-full rounded-md border border-[#DED7C8] bg-white px-3 font-mono text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
             />
           </div>
 
           <div className="md:col-span-2">
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Alamat Sekolah</label>
+            <label className="mb-1 block text-xs font-semibold text-[#53625C]">Alamat Sekolah</label>
             <input
               value={form.SCHOOL_ADDRESS}
               onChange={(e) => setForm({ ...form, SCHOOL_ADDRESS: e.target.value })}
-              className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900"
+              className="h-9 w-full rounded-md border border-[#DED7C8] bg-white px-3 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
             />
           </div>
 
           <div className="md:col-span-2">
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Kota (Untuk Rapor)</label>
+            <label className="mb-1 block text-xs font-semibold text-[#53625C]">Kota (Untuk Rapor)</label>
             <input
               value={form.CITY}
               onChange={(e) => setForm({ ...form, CITY: e.target.value })}
-              className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900"
+              className="h-9 w-full rounded-md border border-[#DED7C8] bg-white px-3 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
+            <label className="mb-1 block text-xs font-semibold text-[#53625C]">
               Nama Pengasuh Pondok (شيخ المعهد)
             </label>
             <input
               value={form.SHEIKH_NAME}
               onChange={(e) => setForm({ ...form, SHEIKH_NAME: e.target.value })}
-              className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900"
+              className="h-9 w-full rounded-md border border-[#DED7C8] bg-white px-3 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
+            <label className="mb-1 block text-xs font-semibold text-[#53625C]">
               Upload Tanda Tangan Pengasuh Pondok (PNG/JPG)
             </label>
             <div className="flex items-center gap-3">
               {form.SHEIKH_SIGNATURE && (
-                <div className="flex items-center gap-2 rounded-lg border border-[#d9ceb4] bg-white p-1.5">
+                <div className="flex items-center gap-2 rounded-md border border-[#DED7C8] bg-[#FCFAF6] p-1.5">
                   <img
                     src={form.SHEIKH_SIGNATURE}
                     alt="TTD Pengasuh"
@@ -817,7 +989,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   <button
                     type="button"
                     onClick={() => setForm({ ...form, SHEIKH_SIGNATURE: '' })}
-                    className="text-red-600 hover:text-red-800"
+                    className="text-[#C53030] hover:text-red-800"
                     title="Hapus TTD"
                   >
                     <Trash2 className="h-4 w-4" />
@@ -834,29 +1006,29 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   const b64 = await imageFileToBase64(f);
                   setForm((p) => ({ ...p, SHEIKH_SIGNATURE: b64 }));
                 }}
-                className="text-xs text-slate-600 file:mr-2 file:rounded-lg file:border-0 file:bg-[#064e3b] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white"
+                className="text-xs text-[#53625C] file:mr-2 file:rounded-md file:border-0 file:bg-[#0A5C43] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white"
               />
             </div>
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
+            <label className="mb-1 block text-xs font-semibold text-[#53625C]">
               Nama Kepala Sekolah (مدير المعادلة)
             </label>
             <input
               value={form.PRINCIPAL_NAME}
               onChange={(e) => setForm({ ...form, PRINCIPAL_NAME: e.target.value })}
-              className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900"
+              className="h-9 w-full rounded-md border border-[#DED7C8] bg-white px-3 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
+            <label className="mb-1 block text-xs font-semibold text-[#53625C]">
               Upload Tanda Tangan Kepala Muadalah (PNG/JPG)
             </label>
             <div className="flex items-center gap-3">
               {form.PRINCIPAL_SIGNATURE && (
-                <div className="flex items-center gap-2 rounded-lg border border-[#d9ceb4] bg-white p-1.5">
+                <div className="flex items-center gap-2 rounded-md border border-[#DED7C8] bg-[#FCFAF6] p-1.5">
                   <img
                     src={form.PRINCIPAL_SIGNATURE}
                     alt="TTD Kepala Muadalah"
@@ -865,7 +1037,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   <button
                     type="button"
                     onClick={() => setForm({ ...form, PRINCIPAL_SIGNATURE: '' })}
-                    className="text-red-600 hover:text-red-800"
+                    className="text-[#C53030] hover:text-red-800"
                     title="Hapus TTD"
                   >
                     <Trash2 className="h-4 w-4" />
@@ -882,29 +1054,29 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   const b64 = await imageFileToBase64(f);
                   setForm((p) => ({ ...p, PRINCIPAL_SIGNATURE: b64 }));
                 }}
-                className="text-xs text-slate-600 file:mr-2 file:rounded-lg file:border-0 file:bg-[#064e3b] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white"
+                className="text-xs text-[#53625C] file:mr-2 file:rounded-md file:border-0 file:bg-[#0A5C43] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white"
               />
             </div>
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
+            <label className="mb-1 block text-xs font-semibold text-[#53625C]">
               NIP Kepala Sekolah
             </label>
             <input
               value={form.PRINCIPAL_NIP}
               onChange={(e) => setForm({ ...form, PRINCIPAL_NIP: e.target.value })}
-              className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 font-mono text-sm text-slate-900"
+              className="h-9 w-full rounded-md border border-[#DED7C8] bg-white px-3 font-mono text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
+            <label className="mb-1 block text-xs font-semibold text-[#53625C]">
               Logo Sekolah (Opsional)
             </label>
             <div className="flex items-center gap-3">
               {form.LOGO_FILE_ID && (
-                <div className="flex items-center gap-2 rounded-lg border border-[#d9ceb4] bg-white p-1.5">
+                <div className="flex items-center gap-2 rounded-md border border-[#DED7C8] bg-[#FCFAF6] p-1.5">
                   <img
                     src={form.LOGO_FILE_ID}
                     alt="Logo"
@@ -913,7 +1085,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   <button
                     type="button"
                     onClick={() => setForm({ ...form, LOGO_FILE_ID: '' })}
-                    className="text-red-600 hover:text-red-800"
+                    className="text-[#C53030] hover:text-red-800"
                     title="Hapus Logo"
                   >
                     <Trash2 className="h-4 w-4" />
@@ -930,135 +1102,133 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   const b64 = await imageFileToBase64(f);
                   setForm((p) => ({ ...p, LOGO_FILE_ID: b64 }));
                 }}
-                className="text-xs text-slate-600 file:mr-2 file:rounded-lg file:border-0 file:bg-[#064e3b] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white"
+                className="text-xs text-[#53625C] file:mr-2 file:rounded-md file:border-0 file:bg-[#0A5C43] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white"
               />
             </div>
           </div>
         </form>
       )}
 
-      {/* TAB 2: Pengaturan Nilai */}
+      {/* TAB 2: Pengaturan Nilai (Variation 2 Compact 2-Column Editorial Layout) */}
       {tab === 'grading' && (
-        <div className="space-y-4 rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] p-4 sm:p-5">
-          {/* Baris 1: Bobot Penilaian (Kiri) + Peringkat/Pembulatan & Konversi (Kanan) */}
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            {/* Pengaturan Nilai Mapel: Kategori Penilaian & Bobot */}
-            <div className="flex flex-col justify-between rounded-xl border border-[#e6dcc6] bg-white p-4 lg:col-span-7">
-              <div>
-                <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-900">
-                      Kategori Penilaian &amp; Bobot Nilai Mapel
-                    </h3>
-                    <p className="mt-0.5 text-[11px] text-slate-600">
-                      Tambah/hapus kategori (<strong>PTS</strong>, <strong>Sumatif</strong>,{' '}
-                      <strong>Harian</strong>, dll). Kategori <strong>PAS</strong> terkunci wajib.
-                    </p>
-                  </div>
-                  <span
-                    className={`rounded-lg border px-2.5 py-1 font-mono text-xs font-bold tabular-nums ${
-                      Math.abs(totalAssessmentWeight - 100) <= 0.01
-                        ? 'border-emerald-300 bg-emerald-50 text-[#064e3b]'
-                        : 'border-red-300 bg-red-50 text-red-700'
-                    }`}
-                  >
-                    Total: {Math.round(totalAssessmentWeight * 100) / 100}%
-                    {Math.abs(totalAssessmentWeight - 100) > 0.01 && ' (Harus 100%)'}
-                  </span>
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-12 xl:items-start">
+          {/* KOLOM KIRI: Kategori & Bobot + Rumus Konversi per Kelompok */}
+          <div className="space-y-4 xl:col-span-6">
+            {/* Card 1: Kategori Penilaian & Bobot Nilai Mapel */}
+            <div className="rounded-lg border border-[#DED7C8] bg-white p-4 shadow-[0_1px_2px_rgba(27,36,33,0.03)]">
+              <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-[#1B2421]">
+                    Kategori Penilaian &amp; Bobot Nilai Mapel
+                  </h3>
+                  <p className="mt-0.5 text-xs text-[#53625C]">
+                    Atur kategori penilaian (<strong>PTS</strong>, <strong>Sumatif</strong>,{' '}
+                    <strong>Harian</strong>). Kategori <strong>PAS</strong> terkunci wajib.
+                  </p>
                 </div>
-
-                <div className="max-h-72 overflow-auto rounded-xl border border-[#e6dcc6]">
-                  <table className="w-full text-left text-sm">
-                    <thead className="sticky top-0 z-20 bg-[#064e3b] text-white">
-                      <tr className="border-b border-[#042f24] bg-[#064e3b] text-xs font-semibold text-white">
-                        <th className="w-14 px-2.5 py-1.5 text-center">No</th>
-                        <th className="px-2.5 py-1.5">Nama Kategori</th>
-                        <th className="w-40 px-2.5 py-1.5">Bobot (%)</th>
-                        <th className="w-32 px-2.5 py-1.5 text-right">Aksi</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#e6dcc6]/70">
-                      {assessmentCategories.map((cat, idx) => {
-                        const isPas = cat.id === 'PAS' || cat.locked;
-                        return (
-                          <tr key={cat.id} className={isPas ? 'bg-[#fdfaf3]/70' : ''}>
-                            <td className="px-2.5 py-1.5 text-center font-mono text-xs text-slate-600">
-                              {idx + 1}
-                            </td>
-                            <td className="px-2.5 py-1.5">
-                              <div className="flex items-center gap-1.5">
-                                <input
-                                  type="text"
-                                  value={cat.name}
-                                  disabled={isPas}
-                                  placeholder="PTS, Sumatif, Harian..."
-                                  onChange={(e) =>
-                                    handleUpdateAssessmentCategory(idx, { name: e.target.value })
-                                  }
-                                  className="w-full rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1 text-xs font-semibold text-slate-900 disabled:bg-slate-100 disabled:text-slate-700"
-                                />
-                                {isPas && (
-                                  <span className="inline-flex shrink-0 items-center gap-1 rounded border border-[#d4af37]/60 bg-[#fdfaf3] px-1.5 py-0.5 text-[10px] font-semibold text-[#064e3b]">
-                                    <Lock className="h-2.5 w-2.5" />
-                                    Wajib
-                                  </span>
-                                )}
-                              </div>
-                            </td>
-                            <td className="px-2.5 py-1.5">
-                              <div className="flex items-center gap-1">
-                                <input
-                                  type="number"
-                                  min={0}
-                                  max={100}
-                                  step="any"
-                                  value={cat.weight}
-                                  onChange={(e) =>
-                                    handleUpdateAssessmentCategory(idx, {
-                                      weight: Number(e.target.value),
-                                    })
-                                  }
-                                  className="w-24 rounded-lg border border-[#d9ceb4] bg-white px-2 py-1 font-mono text-xs font-semibold text-slate-900"
-                                />
-                                <span className="font-mono text-xs font-semibold text-slate-500">
-                                  %
-                                </span>
-                              </div>
-                            </td>
-                            <td className="px-2.5 py-1.5 text-right">
-                              {isPas ? (
-                                <span
-                                  title="Kategori PAS tidak dapat dihapus"
-                                  className="inline-flex cursor-not-allowed items-center gap-1 rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-400"
-                                >
-                                  <Lock className="h-3 w-3" />
-                                  <span>Terkunci</span>
-                                </span>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => handleDeleteAssessmentCategory(idx)}
-                                  title={`Hapus kategori ${cat.name}`}
-                                  className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-red-600 hover:bg-red-50 hover:text-red-800"
-                                >
-                                  <Trash2 className="h-3 w-3" />
-                                  <span>Hapus</span>
-                                </button>
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                <span
+                  className={`rounded-md border px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums ${
+                    Math.abs(totalAssessmentWeight - 100) <= 0.01
+                      ? 'border-[#0A5C43]/30 bg-[#E8F3EE] text-[#0A5C43]'
+                      : 'border-red-300 bg-red-50 text-[#C53030]'
+                  }`}
+                >
+                  Total: {Math.round(totalAssessmentWeight * 100) / 100}%
+                  {Math.abs(totalAssessmentWeight - 100) > 0.01 && ' (Harus 100%)'}
+                </span>
               </div>
 
-              <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-[#e6dcc6]/70 pt-2.5">
+              <div className="max-h-72 overflow-auto rounded-md border border-[#DED7C8]">
+                <table data-compact="true" className="w-full text-left text-xs">
+                  <thead className="sticky top-0 z-20 bg-[#063828] text-white">
+                    <tr className="border-b border-white/10 text-[11px] font-semibold uppercase tracking-wider text-white">
+                      <th className="w-10 px-2.5 py-2 text-center">No</th>
+                      <th className="px-2.5 py-2">Nama Kategori</th>
+                      <th className="w-28 px-2.5 py-2">Bobot (%)</th>
+                      <th className="w-24 px-2.5 py-2 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#ECE6DA]">
+                    {assessmentCategories.map((cat, idx) => {
+                      const isPas = cat.id === 'PAS' || cat.locked;
+                      return (
+                        <tr key={cat.id} className={isPas ? 'bg-[#FCFAF6]' : 'hover:bg-[#FCFAF6]'}>
+                          <td className="px-2.5 py-1.5 text-center font-mono text-xs text-[#53625C]">
+                            {idx + 1}
+                          </td>
+                          <td className="px-2.5 py-1.5">
+                            <div className="flex items-center gap-1.5">
+                              <input
+                                type="text"
+                                value={cat.name}
+                                disabled={isPas}
+                                placeholder="PTS, Sumatif, Harian..."
+                                onChange={(e) =>
+                                  handleUpdateAssessmentCategory(idx, { name: e.target.value })
+                                }
+                                className="h-7 w-full rounded border border-[#DED7C8] bg-white px-2 text-xs font-semibold text-[#1B2421] focus:border-[#0A5C43] focus:outline-none disabled:bg-[#F4F1EA] disabled:text-[#53625C]"
+                              />
+                              {isPas && (
+                                <span className="inline-flex shrink-0 items-center gap-1 rounded border border-[#EEDBB3] bg-[#FDF7E7] px-1.5 py-0.5 text-[10px] font-bold text-[#C28B1E]">
+                                  <Lock className="h-2.5 w-2.5" />
+                                  Wajib
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="px-2.5 py-1.5">
+                            <div className="flex items-center gap-1">
+                              <input
+                                type="number"
+                                min={0}
+                                max={100}
+                                step="any"
+                                value={cat.weight}
+                                onChange={(e) =>
+                                  handleUpdateAssessmentCategory(idx, {
+                                    weight: Number(e.target.value),
+                                  })
+                                }
+                                className="h-7 w-16 rounded border border-[#DED7C8] bg-white px-1.5 text-center font-mono text-xs font-semibold text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
+                              />
+                              <span className="font-mono text-xs font-semibold text-[#53625C]">
+                                %
+                              </span>
+                            </div>
+                          </td>
+                          <td className="px-2.5 py-1.5 text-right">
+                            {isPas ? (
+                              <span
+                                title="Kategori PAS tidak dapat dihapus"
+                                className="inline-flex cursor-not-allowed items-center gap-1 rounded border border-[#DED7C8] bg-[#F4F1EA] px-2 py-0.5 text-[10.5px] font-medium text-[#53625C]"
+                              >
+                                <Lock className="h-2.5 w-2.5" />
+                                <span>Terkunci</span>
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteAssessmentCategory(idx)}
+                                title={`Hapus kategori ${cat.name}`}
+                                className="inline-flex items-center gap-1 rounded border border-red-200 bg-white px-2 py-0.5 text-[10.5px] font-semibold text-[#C53030] hover:bg-red-50"
+                              >
+                                <Trash2 className="h-2.5 w-2.5" />
+                                <span>Hapus</span>
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-[#ECE6DA] pt-2.5">
                 <button
                   type="button"
                   onClick={() => handleAddAssessmentCategory()}
-                  className="inline-flex items-center gap-1 rounded-lg bg-purple-600 px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-purple-700"
+                  className="inline-flex h-7 items-center gap-1 rounded-md bg-[#0A5C43] px-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#074532]"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>Tambah Kategori</span>
@@ -1073,7 +1243,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                       key={preset}
                       type="button"
                       onClick={() => handleAddAssessmentCategory(preset)}
-                      className="inline-flex items-center gap-1 rounded-lg bg-purple-600 px-2 py-1 text-xs font-semibold text-white transition-colors hover:bg-purple-700"
+                      className="inline-flex h-7 items-center gap-1 rounded-md border border-[#DED7C8] bg-[#FCFAF6] px-2.5 text-xs font-semibold text-[#0A5C43] transition-colors hover:bg-[#E8F3EE]"
                     >
                       <Plus className="h-3 w-3" />
                       <span>{preset}</span>
@@ -1083,426 +1253,547 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               </div>
             </div>
 
-            {/* Kolom Kanan: Peringkat/Pembulatan + Rumus Konversi */}
-            <div className="flex flex-col gap-4 lg:col-span-5">
-              {/* Peringkat, Jenis Angka & Pembulatan */}
-              <div className="rounded-xl border border-[#e6dcc6] bg-white p-4">
-                <h3 className="mb-2.5 text-sm font-bold text-slate-900">
-                  Peringkat, Jenis Angka &amp; Pembulatan Nilai
-                </h3>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <div>
-                    <label className="mb-1 block text-[11px] font-semibold text-slate-700">
-                      Jenis Angka Nilai Mapel
-                    </label>
-                    <select
-                      value={form.SCORE_SCALE || 'PULUHAN'}
-                      onChange={(e) => {
-                        const nextScale = e.target.value as ScoreScaleMode;
-                        const cfg = getScoreScaleConfig(nextScale);
-                        setForm((prev) => {
-                          const nextOrigMax =
-                            nextScale === 'SATUAN' && Number(prev.CONVERSION_ORIG_MAX) === 100
-                              ? 10
-                              : nextScale === 'PULUHAN' && Number(prev.CONVERSION_ORIG_MAX) === 10
-                                ? 100
-                                : prev.CONVERSION_ORIG_MAX;
-                          return {
-                            ...prev,
-                            SCORE_SCALE: nextScale,
-                            CONVERSION_ORIG_MAX: nextOrigMax,
-                            GRADE_CATEGORIES: convertGradeCategoriesForScale(
-                              prev.GRADE_CATEGORIES,
-                              nextScale
-                            ),
-                          };
-                        });
-                        setSampleRawScore(cfg.sampleScore);
-                        onToast(
-                          'info',
-                          `Jenis angka diubah ke ${cfg.label}. Rentang predikat & skala konversi ikut disesuaikan (klik Simpan Pengaturan untuk menyimpan).`
-                        );
-                      }}
-                      className="w-full rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900"
-                    >
-                      <option value="PULUHAN">Puluhan (10–100)</option>
-                      <option value="SATUAN">Satuan (1–10)</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] font-semibold text-slate-700">
-                      Basis Peringkat Kelas
-                    </label>
-                    <select
-                      value={form.RANK_BASIS}
-                      onChange={(e) =>
-                        setForm({ ...form, RANK_BASIS: e.target.value as RankBasis })
-                      }
-                      className="w-full rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900"
-                    >
-                      <option value="TOTAL">Total Nilai</option>
-                      <option value="AVERAGE">Rata-rata Nilai</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] font-semibold text-slate-700">
-                      Format Pembulatan
-                    </label>
-                    <select
-                      value={form.SCORE_ROUNDING || 'DECIMAL'}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          SCORE_ROUNDING: e.target.value as ScoreRoundingMode,
-                        })
-                      }
-                      className="w-full rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900"
-                    >
-                      <option value="DECIMAL">
-                        Desimal / Koma ({(form.SCORE_SCALE || 'PULUHAN') === 'SATUAN' ? '8.5' : '85.5'})
-                      </option>
-                      <option value="ROUND">
-                        Bilangan Bulat ({(form.SCORE_SCALE || 'PULUHAN') === 'SATUAN' ? '9' : '86'})
-                      </option>
-                    </select>
-                  </div>
-                </div>
-              </div>
-
-              {/* Rumus Konversi Nilai */}
-              <div className="flex-1 rounded-xl border border-[#e6dcc6] bg-white p-4">
-                <div className="mb-2.5 flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-bold text-slate-900">
-                    Rumus Konversi (Transkrip)
+            {/* Card 2: Rumus Konversi per Kelompok Mapel */}
+            <div className="rounded-lg border border-[#DED7C8] bg-white p-4 shadow-[0_1px_2px_rgba(27,36,33,0.03)]">
+              <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-[#1B2421]">
+                    Rumus Konversi per Kelompok Mapel
                   </h3>
-                  <span
-                    title="Konversi = KonversiMin + ((Asli - AsliMin) / (AsliMax - AsliMin)) * (KonversiMax - KonversiMin)"
-                    className="rounded border border-[#e6dcc6] bg-[#f6f2e8] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#064e3b]"
-                  >
-                    Linier Min–Max
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                  <div>
-                    <label className="mb-1 block text-[11px] font-medium text-slate-600">
-                      Asli Min
-                    </label>
-                    <input
-                      type="number"
-                      step="any"
-                      value={form.CONVERSION_ORIG_MIN ?? 0}
-                      onChange={(e) =>
-                        setForm({ ...form, CONVERSION_ORIG_MIN: Number(e.target.value) })
-                      }
-                      className="w-full rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1 font-mono text-xs font-semibold text-slate-900"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] font-medium text-slate-600">
-                      Asli Max
-                    </label>
-                    <input
-                      type="number"
-                      step="any"
-                      value={form.CONVERSION_ORIG_MAX ?? 100}
-                      onChange={(e) =>
-                        setForm({ ...form, CONVERSION_ORIG_MAX: Number(e.target.value) })
-                      }
-                      className="w-full rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1 font-mono text-xs font-semibold text-slate-900"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] font-medium text-[#064e3b]">
-                      Target Min
-                    </label>
-                    <input
-                      type="number"
-                      step="any"
-                      value={form.CONVERSION_TARGET_MIN ?? 75}
-                      onChange={(e) =>
-                        setForm({ ...form, CONVERSION_TARGET_MIN: Number(e.target.value) })
-                      }
-                      className="w-full rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1 font-mono text-xs font-semibold text-slate-900"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] font-medium text-[#064e3b]">
-                      Target Max
-                    </label>
-                    <input
-                      type="number"
-                      step="any"
-                      value={form.CONVERSION_TARGET_MAX ?? 95}
-                      onChange={(e) =>
-                        setForm({ ...form, CONVERSION_TARGET_MAX: Number(e.target.value) })
-                      }
-                      className="w-full rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1 font-mono text-xs font-semibold text-slate-900"
-                    />
-                  </div>
-                </div>
-
-                {/* Simulasi Uji Rumus */}
-                <div className="mt-3 flex items-center gap-2.5 rounded-lg border border-emerald-200 bg-emerald-50/50 px-3 py-2">
-                  <span className="shrink-0 text-[11px] font-bold text-[#064e3b]">
-                    Simulasi:
-                  </span>
-                  <input
-                    type="number"
-                    step="any"
-                    value={sampleRawScore}
-                    onChange={(e) => setSampleRawScore(e.target.value)}
-                    aria-label="Coba Nilai Asli"
-                    className="w-24 rounded border border-[#d9ceb4] bg-white px-2 py-1 font-mono text-xs font-semibold text-slate-900"
-                  />
-                  <span className="text-xs font-semibold text-slate-500">→</span>
-                  <span className="rounded border border-emerald-300 bg-white px-2.5 py-1 font-mono text-xs font-bold text-[#064e3b] tabular-nums">
-                    {sampleRawScore === '' || Number.isNaN(Number(sampleRawScore))
-                      ? '-'
-                      : convertScore(Number(sampleRawScore), {
-                          SCORE_ROUNDING: form.SCORE_ROUNDING || 'DECIMAL',
-                          CONVERSION_ORIG_MIN: form.CONVERSION_ORIG_MIN ?? 0,
-                          CONVERSION_ORIG_MAX: form.CONVERSION_ORIG_MAX ?? 100,
-                          CONVERSION_TARGET_MIN: form.CONVERSION_TARGET_MIN ?? 75,
-                          CONVERSION_TARGET_MAX: form.CONVERSION_TARGET_MAX ?? 95,
-                        })}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Baris 2: Rentang Nilai (Kiri) + Predikat Syakhsiyah (Tengah) + Predikat Ekstra (Kanan) */}
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            {/* Rentang Nilai & Predikat Arab (Tanpa Keterangan Indonesia) */}
-            <div className="rounded-xl border border-[#e6dcc6] bg-white p-4 lg:col-span-6">
-              <div className="mb-2.5 flex items-center justify-between gap-2">
-                <h3 className="text-sm font-bold text-slate-900">
-                  Kategori Rentang Nilai &amp; Predikat Arab
-                </h3>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setForm({
-                      ...form,
-                      GRADE_CATEGORIES: [
-                        ...form.GRADE_CATEGORIES,
-                        { min: 0, max: 0, labelArab: 'جديد', labelIndo: '' },
-                      ],
-                    })
-                  }
-                  className="inline-flex items-center gap-1 rounded-lg bg-purple-600 px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-purple-700"
+                      </div>
+                <span
+                  title="Konversi = TargetMin + ((Asli - AsliMin) / (AsliMax - AsliMin)) * (TargetMax - TargetMin)"
+                  className="rounded border border-[#DED7C8] bg-[#F4F1EA] px-2 py-0.5 font-mono text-xs font-semibold text-[#0A5C43]"
                 >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>Tambah</span>
-                </button>
+                  Linier Min–Max
+                </span>
               </div>
-              <div className="max-h-72 overflow-auto rounded-xl border border-[#e6dcc6]">
-                <table className="w-full text-left text-sm">
-                  <thead className="sticky top-0 z-20 bg-[#064e3b] text-white">
-                    <tr className="border-b border-[#042f24] bg-[#064e3b] text-xs font-semibold text-white">
-                      <SortableTh
-                        label="Nilai Min"
-                        sortKey="min"
-                        sort={gradeCatSort}
-                        onSort={handleSortGradeCategories}
-                        defaultDir="desc"
-                        className="w-28 px-2.5 py-1.5"
-                      />
-                      <SortableTh
-                        label="Nilai Max"
-                        sortKey="max"
-                        sort={gradeCatSort}
-                        onSort={handleSortGradeCategories}
-                        defaultDir="desc"
-                        className="w-28 px-2.5 py-1.5"
-                      />
-                      <SortableTh
-                        label="Predikat Arab"
-                        sortKey="labelArab"
-                        sort={gradeCatSort}
-                        onSort={handleSortGradeCategories}
-                        className="px-2.5 py-1.5"
-                      />
-                      <th className="w-10 px-2 py-1.5"></th>
+
+              <div className="max-h-80 overflow-auto rounded-md border border-[#DED7C8]">
+                <table data-compact="true" className="w-full text-left text-xs">
+                  <thead className="sticky top-0 z-20 bg-[#063828] text-white">
+                    <tr className="border-b border-white/10 text-xs font-semibold uppercase tracking-wider text-white">
+                      <th className="px-2.5 py-2">Kelompok Mapel</th>
+                      <th className="w-20 min-w-[4.5rem] px-1.5 py-2 text-center">Asli Min</th>
+                      <th className="w-20 min-w-[4.5rem] px-1.5 py-2 text-center">Asli Max</th>
+                      <th className="w-20 min-w-[4.5rem] px-1.5 py-2 text-center">Tgt Min</th>
+                      <th className="w-20 min-w-[4.5rem] px-1.5 py-2 text-center">Tgt Max</th>
+                      <th className="w-40 px-2 py-2 text-right">Aksi</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#e6dcc6]/70">
-                    {form.GRADE_CATEGORIES.map((cat, idx) => (
-                      <tr key={idx}>
-                        <td className="px-2.5 py-1.5">
-                          <input
-                            type="number"
-                            step="any"
-                            value={cat.min}
-                            onChange={(e) => {
-                              const next = [...form.GRADE_CATEGORIES];
-                              next[idx] = { ...cat, min: Number(e.target.value) };
-                              setForm({ ...form, GRADE_CATEGORIES: next });
-                            }}
-                            className="w-24 rounded border border-[#d9ceb4] bg-white px-2 py-1 font-mono text-xs font-semibold"
-                          />
-                        </td>
-                        <td className="px-2.5 py-1.5">
-                          <input
-                            type="number"
-                            step="any"
-                            value={cat.max}
-                            onChange={(e) => {
-                              const next = [...form.GRADE_CATEGORIES];
-                              next[idx] = { ...cat, max: Number(e.target.value) };
-                              setForm({ ...form, GRADE_CATEGORIES: next });
-                            }}
-                            className="w-24 rounded border border-[#d9ceb4] bg-white px-2 py-1 font-mono text-xs font-semibold"
-                          />
-                        </td>
-                        <td className="px-2.5 py-1.5">
-                          <input
-                            dir="rtl"
-                            value={cat.labelArab}
-                            onChange={(e) => {
-                              const next = [...form.GRADE_CATEGORIES];
-                              next[idx] = { ...cat, labelArab: e.target.value };
-                              setForm({ ...form, GRADE_CATEGORIES: next });
-                            }}
-                            className="font-arabic w-full rounded border border-[#d9ceb4] bg-white px-2.5 py-1 text-base"
-                          />
-                        </td>
-                        <td className="px-2 py-1.5 text-right">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setForm({
-                                ...form,
-                                GRADE_CATEGORIES: form.GRADE_CATEGORIES.filter((_, i) => i !== idx),
-                              })
-                            }
-                            title="Hapus baris"
-                            className="text-red-600 hover:text-red-800"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
+                  <tbody className="divide-y divide-[#ECE6DA]">
+                    {/* Baris Default Global */}
+                    <tr className="bg-[#FCFAF6] hover:bg-[#FCFAF6]">
+                      <td className="px-2.5 py-1.5">
+                        <div className="font-bold text-[#1B2421]">Default / Lainnya</div>
+                        <div className="text-[10.5px] text-[#53625C]">Acuan standar</div>
+                      </td>
+                      <td className="px-1 py-1.5">
+                        <input
+                          type="number"
+                          step="any"
+                          value={form.CONVERSION_ORIG_MIN ?? 0}
+                          onChange={(e) =>
+                            setForm({ ...form, CONVERSION_ORIG_MIN: Number(e.target.value) })
+                          }
+                          aria-label="Default Asli Min"
+                          className="h-7 w-full rounded border border-[#DED7C8] bg-white px-1 text-center font-mono text-xs font-semibold text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
+                        />
+                      </td>
+                      <td className="px-1 py-1.5">
+                        <input
+                          type="number"
+                          step="any"
+                          value={form.CONVERSION_ORIG_MAX ?? 100}
+                          onChange={(e) =>
+                            setForm({ ...form, CONVERSION_ORIG_MAX: Number(e.target.value) })
+                          }
+                          aria-label="Default Asli Max"
+                          className="h-7 w-full rounded border border-[#DED7C8] bg-white px-1 text-center font-mono text-xs font-semibold text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
+                        />
+                      </td>
+                      <td className="px-1 py-1.5">
+                        <input
+                          type="number"
+                          step="any"
+                          value={form.CONVERSION_TARGET_MIN ?? 75}
+                          onChange={(e) =>
+                            setForm({ ...form, CONVERSION_TARGET_MIN: Number(e.target.value) })
+                          }
+                          aria-label="Default Target Min"
+                          className="h-7 w-full rounded border border-[#DED7C8] bg-white px-1 text-center font-mono text-xs font-semibold text-[#0A5C43] focus:border-[#0A5C43] focus:outline-none"
+                        />
+                      </td>
+                      <td className="px-1 py-1.5">
+                        <input
+                          type="number"
+                          step="any"
+                          value={form.CONVERSION_TARGET_MAX ?? 95}
+                          onChange={(e) =>
+                            setForm({ ...form, CONVERSION_TARGET_MAX: Number(e.target.value) })
+                          }
+                          aria-label="Default Target Max"
+                          className="h-7 w-full rounded border border-[#DED7C8] bg-white px-1 text-center font-mono text-xs font-semibold text-[#0A5C43] focus:border-[#0A5C43] focus:outline-none"
+                        />
+                      </td>
+                      <td className="px-2 py-1.5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSimulationGroup('');
+                            setShowSimulationModal(true);
+                          }}
+                          title="Tampilkan simulasi konversi Default / Lainnya"
+                          className="inline-flex items-center gap-1 whitespace-nowrap rounded border border-[#0A5C43]/30 bg-[#E8F3EE] px-2.5 py-1 text-xs font-semibold text-[#0A5C43] transition-colors hover:bg-[#d8ebe2]"
+                        >
+                          <Calculator className="h-3.5 w-3.5 shrink-0" />
+                          <span>Simulasi</span>
+                        </button>
+                      </td>
+                    </tr>
+
+                    {/* Baris per Kelompok Mapel */}
+                    {subjectGroupsForConversion.map((grp) => {
+                      const rule = resolveGroupRule(grp);
+                      const isCustom = hasCustomGroupRule(grp);
+                      return (
+                        <tr key={grp} className="hover:bg-[#FCFAF6]">
+                          <td className="px-2.5 py-1.5">
+                            <div className="font-semibold text-[#1B2421]">{grp}</div>
+                            <div className="text-[10.5px]">
+                              {isCustom ? (
+                                <span className="font-semibold text-[#0A5C43]">
+                                  Kustom kelompok
+                                </span>
+                              ) : (
+                                <span className="text-[#53625C]">Mengikuti Default</span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="px-1 py-1.5">
+                            <input
+                              type="number"
+                              step="any"
+                              value={rule.origMin}
+                              onChange={(e) =>
+                                handleUpdateGroupRule(grp, { origMin: Number(e.target.value) })
+                              }
+                              aria-label={`${grp} Asli Min`}
+                              className="h-7 w-full rounded border border-[#DED7C8] bg-white px-1 text-center font-mono text-xs font-semibold text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
+                            />
+                          </td>
+                          <td className="px-1 py-1.5">
+                            <input
+                              type="number"
+                              step="any"
+                              value={rule.origMax}
+                              onChange={(e) =>
+                                handleUpdateGroupRule(grp, { origMax: Number(e.target.value) })
+                              }
+                              aria-label={`${grp} Asli Max`}
+                              className="h-7 w-full rounded border border-[#DED7C8] bg-white px-1 text-center font-mono text-xs font-semibold text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
+                            />
+                          </td>
+                          <td className="px-1 py-1.5">
+                            <input
+                              type="number"
+                              step="any"
+                              value={rule.targetMin}
+                              onChange={(e) =>
+                                handleUpdateGroupRule(grp, { targetMin: Number(e.target.value) })
+                              }
+                              aria-label={`${grp} Target Min`}
+                              className="h-7 w-full rounded border border-[#DED7C8] bg-white px-1 text-center font-mono text-xs font-semibold text-[#0A5C43] focus:border-[#0A5C43] focus:outline-none"
+                            />
+                          </td>
+                          <td className="px-1 py-1.5">
+                            <input
+                              type="number"
+                              step="any"
+                              value={rule.targetMax}
+                              onChange={(e) =>
+                                handleUpdateGroupRule(grp, { targetMax: Number(e.target.value) })
+                              }
+                              aria-label={`${grp} Target Max`}
+                              className="h-7 w-full rounded border border-[#DED7C8] bg-white px-1 text-center font-mono text-xs font-semibold text-[#0A5C43] focus:border-[#0A5C43] focus:outline-none"
+                            />
+                          </td>
+                          <td className="px-2 py-1.5 text-right">
+                            <div className="inline-flex items-center justify-end gap-1.5">
+                              {isCustom && (
+                                <button
+                                  type="button"
+                                  title={`Kembalikan ${grp} ke rumus Default`}
+                                  onClick={() => handleResetGroupRule(grp)}
+                                  className="whitespace-nowrap rounded border border-[#DED7C8] bg-white px-2 py-1 text-xs font-semibold text-[#53625C] hover:bg-[#ECE6DA]/50"
+                                >
+                                  Reset
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSimulationGroup(grp);
+                                  setShowSimulationModal(true);
+                                }}
+                                title={`Tampilkan simulasi konversi ${grp}`}
+                                className="inline-flex items-center gap-1 whitespace-nowrap rounded border border-[#0A5C43]/30 bg-[#E8F3EE] px-2.5 py-1 text-xs font-semibold text-[#0A5C43] transition-colors hover:bg-[#d8ebe2]"
+                              >
+                                <Calculator className="h-3.5 w-3.5 shrink-0" />
+                                <span>Simulasi</span>
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
             </div>
+          </div>
 
-            {/* Pilihan Predikat Syakhsiyah (1 Kolom) */}
-            <div className="rounded-xl border border-[#e6dcc6] bg-white p-4 lg:col-span-3">
-              <div className="mb-2.5 flex items-center justify-between gap-2">
-                <h4 className="text-xs font-bold uppercase text-[#064e3b]">
-                  Predikat Syakhsiyah
-                </h4>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setForm({
-                      ...form,
-                      SYAKHSIYAH_CATEGORIES: [
-                        ...form.SYAKHSIYAH_CATEGORIES,
-                        { labelArab: '', labelIndo: '' },
-                      ],
-                    })
-                  }
-                  className="inline-flex items-center gap-1 rounded-md bg-purple-600 px-2 py-0.5 text-[11px] font-semibold text-white transition-colors hover:bg-purple-700"
-                >
-                  <Plus className="h-3 w-3" />
-                  <span>Tambah</span>
-                </button>
+          {/* KOLOM KANAN: Peringkat & Format + Simulasi 10 Angka + Predikat Arab/Syakhsiyah/Ekstra */}
+          <div className="space-y-4 xl:col-span-6">
+            {/* Card 3: Peringkat & Format Nilai (Baris Inline Side-by-Side) */}
+            <div className="rounded-lg border border-[#DED7C8] bg-white p-4 shadow-[0_1px_2px_rgba(27,36,33,0.03)]">
+              <div className="mb-2.5">
+                <h3 className="text-sm font-bold text-[#1B2421]">
+                  Peringkat &amp; Format Nilai
+                </h3>
+                <p className="mt-0.5 text-xs text-[#53625C]">
+                  Skala nilai input, dasar pemeringkatan kelas, dan format angka rapor.
+                </p>
               </div>
-              <div className="space-y-1.5">
-                {form.SYAKHSIYAH_CATEGORIES.map((opt, idx) => (
-                  <div key={idx} className="flex items-center gap-1.5">
-                    <input
-                      dir="rtl"
-                      value={opt.labelArab}
-                      onChange={(e) => {
-                        const next = [...form.SYAKHSIYAH_CATEGORIES];
-                        next[idx] = { ...opt, labelArab: e.target.value };
-                        setForm({ ...form, SYAKHSIYAH_CATEGORIES: next });
-                      }}
-                      placeholder="Predikat..."
-                      className="font-arabic w-full rounded border border-[#d9ceb4] bg-white px-2.5 py-1 text-base"
-                    />
-                    {form.SYAKHSIYAH_CATEGORIES.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setForm({
-                            ...form,
-                            SYAKHSIYAH_CATEGORIES: form.SYAKHSIYAH_CATEGORIES.filter(
-                              (_, i) => i !== idx
-                            ),
-                          })
+              <div className="divide-y divide-[#ECE6DA]">
+                <div className="grid grid-cols-1 items-center gap-2 py-2 sm:grid-cols-[175px_1fr]">
+                  <label className="text-xs font-semibold text-[#53625C]">
+                    Jenis Angka Nilai Mapel
+                  </label>
+                  <select
+                    value={form.SCORE_SCALE || 'PULUHAN'}
+                    onChange={(e) => {
+                      const nextScale = e.target.value as ScoreScaleMode;
+                      const cfg = getScoreScaleConfig(nextScale);
+                      setForm((prev) => {
+                        const nextOrigMax =
+                          nextScale === 'SATUAN' && Number(prev.CONVERSION_ORIG_MAX) === 100
+                            ? 10
+                            : nextScale === 'PULUHAN' && Number(prev.CONVERSION_ORIG_MAX) === 10
+                              ? 100
+                              : prev.CONVERSION_ORIG_MAX;
+                        const prevByGroup = prev.CONVERSION_BY_GROUP || {};
+                        const nextByGroup: Record<string, SubjectGroupConversionRule> = {};
+                        for (const [k, r] of Object.entries(prevByGroup)) {
+                          const updatedMax =
+                            nextScale === 'SATUAN' && Number(r.origMax) === 100
+                              ? 10
+                              : nextScale === 'PULUHAN' && Number(r.origMax) === 10
+                                ? 100
+                                : r.origMax;
+                          nextByGroup[k] = { ...r, origMax: updatedMax };
                         }
-                        title="Hapus pilihan"
-                        className="shrink-0 text-red-600 hover:text-red-800"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                  </div>
-                ))}
+                        return {
+                          ...prev,
+                          SCORE_SCALE: nextScale,
+                          CONVERSION_ORIG_MAX: nextOrigMax,
+                          CONVERSION_BY_GROUP: nextByGroup,
+                          GRADE_CATEGORIES: convertGradeCategoriesForScale(
+                            prev.GRADE_CATEGORIES,
+                            nextScale
+                          ),
+                        };
+                      });
+                      onToast(
+                        'info',
+                        `Jenis angka diubah ke ${cfg.label}. Rentang predikat & skala konversi ikut disesuaikan (klik Simpan Pengaturan untuk menyimpan).`
+                      );
+                    }}
+                    className="h-8 w-full rounded-md border border-[#DED7C8] bg-white px-2.5 text-xs font-semibold text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
+                  >
+                    <option value="PULUHAN">Puluhan (10–100)</option>
+                    <option value="SATUAN">Satuan (1–10)</option>
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-1 items-center gap-2 py-2 sm:grid-cols-[175px_1fr]">
+                  <label className="text-xs font-semibold text-[#53625C]">
+                    Basis Peringkat Kelas
+                  </label>
+                  <select
+                    value={form.RANK_BASIS}
+                    onChange={(e) =>
+                      setForm({ ...form, RANK_BASIS: e.target.value as RankBasis })
+                    }
+                    className="h-8 w-full rounded-md border border-[#DED7C8] bg-white px-2.5 text-xs font-semibold text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
+                  >
+                    <option value="TOTAL">Total Nilai</option>
+                    <option value="AVERAGE">Rata-rata Nilai</option>
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-1 items-center gap-2 pt-2 sm:grid-cols-[175px_1fr]">
+                  <label className="text-xs font-semibold text-[#53625C]">
+                    Format Pembulatan
+                  </label>
+                  <select
+                    value={form.SCORE_ROUNDING || 'DECIMAL'}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        SCORE_ROUNDING: e.target.value as ScoreRoundingMode,
+                      })
+                    }
+                    className="h-8 w-full rounded-md border border-[#DED7C8] bg-white px-2.5 text-xs font-semibold text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
+                  >
+                    <option value="DECIMAL">
+                      Desimal / Koma ({(form.SCORE_SCALE || 'PULUHAN') === 'SATUAN' ? '8.5' : '85.5'})
+                    </option>
+                    <option value="ROUND">
+                      Bilangan Bulat ({(form.SCORE_SCALE || 'PULUHAN') === 'SATUAN' ? '9' : '86'})
+                    </option>
+                  </select>
+                </div>
               </div>
             </div>
 
-            {/* Pilihan Predikat Ekstrakurikuler (1 Kolom) */}
-            <div className="rounded-xl border border-[#e6dcc6] bg-white p-4 lg:col-span-3">
-              <div className="mb-2.5 flex items-center justify-between gap-2">
-                <h4 className="text-xs font-bold uppercase text-[#064e3b]">
-                  Predikat Ekstrakurikuler
-                </h4>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setForm({
-                      ...form,
-                      EXTRA_CATEGORIES: [
-                        ...form.EXTRA_CATEGORIES,
-                        { labelArab: '', labelIndo: '' },
-                      ],
-                    })
-                  }
-                  className="inline-flex items-center gap-1 rounded-md bg-purple-600 px-2 py-0.5 text-[11px] font-semibold text-white transition-colors hover:bg-purple-700"
-                >
-                  <Plus className="h-3 w-3" />
-                  <span>Tambah</span>
-                </button>
-              </div>
-              <div className="space-y-1.5">
-                {form.EXTRA_CATEGORIES.map((opt, idx) => (
-                  <div key={idx} className="flex items-center gap-1.5">
-                    <input
-                      dir="rtl"
-                      value={opt.labelArab}
-                      onChange={(e) => {
-                        const next = [...form.EXTRA_CATEGORIES];
-                        next[idx] = { ...opt, labelArab: e.target.value };
-                        setForm({ ...form, EXTRA_CATEGORIES: next });
-                      }}
-                      placeholder="Predikat..."
-                      className="font-arabic w-full rounded border border-[#d9ceb4] bg-white px-2.5 py-1 text-base"
-                    />
-                    {form.EXTRA_CATEGORIES.length > 1 && (
+            {/* Card 5: Predikat Arab & Ekstrakurikuler (Split 1.45fr / 1fr) */}
+            <div className="rounded-lg border border-[#DED7C8] bg-white p-4 shadow-[0_1px_2px_rgba(27,36,33,0.03)]">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-[1.45fr_1fr]">
+                {/* Kiri: Rentang Nilai & Predikat Arab */}
+                <div>
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-bold text-[#1B2421]">
+                      Predikat Arab
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setForm({
+                          ...form,
+                          GRADE_CATEGORIES: [
+                            ...form.GRADE_CATEGORIES,
+                            { min: 0, max: 0, labelArab: 'جديد', labelIndo: '' },
+                          ],
+                        })
+                      }
+                      className="inline-flex h-7 items-center gap-1 rounded bg-[#0A5C43] px-2 text-[11px] font-semibold text-white transition-colors hover:bg-[#074532]"
+                    >
+                      <Plus className="h-3 w-3" />
+                      <span>Tambah</span>
+                    </button>
+                  </div>
+                  <div className="max-h-64 overflow-auto rounded-md border border-[#DED7C8]">
+                    <table data-compact="true" className="w-full text-left text-xs">
+                      <thead className="sticky top-0 z-20 bg-[#063828] text-white">
+                        <tr className="border-b border-white/10 text-[11px] font-semibold uppercase tracking-wider text-white">
+                          <SortableTh
+                            label="Min"
+                            sortKey="min"
+                            sort={gradeCatSort}
+                            onSort={handleSortGradeCategories}
+                            defaultDir="desc"
+                            className="w-16 px-2 py-1.5"
+                          />
+                          <SortableTh
+                            label="Max"
+                            sortKey="max"
+                            sort={gradeCatSort}
+                            onSort={handleSortGradeCategories}
+                            defaultDir="desc"
+                            className="w-16 px-2 py-1.5"
+                          />
+                          <SortableTh
+                            label="Predikat"
+                            sortKey="labelArab"
+                            sort={gradeCatSort}
+                            onSort={handleSortGradeCategories}
+                            className="px-2 py-1.5"
+                          />
+                          <th className="w-8 px-1.5 py-1.5"></th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#ECE6DA]">
+                        {form.GRADE_CATEGORIES.map((cat, idx) => (
+                          <tr key={idx} className="hover:bg-[#FCFAF6]">
+                            <td className="px-1.5 py-1">
+                              <input
+                                type="number"
+                                step="any"
+                                value={cat.min}
+                                onChange={(e) => {
+                                  const next = [...form.GRADE_CATEGORIES];
+                                  next[idx] = { ...cat, min: Number(e.target.value) };
+                                  setForm({ ...form, GRADE_CATEGORIES: next });
+                                }}
+                                className="h-7 w-full rounded border border-[#DED7C8] bg-white px-1 text-center font-mono text-xs font-semibold text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
+                              />
+                            </td>
+                            <td className="px-1.5 py-1">
+                              <input
+                                type="number"
+                                step="any"
+                                value={cat.max}
+                                onChange={(e) => {
+                                  const next = [...form.GRADE_CATEGORIES];
+                                  next[idx] = { ...cat, max: Number(e.target.value) };
+                                  setForm({ ...form, GRADE_CATEGORIES: next });
+                                }}
+                                className="h-7 w-full rounded border border-[#DED7C8] bg-white px-1 text-center font-mono text-xs font-semibold text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
+                              />
+                            </td>
+                            <td className="px-1.5 py-1">
+                              <input
+                                dir="rtl"
+                                value={cat.labelArab}
+                                onChange={(e) => {
+                                  const next = [...form.GRADE_CATEGORIES];
+                                  next[idx] = { ...cat, labelArab: e.target.value };
+                                  setForm({ ...form, GRADE_CATEGORIES: next });
+                                }}
+                                className="font-arabic h-7 w-full rounded border border-[#DED7C8] bg-white px-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
+                              />
+                            </td>
+                            <td className="px-1.5 py-1 text-center">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setForm({
+                                    ...form,
+                                    GRADE_CATEGORIES: form.GRADE_CATEGORIES.filter((_, i) => i !== idx),
+                                  })
+                                }
+                                title="Hapus baris"
+                                className="text-[#C53030] hover:text-red-800"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                {/* Kanan: Syakhsiyah & Ekstrakurikuler stacked tag panels */}
+                <div className="space-y-3">
+                  {/* Syakhsiyah */}
+                  <div className="rounded-md border border-[#DED7C8] bg-[#FCFAF6] p-2.5">
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <h4 className="text-[11px] font-bold uppercase tracking-wider text-[#0A5C43]">
+                        Syakhsiyah
+                      </h4>
                       <button
                         type="button"
                         onClick={() =>
                           setForm({
                             ...form,
-                            EXTRA_CATEGORIES: form.EXTRA_CATEGORIES.filter((_, i) => i !== idx),
+                            SYAKHSIYAH_CATEGORIES: [
+                              ...form.SYAKHSIYAH_CATEGORIES,
+                              { labelArab: '', labelIndo: '' },
+                            ],
                           })
                         }
-                        title="Hapus pilihan"
-                        className="shrink-0 text-red-600 hover:text-red-800"
+                        className="inline-flex h-6 items-center gap-0.5 rounded bg-[#0A5C43] px-2 text-[10.5px] font-semibold text-white hover:bg-[#074532]"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Plus className="h-2.5 w-2.5" />
+                        <span>Tambah</span>
                       </button>
-                    )}
+                    </div>
+                    <div className="space-y-1.5">
+                      {form.SYAKHSIYAH_CATEGORIES.map((opt, idx) => (
+                        <div key={idx} className="flex items-center gap-1">
+                          <input
+                            dir="rtl"
+                            value={opt.labelArab}
+                            onChange={(e) => {
+                              const next = [...form.SYAKHSIYAH_CATEGORIES];
+                              next[idx] = { ...opt, labelArab: e.target.value };
+                              setForm({ ...form, SYAKHSIYAH_CATEGORIES: next });
+                            }}
+                            placeholder="Predikat..."
+                            className="font-arabic h-7 w-full rounded border border-[#DED7C8] bg-white px-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
+                          />
+                          {form.SYAKHSIYAH_CATEGORIES.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setForm({
+                                  ...form,
+                                  SYAKHSIYAH_CATEGORIES: form.SYAKHSIYAH_CATEGORIES.filter(
+                                    (_, i) => i !== idx
+                                  ),
+                                })
+                              }
+                              title="Hapus pilihan"
+                              className="shrink-0 rounded p-1 text-[#C53030] hover:bg-red-50"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                ))}
+
+                  {/* Ekstrakurikuler */}
+                  <div className="rounded-md border border-[#DED7C8] bg-[#FCFAF6] p-2.5">
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <h4 className="text-[11px] font-bold uppercase tracking-wider text-[#0A5C43]">
+                        Ekstrakurikuler
+                      </h4>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setForm({
+                            ...form,
+                            EXTRA_CATEGORIES: [
+                              ...form.EXTRA_CATEGORIES,
+                              { labelArab: '', labelIndo: '' },
+                            ],
+                          })
+                        }
+                        className="inline-flex h-6 items-center gap-0.5 rounded bg-[#0A5C43] px-2 text-[10.5px] font-semibold text-white hover:bg-[#074532]"
+                      >
+                        <Plus className="h-2.5 w-2.5" />
+                        <span>Tambah</span>
+                      </button>
+                    </div>
+                    <div className="space-y-1.5">
+                      {form.EXTRA_CATEGORIES.map((opt, idx) => (
+                        <div key={idx} className="flex items-center gap-1">
+                          <input
+                            dir="rtl"
+                            value={opt.labelArab}
+                            onChange={(e) => {
+                              const next = [...form.EXTRA_CATEGORIES];
+                              next[idx] = { ...opt, labelArab: e.target.value };
+                              setForm({ ...form, EXTRA_CATEGORIES: next });
+                            }}
+                            placeholder="Predikat..."
+                            className="font-arabic h-7 w-full rounded border border-[#DED7C8] bg-white px-2 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
+                          />
+                          {form.EXTRA_CATEGORIES.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setForm({
+                                  ...form,
+                                  EXTRA_CATEGORIES: form.EXTRA_CATEGORIES.filter((_, i) => i !== idx),
+                                })
+                              }
+                              title="Hapus pilihan"
+                              className="shrink-0 rounded p-1 text-[#C53030] hover:bg-red-50"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -1511,17 +1802,17 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
       {/* TAB 3: Link Pendukung */}
       {tab === 'links' && (
-        <div className="space-y-4 rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] p-6">
+        <div className="space-y-4 rounded-lg border border-[#DED7C8] bg-white p-5 shadow-[0_1px_2px_rgba(27,36,33,0.03)]">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#d4af37]/50 bg-amber-50 text-[#064e3b]">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#0A5C43]/25 bg-[#E8F3EE] text-[#0A5C43]">
                 <Link2 className="h-5 w-5" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-slate-900">
+                <h3 className="text-sm font-bold text-[#1B2421]">
                   Link Pendukung (Website &amp; Aplikasi Terkait)
                 </h3>
-                <p className="mt-0.5 text-xs text-slate-600">
+                <p className="mt-0.5 text-xs text-[#53625C]">
                   Tambahkan alamat website resmi pesantren, portal pendaftaran, media belajar, atau aplikasi pendukung lainnya. Daftar ini tampil langsung pada tombol dropdown <strong>&ldquo;Link&rdquo;</strong> di Dashboard.
                 </p>
               </div>
@@ -1530,20 +1821,20 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             <button
               type="button"
               onClick={handleAddSupportLink}
-              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-purple-600 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-purple-700"
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md bg-[#0A5C43] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#074532]"
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="h-3.5 w-3.5" />
               <span>Tambah Link</span>
             </button>
           </div>
 
           {supportLinksList.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-[#d9ceb4] bg-white/80 px-6 py-10 text-center">
-              <Globe className="mx-auto h-8 w-8 text-slate-400" />
-              <p className="mt-2 text-sm font-semibold text-slate-800">
+            <div className="rounded-lg border border-dashed border-[#DED7C8] bg-[#FCFAF6] px-6 py-10 text-center">
+              <Globe className="mx-auto h-8 w-8 text-[#53625C]/60" />
+              <p className="mt-2 text-sm font-semibold text-[#1B2421]">
                 Belum ada link pendukung yang ditambahkan
               </p>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-[#53625C]">
                 Klik tombol <strong>Tambah Link</strong> untuk menambahkan website atau aplikasi pendukung sekolah.
               </p>
             </div>
@@ -1556,10 +1847,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 return (
                   <div
                     key={link.id || idx}
-                    className="rounded-xl border border-[#e6dcc6] bg-white p-4 shadow-xs"
+                    className="rounded-lg border border-[#DED7C8] bg-white p-4 shadow-[0_1px_2px_rgba(27,36,33,0.02)]"
                   >
-                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
-                      <span className="font-mono text-xs font-bold text-[#064e3b]">
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#ECE6DA] pb-2">
+                      <span className="font-mono text-xs font-bold text-[#0A5C43]">
                         Link #{idx + 1}
                       </span>
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -1568,7 +1859,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                             href={previewSafeUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-[#d9ceb4] bg-[#f6f2e8] px-2.5 py-1 text-[11px] font-semibold text-[#064e3b] hover:bg-amber-50"
+                            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded border border-[#DED7C8] bg-[#FCFAF6] px-2.5 py-1 text-[11px] font-semibold text-[#0A5C43] hover:bg-[#E8F3EE]"
                           >
                             <ExternalLink className="h-3 w-3" />
                             <span>Uji Buka</span>
@@ -1579,7 +1870,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                           disabled={idx === 0}
                           onClick={() => handleMoveSupportLink(idx, -1)}
                           title="Pindah ke atas"
-                          className="rounded-lg border border-[#d9ceb4] bg-white p-1 text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+                          className="rounded border border-[#DED7C8] bg-white p-1 text-[#53625C] hover:bg-[#FCFAF6] disabled:opacity-40"
                         >
                           <ArrowUp className="h-3.5 w-3.5" />
                         </button>
@@ -1588,7 +1879,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                           disabled={idx === supportLinksList.length - 1}
                           onClick={() => handleMoveSupportLink(idx, 1)}
                           title="Pindah ke bawah"
-                          className="rounded-lg border border-[#d9ceb4] bg-white p-1 text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+                          className="rounded border border-[#DED7C8] bg-white p-1 text-[#53625C] hover:bg-[#FCFAF6] disabled:opacity-40"
                         >
                           <ArrowDown className="h-3.5 w-3.5" />
                         </button>
@@ -1596,7 +1887,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                           type="button"
                           onClick={() => handleDeleteSupportLink(idx)}
                           title="Hapus link"
-                          className="rounded-lg border border-red-200 bg-white p-1 text-red-600 hover:bg-red-50"
+                          className="rounded border border-red-200 bg-white p-1 text-[#C53030] hover:bg-red-50"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -1605,7 +1896,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
                     <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
                       <div className="md:col-span-4">
-                        <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        <label className="mb-1 block text-xs font-semibold text-[#53625C]">
                           Nama Website / Aplikasi *
                         </label>
                         <input
@@ -1615,11 +1906,11 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                             handleUpdateSupportLink(idx, { label: e.target.value })
                           }
                           placeholder="Contoh: Portal Resmi Pesantren"
-                          className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-sm text-slate-900"
+                          className="h-9 w-full rounded-md border border-[#DED7C8] bg-white px-3 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                         />
                       </div>
                       <div className="md:col-span-5">
-                        <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        <label className="mb-1 block text-xs font-semibold text-[#53625C]">
                           Alamat URL (http / https) *
                         </label>
                         <input
@@ -1629,18 +1920,18 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                             handleUpdateSupportLink(idx, { url: e.target.value })
                           }
                           placeholder="https://contoh.sch.id"
-                          className={`w-full rounded-lg border bg-white px-3 py-2 font-mono text-xs text-slate-900 ${
-                            hasUrlError ? 'border-red-400 focus:border-red-500' : 'border-[#d9ceb4]'
+                          className={`h-9 w-full rounded-md border bg-white px-3 font-mono text-xs text-[#1B2421] focus:outline-none ${
+                            hasUrlError ? 'border-red-400 focus:border-[#C53030]' : 'border-[#DED7C8] focus:border-[#0A5C43]'
                           }`}
                         />
                         {hasUrlError && (
-                          <p className="mt-1 text-[11px] font-medium text-red-600">
+                          <p className="mt-1 text-[11px] font-medium text-[#C53030]">
                             URL tidak valid. Gunakan domain lengkap seperti https://domain.id
                           </p>
                         )}
                       </div>
                       <div className="md:col-span-3">
-                        <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        <label className="mb-1 block text-xs font-semibold text-[#53625C]">
                           Keterangan (Opsional)
                         </label>
                         <input
@@ -1650,7 +1941,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                             handleUpdateSupportLink(idx, { description: e.target.value })
                           }
                           placeholder="PPDB / Perpustakaan"
-                          className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 text-xs text-slate-900"
+                          className="h-9 w-full rounded-md border border-[#DED7C8] bg-white px-3 text-xs text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                         />
                       </div>
                     </div>
@@ -1660,17 +1951,17 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e6dcc6] pt-4">
-            <span className="text-xs text-slate-600">
-              Total tersusun: <strong className="font-mono">{supportLinksList.length}</strong> / 50 link pendukung
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#ECE6DA] pt-4">
+            <span className="text-xs text-[#53625C]">
+              Total tersusun: <strong className="font-mono text-[#1B2421]">{supportLinksList.length}</strong> / 50 link pendukung
             </span>
             <button
               type="button"
               disabled={saving}
               onClick={() => handleSaveSettings()}
-              className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-blue-700 disabled:opacity-60"
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md bg-[#0A5C43] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#074532] disabled:opacity-60"
             >
-              <Save className="h-4 w-4" />
+              <Save className="h-3.5 w-3.5" />
               <span>{saving ? 'Menyimpan...' : 'Simpan Link Pendukung'}</span>
             </button>
           </div>
@@ -1679,19 +1970,19 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
       {/* TAB 4: Google Drive & Script (Gratis Tanpa Billing) */}
       {tab === 'sync' && (
-        <div className="space-y-6">
+        <div className="space-y-4">
           {/* Webhook Sync Panel */}
-          <div className="rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] p-6">
-            <h3 className="text-sm font-bold text-slate-900">
+          <div className="rounded-lg border border-[#DED7C8] bg-white p-5 shadow-[0_1px_2px_rgba(27,36,33,0.03)]">
+            <h3 className="text-sm font-bold text-[#1B2421]">
               Sinkronisasi Gratis ke Google Sheets via Apps Script Webhook
             </h3>
-            <p className="mt-1 text-xs text-slate-600">
+            <p className="mt-1 text-xs text-[#53625C]">
               100% gratis tanpa Google Cloud Billing. Pasang <code className="font-mono">SyncWebhook.gs</code> di Google Sheets Anda, lalu tempel URL Web App di bawah ini.
             </p>
 
             <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label className="mb-1 block text-xs font-semibold text-[#53625C]">
                   URL Web App Google Apps Script
                 </label>
                 <input
@@ -1700,69 +1991,69 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                     setForm({ ...form, APPS_SCRIPT_WEBHOOK_URL: e.target.value })
                   }
                   placeholder="https://script.google.com/macros/s/.../exec"
-                  className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 font-mono text-xs text-slate-900"
+                  className="h-9 w-full rounded-md border border-[#DED7C8] bg-white px-3 font-mono text-xs text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label className="mb-1 block text-xs font-semibold text-[#53625C]">
                   Sync Key Pengaman (Opsional)
                 </label>
                 <input
                   value={form.APPS_SCRIPT_SYNC_KEY}
                   onChange={(e) => setForm({ ...form, APPS_SCRIPT_SYNC_KEY: e.target.value })}
                   placeholder="Kosongkan jika SYNC_SECRET kosong"
-                  className="w-full rounded-lg border border-[#d9ceb4] bg-white px-3 py-2 font-mono text-xs text-slate-900"
+                  className="h-9 w-full rounded-md border border-[#DED7C8] bg-white px-3 font-mono text-xs text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                 />
               </div>
             </div>
 
             <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
-              <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-800">
+              <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#1B2421]">
                 <input
                   type="checkbox"
                   checked={form.GOOGLE_AUTO_SYNC}
                   onChange={(e) => setForm({ ...form, GOOGLE_AUTO_SYNC: e.target.checked })}
-                  className="h-4 w-4 accent-[#064e3b]"
+                  className="h-4 w-4 accent-[#0A5C43]"
                 />
                 <span>Aktifkan Auto-Sync Otomatis Setiap Ada Perubahan Data</span>
               </label>
 
-              <div className="text-xs text-slate-600">
+              <div className="text-xs text-[#53625C]">
                 Terakhir sinkron:{' '}
-                <span className="font-mono font-semibold">
+                <span className="font-mono font-semibold text-[#1B2421]">
                   {form.GOOGLE_LAST_SYNC ? formatDateTimeDDMMYYYY(form.GOOGLE_LAST_SYNC) : 'Belum pernah'}
                 </span>
                 {form.GOOGLE_SHEET_NAME && ` · Sheet: ${form.GOOGLE_SHEET_NAME}`}
               </div>
             </div>
 
-            <div className="mt-5 flex flex-wrap items-center gap-2.5">
+            <div className="mt-4 flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
                 disabled={syncing || !form.APPS_SCRIPT_WEBHOOK_URL}
                 onClick={handlePush}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#064e3b] px-4 py-2 text-xs font-semibold text-white hover:bg-[#042f24] disabled:opacity-50"
+                className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#0A5C43] px-3.5 text-xs font-semibold text-white hover:bg-[#074532] disabled:opacity-50"
               >
-                <CloudUpload className="h-4 w-4" />
+                <CloudUpload className="h-3.5 w-3.5" />
                 <span>Push ke Sheets</span>
               </button>
               <button
                 type="button"
                 disabled={syncing || !form.APPS_SCRIPT_WEBHOOK_URL}
                 onClick={handlePull}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#064e3b] bg-white px-4 py-2 text-xs font-semibold text-[#064e3b] hover:bg-emerald-50 disabled:opacity-50"
+                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#0A5C43] bg-white px-3.5 text-xs font-semibold text-[#0A5C43] hover:bg-[#E8F3EE] disabled:opacity-50"
               >
-                <CloudDownload className="h-4 w-4" />
+                <CloudDownload className="h-3.5 w-3.5" />
                 <span>Pull dari Sheets</span>
               </button>
               {form.APPS_SCRIPT_WEBHOOK_URL && (
                 <button
                   type="button"
                   onClick={() => setConfirmDisconnect(true)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3.5 py-2 text-xs font-semibold text-red-700 hover:bg-red-50"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-md border border-red-200 bg-white px-3 text-xs font-semibold text-[#C53030] hover:bg-red-50"
                 >
-                  <Unlink className="h-4 w-4" />
+                  <Unlink className="h-3.5 w-3.5" />
                   <span>Putus Tautan</span>
                 </button>
               )}
@@ -1770,12 +2061,12 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           </div>
 
           {/* 13-Sheet Workbook Export / Import */}
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] p-6">
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-[#DED7C8] bg-white p-5 shadow-[0_1px_2px_rgba(27,36,33,0.03)]">
             <div>
-              <h3 className="text-sm font-bold text-slate-900">
+              <h3 className="text-sm font-bold text-[#1B2421]">
                 Backup &amp; Restore Workbook Database 13-Sheet (.xlsx)
               </h3>
-              <p className="mt-1 flex flex-wrap items-center gap-1 text-xs text-slate-600">
+              <p className="mt-1 flex flex-wrap items-center gap-1 text-xs text-[#53625C]">
                 <span>Ekspor seluruh 13 tabel database ke satu file</span>
                 <ExcelIcon className="inline-block h-4 w-4" />
                 <span>atau pulihkan database dari file backup 13-sheet.</span>
@@ -1788,18 +2079,18 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   exportFullDatabaseWorkbook({ initialized: true, ...db } as ERaporDatabase)
                 }
                 title="Export Workbook 13-Sheet ke Excel"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#064e3b] px-4 py-2 text-xs font-semibold text-white hover:bg-[#042f24]"
+                className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#0A5C43] px-3.5 text-xs font-semibold text-white hover:bg-[#074532]"
               >
-                <ExcelIcon className="h-4 w-4" />
+                <ExcelIcon className="h-3.5 w-3.5" />
                 <span>Export Workbook 13-Sheet</span>
               </button>
               <button
                 type="button"
                 onClick={() => workbookInputRef.current?.click()}
                 title="Import Workbook 13-Sheet dari Excel"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#d9ceb4] bg-white px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#DED7C8] bg-white px-3.5 text-xs font-semibold text-[#1B2421] hover:bg-[#FCFAF6]"
               >
-                <ExcelIcon className="h-4 w-4" />
+                <ExcelIcon className="h-3.5 w-3.5" />
                 <span>Import Workbook 13-Sheet</span>
               </button>
               <input
@@ -1813,7 +2104,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           </div>
 
           {/* Ready-to-Use Code.gs / Index.html / SyncWebhook.gs Viewer */}
-          <div className="rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] p-6">
+          <div className="rounded-lg border border-[#DED7C8] bg-white p-5 shadow-[0_1px_2px_rgba(27,36,33,0.03)]">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap gap-1.5">
                 {(['SyncWebhook.gs', 'Code.gs', 'Index.html'] as const).map((fname) => (
@@ -1821,10 +2112,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                     key={fname}
                     type="button"
                     onClick={() => setActiveScriptView(fname)}
-                    className={`rounded-lg px-3 py-1.5 font-mono text-xs font-semibold ${
+                    className={`rounded-md px-3 py-1.5 font-mono text-xs font-semibold ${
                       activeScriptView === fname
-                        ? 'bg-[#064e3b] text-white'
-                        : 'border border-[#d9ceb4] bg-white text-slate-700'
+                        ? 'bg-[#0A5C43] text-white'
+                        : 'border border-[#DED7C8] bg-white text-[#53625C] hover:bg-[#FCFAF6]'
                     }`}
                   >
                     {fname}
@@ -1838,7 +2129,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                     void navigator.clipboard.writeText(scriptContent);
                     onToast('success', `Kode ${activeScriptView} disalin ke clipboard.`);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#d9ceb4] bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#DED7C8] bg-white px-3 text-xs font-semibold text-[#1B2421] hover:bg-[#FCFAF6]"
                 >
                   <Copy className="h-3.5 w-3.5" />
                   <span>Salin Kode</span>
@@ -1846,26 +2137,26 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 <button
                   type="button"
                   onClick={() => downloadTextFile(activeScriptView, scriptContent)}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#064e3b] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#042f24]"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#0A5C43] px-3 text-xs font-semibold text-white hover:bg-[#074532]"
                 >
                   <Download className="h-3.5 w-3.5" />
                   <span>Unduh {activeScriptView}</span>
                 </button>
               </div>
             </div>
-            <pre className="max-h-72 overflow-auto rounded-xl border border-[#d9ceb4] bg-slate-900 p-4 font-mono text-xs text-emerald-100">
+            <pre className="max-h-72 overflow-auto rounded-md border border-[#DED7C8] bg-[#063828] p-4 font-mono text-xs text-emerald-100">
               {scriptContent}
             </pre>
           </div>
         </div>
       )}
 
-      {/* TAB 4: Hapus Seluruh Data per Tahun Ajaran */}
+      {/* TAB 5: Hapus Seluruh Data per Tahun Ajaran */}
       {tab === 'cleanup' && (
-        <div className="space-y-5">
-          <div className="rounded-2xl border border-red-200 bg-red-50/70 p-5">
+        <div className="space-y-4">
+          <div className="rounded-lg border border-red-200 bg-red-50/70 p-4">
             <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-100 text-red-700">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-red-100 text-[#C53030]">
                 <ShieldAlert className="h-5 w-5" />
               </div>
               <div>
@@ -1882,16 +2173,16 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             </div>
           </div>
 
-          <div className="rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] p-6 space-y-5">
+          <div className="space-y-4 rounded-lg border border-[#DED7C8] bg-white p-5 shadow-[0_1px_2px_rgba(27,36,33,0.03)]">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:items-end">
               <div>
-                <label className="mb-1.5 block text-xs font-bold text-slate-800">
+                <label className="mb-1.5 block text-xs font-bold text-[#1B2421]">
                   Pilih Tahun Ajaran yang Akan Dihapus Datanya
                 </label>
                 <select
                   value={deleteTargetYear}
                   onChange={(e) => setDeleteTargetYear(e.target.value)}
-                  className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 font-mono text-sm font-semibold text-slate-900"
+                  className="h-9 w-full rounded-md border border-[#DED7C8] bg-white px-3 font-mono text-sm font-semibold text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                 >
                   {availableCleanupYears.length === 0 ? (
                     <option value="">Tidak ada tahun ajaran</option>
@@ -1906,14 +2197,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 </select>
               </div>
 
-              <div className="rounded-xl border border-[#e6dcc6] bg-white px-4 py-2.5 text-xs text-slate-700">
+              <div className="rounded-md border border-[#DED7C8] bg-[#FCFAF6] px-4 py-2 text-xs text-[#53625C]">
                 <div>
                   Status Tahun Ajaran:{' '}
                   <span
                     className={`font-bold ${
                       deleteTargetYear === db.SETTINGS.ACTIVE_YEAR
-                        ? 'text-[#064e3b]'
-                        : 'text-amber-700'
+                        ? 'text-[#0A5C43]'
+                        : 'text-[#C28B1E]'
                     }`}
                   >
                     {deleteTargetYear === db.SETTINGS.ACTIVE_YEAR
@@ -1921,9 +2212,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                       : 'Tahun Ajaran Arsip (Nonaktif)'}
                   </span>
                 </div>
-                <div className="mt-0.5 text-[11px] text-slate-500">
+                <div className="mt-0.5 text-[11px] text-[#53625C]">
                   Total dokumen terdampak:{' '}
-                  <span className="font-mono font-bold text-slate-900">
+                  <span className="font-mono font-bold text-[#1B2421]">
                     {cleanupSummary.totalRecords}
                   </span>{' '}
                   data
@@ -1933,7 +2224,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
             {/* Rincian Data yang Akan Dihapus */}
             <div>
-              <h4 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-slate-700">
+              <h4 className="mb-2 text-xs font-bold uppercase tracking-wider text-[#53625C]">
                 Rincian Data Tahun Ajaran {deleteTargetYear || '-'}
               </h4>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -1949,19 +2240,19 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 ].map((item) => (
                   <div
                     key={item.label}
-                    className="rounded-xl border border-[#e6dcc6] bg-white px-3.5 py-2.5"
+                    className="rounded-md border border-[#DED7C8] bg-[#FCFAF6] px-3 py-2"
                   >
-                    <div className="text-[11px] font-medium text-slate-600">{item.label}</div>
-                    <div className="mt-1 font-mono text-lg font-bold text-slate-900 tabular-nums">
+                    <div className="text-[11px] font-medium text-[#53625C]">{item.label}</div>
+                    <div className="mt-0.5 font-mono text-lg font-bold text-[#1B2421] tabular-nums">
                       {item.count}
                     </div>
                   </div>
                 ))}
               </div>
               {cleanupSummary.multiYearStudents > 0 && (
-                <p className="mt-2.5 text-xs text-slate-600">
+                <p className="mt-2.5 text-xs text-[#53625C]">
                   Catatan: Terdapat{' '}
-                  <span className="font-mono font-bold text-[#064e3b]">
+                  <span className="font-mono font-bold text-[#0A5C43]">
                     {cleanupSummary.multiYearStudents}
                   </span>{' '}
                   siswa yang juga memiliki riwayat di tahun ajaran lain — biodata induk siswa tersebut
@@ -1972,11 +2263,11 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             </div>
 
             {/* Opsi Hapus Master Tahun Ajaran (hanya untuk tahun arsip) */}
-            <div className="rounded-xl border border-[#e6dcc6] bg-white p-3.5">
+            <div className="rounded-md border border-[#DED7C8] bg-[#FCFAF6] p-3">
               <label
                 className={`flex items-start gap-2.5 text-xs ${
                   canDeleteMasterYear
-                    ? 'cursor-pointer text-slate-800'
+                    ? 'cursor-pointer text-[#1B2421]'
                     : 'cursor-not-allowed text-slate-400'
                 }`}
               >
@@ -1985,7 +2276,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   disabled={!canDeleteMasterYear}
                   checked={deleteYearRecordToo}
                   onChange={(e) => setDeleteYearRecordToo(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 accent-red-700"
+                  className="mt-0.5 h-4 w-4 accent-[#C53030]"
                 />
                 <span>
                   <strong className="font-semibold">
@@ -2002,8 +2293,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               </label>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e6dcc6] pt-4">
-              <span className="text-xs text-slate-600">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#ECE6DA] pt-4">
+              <span className="text-xs text-[#53625C]">
                 Penghapusan memerlukan konfirmasi ketik kode verifikasi sebelum dieksekusi.
               </span>
               <button
@@ -2016,9 +2307,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   setConfirmDeletePhrase('');
                   setConfirmDeleteYearOpen(true);
                 }}
-                className="inline-flex items-center gap-2 rounded-xl bg-red-700 px-5 py-2.5 text-xs font-bold text-white shadow-sm transition-colors hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#C53030] px-4 text-xs font-bold text-white shadow-xs transition-colors hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <Trash2 className="h-4 w-4" />
+                <Trash2 className="h-3.5 w-3.5" />
                 <span>Hapus Seluruh Data Tahun {deleteTargetYear}</span>
               </button>
             </div>
@@ -2040,17 +2331,17 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       {/* Modal Konfirmasi Penghapusan Data per Tahun Ajaran */}
       {confirmDeleteYearOpen && (
         <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-lg rounded-2xl border border-red-200 bg-[#fdfaf3] p-6 shadow-2xl">
+          <div className="w-full max-w-lg rounded-xl border border-red-200 bg-white p-6 shadow-2xl">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-100 text-red-700">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-red-100 text-[#C53030]">
                   <AlertTriangle className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">
+                  <h3 className="text-base font-bold text-[#1B2421]">
                     Konfirmasi Hapus Data Tahun Ajaran {deleteTargetYear}
                   </h3>
-                  <p className="text-xs font-medium text-red-700">
+                  <p className="text-xs font-medium text-[#C53030]">
                     Tindakan permanen — data yang dihapus tidak dapat dikembalikan.
                   </p>
                 </div>
@@ -2059,14 +2350,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 type="button"
                 disabled={deletingYearData}
                 onClick={() => setConfirmDeleteYearOpen(false)}
-                className="rounded-lg p-1 text-slate-500 hover:bg-slate-200/60 hover:text-slate-800 disabled:opacity-50"
+                className="rounded-lg p-1 text-[#53625C] hover:bg-[#ECE6DA] hover:text-[#1B2421] disabled:opacity-50"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="mt-4 rounded-xl border border-red-200 bg-white p-3.5 text-xs text-slate-700">
-              <div className="font-bold text-slate-900">Data yang akan dihapus permanen:</div>
+            <div className="mt-4 rounded-lg border border-red-200 bg-[#FCFAF6] p-3.5 text-xs text-[#53625C]">
+              <div className="font-bold text-[#1B2421]">Data yang akan dihapus permanen:</div>
               <ul className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 font-mono text-[11px]">
                 <li>Kelas: {cleanupSummary.classes}</li>
                 <li>Penempatan Siswa: {cleanupSummary.enrollments}</li>
@@ -2078,14 +2369,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 <li>Status Rapor: {cleanupSummary.reports}</li>
               </ul>
               {deleteYearRecordToo && canDeleteMasterYear && (
-                <div className="mt-2 border-t border-red-100 pt-2 font-semibold text-red-700">
+                <div className="mt-2 border-t border-red-100 pt-2 font-semibold text-[#C53030]">
                   + Master Tahun Ajaran {deleteTargetYear} juga akan dihapus.
                 </div>
               )}
             </div>
 
             <div className="mt-4">
-              <label className="mb-1.5 block text-xs font-semibold text-slate-800">
+              <label className="mb-1.5 block text-xs font-semibold text-[#1B2421]">
                 Ketik{' '}
                 <code className="rounded bg-red-100 px-1.5 py-0.5 font-mono font-bold text-red-800">
                   {requiredDeletePhrase}
@@ -2099,7 +2390,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 value={confirmDeletePhrase}
                 onChange={(e) => setConfirmDeletePhrase(e.target.value)}
                 placeholder={requiredDeletePhrase}
-                className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2 font-mono text-sm font-semibold text-slate-900 focus:border-red-600 focus:outline-none"
+                className="h-9 w-full rounded-md border border-[#DED7C8] bg-white px-3.5 font-mono text-sm font-semibold text-[#1B2421] focus:border-[#C53030] focus:outline-none"
               />
             </div>
 
@@ -2108,7 +2399,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 type="button"
                 disabled={deletingYearData}
                 onClick={() => setConfirmDeleteYearOpen(false)}
-                className="rounded-lg border border-[#e6dcc6] bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                className="h-8 rounded-md border border-[#DED7C8] bg-white px-4 text-xs font-semibold text-[#53625C] hover:bg-[#FCFAF6] disabled:opacity-50"
               >
                 Batal
               </button>
@@ -2116,15 +2407,157 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 type="button"
                 disabled={!isDeletePhraseValid || deletingYearData}
                 onClick={handleDeleteYearData}
-                className="inline-flex items-center gap-2 rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex h-8 items-center gap-2 rounded-md bg-[#C53030] px-4 text-xs font-semibold text-white transition-colors hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <Trash2 className="h-4 w-4" />
+                <Trash2 className="h-3.5 w-3.5" />
                 <span>{deletingYearData ? 'Menghapus Data...' : 'Ya, Hapus Permanen'}</span>
               </button>
             </div>
           </div>
         </div>
       )}
+
+      {/* Modal Simulasi Konversi Nilai */}
+      {showSimulationModal && (() => {
+        const activeSimConfig = getConversionConfigForSubjectGroup(
+          form,
+          simulationGroup || undefined
+        );
+        const scaleMode: ScoreScaleMode = form.SCORE_SCALE === 'SATUAN' ? 'SATUAN' : 'PULUHAN';
+        const stepLabel = scaleMode === 'SATUAN' ? '0.5 (Satuan)' : '5 (Puluhan)';
+        const origMin = Number(activeSimConfig.CONVERSION_ORIG_MIN ?? 0);
+        const origMax = Number(activeSimConfig.CONVERSION_ORIG_MAX ?? 100);
+        const invalidRange = !Number.isFinite(origMin) || !Number.isFinite(origMax) || origMax <= origMin;
+        const simValues = invalidRange ? [] : buildSimulationRange(origMin, origMax, scaleMode);
+
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#1B2421]/50 p-4 backdrop-blur-[1px]"
+            onClick={() => setShowSimulationModal(false)}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="sim-modal-title"
+              onClick={(e) => e.stopPropagation()}
+              className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-[#DED7C8] bg-white shadow-2xl"
+            >
+              {/* Modal Header */}
+              <div className="flex items-start justify-between gap-3 border-b border-[#ECE6DA] bg-[#FCFAF6] px-5 py-4">
+                <div className="flex min-w-0 items-start gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#0A5C43]/25 bg-[#E8F3EE] text-[#0A5C43]">
+                    <Calculator className="h-5 w-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 id="sim-modal-title" className="font-bold text-[#1B2421]">
+                      Simulasi Konversi Nilai
+                    </h3>
+                    <p className="mt-0.5 font-mono text-xs text-[#53625C]">
+                      Asli ({origMin}–{origMax}) → Target ({activeSimConfig.CONVERSION_TARGET_MIN}–{activeSimConfig.CONVERSION_TARGET_MAX}) · Kelipatan {stepLabel}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowSimulationModal(false)}
+                  aria-label="Tutup simulasi"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[#DED7C8] bg-white text-[#53625C] hover:bg-[#ECE6DA]/60 hover:text-[#1B2421]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              {/* Group Selector */}
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#ECE6DA] px-5 py-3">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <label htmlFor="sim-modal-group-select" className="font-semibold text-[#53625C]">
+                    Kelompok Mapel:
+                  </label>
+                  <select
+                    id="sim-modal-group-select"
+                    value={simulationGroup}
+                    onChange={(e) => setSimulationGroup(e.target.value)}
+                    className="min-w-[220px] rounded-md border border-[#DED7C8] bg-white px-3 py-1.5 font-semibold text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
+                  >
+                    <option value="">Default / Lainnya</option>
+                    {subjectGroupsForConversion.map((grp) => (
+                      <option key={grp} value={grp}>
+                        {grp}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <span className="font-mono text-xs font-semibold text-[#0A5C43]">
+                  {simValues.length} nilai
+                </span>
+              </div>
+
+              {/* Scrollable Results (Borderless, Separo Kiri / Separo Kanan) */}
+              <div className="flex-1 overflow-y-auto px-6 py-4">
+                {invalidRange ? (
+                  <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-center text-amber-900">
+                    Rentang nilai asli belum valid. Pastikan nilai <strong>Asli Max</strong> lebih besar dari <strong>Asli Min</strong> pada tabel Rumus Konversi.
+                  </div>
+                ) : (() => {
+                  const half = Math.ceil(simValues.length / 2);
+                  const columns = [simValues.slice(0, half), simValues.slice(half)].filter(
+                    (col) => col.length > 0
+                  );
+                  return (
+                    <div className="grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-0 md:divide-x md:divide-[#ECE6DA]">
+                      {columns.map((colValues, colIdx) => (
+                        <div
+                          key={colIdx}
+                          className={colIdx === 0 ? 'md:pr-6' : 'md:pl-6'}
+                        >
+                          <div className="mb-1.5 grid grid-cols-[1fr_auto_1fr] items-center px-2 pb-1.5 text-xs font-bold uppercase tracking-wider text-[#53625C] border-b border-[#ECE6DA]">
+                            <span>Asli</span>
+                            <span className="px-2"></span>
+                            <span className="text-right">Konversi</span>
+                          </div>
+                          <div>
+                            {colValues.map((rawVal) => {
+                              const convertedResult = convertScore(rawVal, activeSimConfig);
+                              return (
+                                <div
+                                  key={rawVal}
+                                  className="grid grid-cols-[1fr_auto_1fr] items-center rounded px-2 py-1.5 transition-colors hover:bg-[#FCFAF6]"
+                                >
+                                  <span className="font-mono text-base font-semibold text-[#1B2421] tabular-nums">
+                                    {rawVal}
+                                  </span>
+                                  <span className="px-3 text-xs text-[#53625C]/70">→</span>
+                                  <span className="text-right font-mono text-base font-bold text-[#0A5C43] tabular-nums">
+                                    {convertedResult}
+                                  </span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
+              </div>
+
+              {/* Modal Footer */}
+              <div className="flex items-center justify-between gap-3 border-t border-[#ECE6DA] bg-[#FCFAF6] px-5 py-3">
+                <span className="text-xs text-[#53625C]">
+                  Pembulatan: <strong>{(form.SCORE_ROUNDING || 'DECIMAL') === 'ROUND' ? 'Bilangan Bulat' : 'Desimal / Koma'}</strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowSimulationModal(false)}
+                  className="rounded-md bg-[#0A5C43] px-4 py-2 font-semibold text-white transition-colors hover:bg-[#074532]"
+                >
+                  Tutup
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };

@@ -4,8 +4,10 @@ import {
   doc,
   documentId,
   getDoc,
+  getDocFromCache,
   getDocFromServer,
   getDocs,
+  getDocsFromCache,
   limit,
   orderBy,
   query,
@@ -22,6 +24,7 @@ import {
   type QuerySnapshot,
 } from 'firebase/firestore';
 import {
+  ADMIN_AUTH_EMAIL,
   auth,
   BOOTSTRAP_ADMIN_EMAIL,
   db,
@@ -62,6 +65,7 @@ import type {
   StudentMedicalItem,
   StudentStatus,
   Subject,
+  SubjectGroupConversionRule,
   SupportLink,
   Teacher,
   TeacherDomicile,
@@ -77,11 +81,23 @@ import { compareAcademicYears, normalizeDateToISO, sortAcademicYearsAsc } from '
 import { normalizeIjazahConfig } from '../utils/ijazah';
 import { normalizeSupportLinkUrl } from '../utils/links';
 import {
+  hasCachedBootstrapSnapshot,
+  readCachedAppInit,
+  readCachedBootstrapSnapshot,
+  readCachedUserAccess,
+  writeCachedAppInit,
+  writeCachedBootstrapSnapshot,
+  writeCachedUserAccess,
+} from '../utils/localCache';
+import {
   applyScoreRounding,
   calculateFinalScoreFromCategories,
   clampScoreByScale,
+  DEFAULT_SUBJECT_GROUPS,
   getCategoryScore,
   normalizeAssessmentCategories,
+  normalizeConversionByGroup,
+  normalizeSubjectGroups,
 } from '../utils/score';
 import { sortClasses } from '../utils/sort';
 import {
@@ -242,6 +258,7 @@ export function createDefaultSettings(): SchoolSettings {
   const today = new Date().toISOString().slice(0, 10);
   return {
     SCHOOL_NAME: '',
+    INSTITUTION_NAME: '',
     SCHOOL_LEVEL: 'WUSTHA',
     STATISTIC_NUMBER: '',
     NPSN: '',
@@ -271,6 +288,8 @@ export function createDefaultSettings(): SchoolSettings {
     CONVERSION_ORIG_MAX: 100,
     CONVERSION_TARGET_MIN: 75,
     CONVERSION_TARGET_MAX: 95,
+    SUBJECT_GROUPS: [...DEFAULT_SUBJECT_GROUPS],
+    CONVERSION_BY_GROUP: {},
     GRADE_CATEGORIES: defaultGradeCategories(),
     SYAKHSIYAH_CATEGORIES: [
       { labelArab: 'ممتاز', labelIndo: 'Istimewa' },
@@ -317,11 +336,12 @@ function omitKeys(obj: Record<string, unknown>, keys: string[]): Record<string, 
 
 const COLLECTION_ALLOWED_KEYS: Record<string, Set<string>> = {
   app_config: new Set([
-    'initialized', 'SCHOOL_NAME', 'SCHOOL_LEVEL', 'STATISTIC_NUMBER', 'NPSN', 'SCHOOL_ADDRESS', 'CITY',
+    'initialized', 'SCHOOL_NAME', 'INSTITUTION_NAME', 'SCHOOL_LEVEL', 'STATISTIC_NUMBER', 'NPSN', 'SCHOOL_ADDRESS', 'CITY',
     'SHEIKH_NAME', 'SHEIKH_SIGNATURE', 'PRINCIPAL_NAME', 'PRINCIPAL_NIP', 'PRINCIPAL_SIGNATURE',
     'ACTIVE_YEAR', 'ACTIVE_SEMESTER', 'REPORT_DATE', 'REPORT_SIGNATURE_OPTION', 'LOGO_FILE_ID', 'IJAZAH_CONFIG',
     'PTS_WEIGHT', 'PAS_WEIGHT', 'ASSESSMENT_CATEGORIES', 'RANK_BASIS', 'SCORE_ROUNDING', 'SCORE_SCALE',
     'CONVERSION_ORIG_MIN', 'CONVERSION_ORIG_MAX', 'CONVERSION_TARGET_MIN', 'CONVERSION_TARGET_MAX',
+    'SUBJECT_GROUPS', 'CONVERSION_BY_GROUP',
     'GRADE_CATEGORIES', 'SYAKHSIYAH_CATEGORIES', 'EXTRA_CATEGORIES', 'SUPPORT_LINKS',
     'GOOGLE_SHEET_NAME', 'GOOGLE_SHEET_URL', 'GOOGLE_AUTO_SYNC', 'GOOGLE_LAST_SYNC',
     'createdAt', 'updatedAt',
@@ -482,6 +502,7 @@ function validateAppSettingsDoc(obj: Record<string, unknown>, requireTimestamps:
   }
 
   const strCaps: Record<string, number> = {
+    INSTITUTION_NAME: 300,
     STATISTIC_NUMBER: 60,
     NPSN: 40,
     SCHOOL_ADDRESS: 400,
@@ -544,6 +565,25 @@ function validateAppSettingsDoc(obj: Record<string, unknown>, requireTimestamps:
   ]) {
     if (convKey in obj && (typeof obj[convKey] !== 'number' || !Number.isFinite(obj[convKey] as number))) {
       bad.push(`${convKey}(${String(obj[convKey])})`);
+    }
+  }
+  if ('SUBJECT_GROUPS' in obj) {
+    const groups = obj.SUBJECT_GROUPS;
+    if (
+      !Array.isArray(groups) ||
+      groups.length > 30 ||
+      (groups.length > 0 &&
+        (typeof groups[0] !== 'string' ||
+          utf8ByteLength(groups[0]) < 1 ||
+          utf8ByteLength(groups[0]) > 100))
+    ) {
+      bad.push(`SUBJECT_GROUPS(${Array.isArray(groups) ? groups.length : typeof groups})`);
+    }
+  }
+  if ('CONVERSION_BY_GROUP' in obj) {
+    const convByGroup = obj.CONVERSION_BY_GROUP;
+    if (!isPlainRecord(convByGroup) || Object.keys(convByGroup).length > 30) {
+      bad.push(`CONVERSION_BY_GROUP(${typeof convByGroup})`);
     }
   }
   for (const listKey of ['GRADE_CATEGORIES', 'SYAKHSIYAH_CATEGORIES', 'EXTRA_CATEGORIES']) {
@@ -1208,6 +1248,7 @@ async function commitBatchOps(ops: BatchOp[], _pathLabel: string): Promise<void>
   const isZeroLookupAccount =
     (Boolean(auth.currentUser?.emailVerified) &&
       curEmailLower === BOOTSTRAP_ADMIN_EMAIL.toLowerCase()) ||
+    curEmailLower === ADMIN_AUTH_EMAIL ||
     curEmailLower === PASSWORD_GURU_EMAIL ||
     curEmailLower === PASSWORD_WALI_EMAIL;
   const MAX_OPS_PER_BATCH = isZeroLookupAccount ? 350 : 8;
@@ -1364,6 +1405,7 @@ function sanitizeSettingsForAppConfig(
   return {
     initialized: Boolean(initialized),
     SCHOOL_NAME: schoolName,
+    INSTITUTION_NAME: trunc(String(settings.INSTITUTION_NAME || '').trim(), 300),
     SCHOOL_LEVEL: level,
     STATISTIC_NUMBER: trunc(settings.STATISTIC_NUMBER || '', 60),
     NPSN: trunc(settings.NPSN || '', 40),
@@ -1393,6 +1435,10 @@ function sanitizeSettingsForAppConfig(
     CONVERSION_ORIG_MAX: Number.isFinite(Number(settings.CONVERSION_ORIG_MAX)) ? Number(settings.CONVERSION_ORIG_MAX) : 100,
     CONVERSION_TARGET_MIN: Number.isFinite(Number(settings.CONVERSION_TARGET_MIN)) ? Number(settings.CONVERSION_TARGET_MIN) : 75,
     CONVERSION_TARGET_MAX: Number.isFinite(Number(settings.CONVERSION_TARGET_MAX)) ? Number(settings.CONVERSION_TARGET_MAX) : 95,
+    SUBJECT_GROUPS: Array.isArray(settings.SUBJECT_GROUPS)
+      ? normalizeSubjectGroups(settings).map((g) => trunc(g, 100)).filter(Boolean).slice(0, 30)
+      : [...DEFAULT_SUBJECT_GROUPS],
+    CONVERSION_BY_GROUP: normalizeConversionByGroup(settings.CONVERSION_BY_GROUP, settings),
     GRADE_CATEGORIES: gradeCats,
     SYAKHSIYAH_CATEGORIES: syakCats,
     EXTRA_CATEGORIES: extraCats,
@@ -1871,13 +1917,85 @@ async function writeAuditLog(action: string, detail: string, userOverride?: Publ
   }
 }
 
+const SYNCED_ACCESS_SIG_KEY = 'erapor_synced_access_sig';
+const PUBLIK_CACHE_TS_KEY = 'erapor_publik_cache_at';
+const PUBLIK_CACHE_TTL_MS = 10 * 60 * 1000;
+
+function isQuotaOrTransientError(err: unknown): boolean {
+  if (isTransientOfflineError(err)) return true;
+  const code = String((err as { code?: unknown })?.code || '').toLowerCase();
+  const msg = String(err instanceof Error ? err.message : err || '').toLowerCase();
+  return (
+    code.includes('resource-exhausted') ||
+    msg.includes('quota limit exceeded') ||
+    msg.includes('quota exceeded') ||
+    msg.includes('free daily read units') ||
+    msg.includes('free daily write units')
+  );
+}
+
+function readStoredAccessSignature(): string | null {
+  try {
+    return typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(SYNCED_ACCESS_SIG_KEY) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredAccessSignature(sig: string | null): void {
+  try {
+    if (typeof sessionStorage === 'undefined') return;
+    if (sig) {
+      sessionStorage.setItem(SYNCED_ACCESS_SIG_KEY, sig);
+    } else {
+      sessionStorage.removeItem(SYNCED_ACCESS_SIG_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function isCurrentAuthPublikSession(): boolean {
+  const fbUser = auth.currentUser;
+  if (!fbUser) return false;
+  if (fbUser.isAnonymous === true) return true;
+  return String(fbUser.email || '').trim().toLowerCase() === PUBLIC_ACCESS_EMAIL;
+}
+
+function canUsePublikLocalCache(forceRefresh = false): boolean {
+  if (forceRefresh || !isCurrentAuthPublikSession()) return false;
+  try {
+    if (typeof localStorage === 'undefined') return false;
+    const raw = Number(localStorage.getItem(PUBLIK_CACHE_TS_KEY) || 0);
+    return Number.isFinite(raw) && raw > 0 && Date.now() - raw < PUBLIK_CACHE_TTL_MS;
+  } catch {
+    return false;
+  }
+}
+
+function markPublikLocalCacheFresh(): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(PUBLIK_CACHE_TS_KEY, String(Date.now()));
+  } catch {
+    // ignore storage errors
+  }
+}
+
 let cachedCurrentUser: PublicUser | null = null;
-let syncedAccessSignature: string | null = null;
+let syncedAccessSignature: string | null = readStoredAccessSignature();
 let cachedBootstrap: BootstrapPayload | null = null;
 let cachedBootstrapOwnerKey: string | null = null;
 let bootstrapInFlight: Promise<BootstrapPayload> | null = null;
 let lastLocalSettingsWriteAt = 0;
 let cachedSettingsDocSnapshot: { fetchedAt: number; data: Record<string, unknown> | null } | null = null;
+let lastBootstrapServedFromStaleCache = false;
+
+export function consumeStaleQuotaFallbackNotice(): boolean {
+  const val = lastBootstrapServedFromStaleCache;
+  lastBootstrapServedFromStaleCache = false;
+  return val;
+}
 
 const FIRESTORE_MAX_QUERY_LIMIT = 10000;
 
@@ -1907,11 +2025,20 @@ function normalizeMergedSettings(
     APPS_SCRIPT_SYNC_KEY: String(secretData.APPS_SCRIPT_SYNC_KEY || ''),
   };
   const normalizedCats = normalizeAssessmentCategories(rawMergedSettings);
+  const hasExplicitGroups = Boolean(
+    settingsDocData && Array.isArray(settingsDocData.SUBJECT_GROUPS)
+  );
   return {
     ...rawMergedSettings,
+    INSTITUTION_NAME: String(rawMergedSettings.INSTITUTION_NAME || ''),
     STATISTIC_NUMBER: String(rawMergedSettings.STATISTIC_NUMBER || ''),
     IJAZAH_CONFIG: normalizeIjazahConfig(rawMergedSettings.IJAZAH_CONFIG, rawMergedSettings),
     ASSESSMENT_CATEGORIES: normalizedCats,
+    SUBJECT_GROUPS: hasExplicitGroups ? normalizeSubjectGroups(rawMergedSettings) : undefined,
+    CONVERSION_BY_GROUP: normalizeConversionByGroup(
+      rawMergedSettings.CONVERSION_BY_GROUP,
+      rawMergedSettings
+    ),
     SUPPORT_LINKS: sanitizeSupportLinks(rawMergedSettings.SUPPORT_LINKS),
     PTS_WEIGHT: normalizedCats.find((c) => c.id === 'PTS')?.weight ?? rawMergedSettings.PTS_WEIGHT,
     PAS_WEIGHT: normalizedCats.find((c) => c.id === 'PAS')?.weight ?? rawMergedSettings.PAS_WEIGHT,
@@ -1947,6 +2074,8 @@ export function resetBootstrapCache(): void {
   cachedBootstrapOwnerKey = null;
   bootstrapInFlight = null;
   cachedSettingsDocSnapshot = null;
+  syncedAccessSignature = null;
+  writeStoredAccessSignature(null);
   docInspectionCache.clear();
 }
 
@@ -1998,20 +2127,38 @@ export async function resolveCurrentUserAccess(forceSync = false): Promise<Fires
   ) {
     return { authorized: true, user: cachedCurrentUser, email };
   }
-  const isBootstrap = !isAnonymousPublic && emailLower === BOOTSTRAP_ADMIN_EMAIL.toLowerCase();
+  if (!forceSync) {
+    const cachedAccess = readCachedUserAccess(fbUser.uid, emailLower, false);
+    if (cachedAccess) {
+      cachedCurrentUser = cachedAccess.user;
+      syncedAccessSignature = cachedAccess.signature;
+      writeStoredAccessSignature(cachedAccess.signature);
+      return { authorized: true, user: cachedAccess.user, email: cachedAccess.user.EMAIL || email };
+    }
+  }
   const hasPasswordProvider = fbUser.providerData.some((p) => p.providerId === 'password');
+  const isAuthenticatorAdmin = !isAnonymousPublic && hasPasswordProvider && emailLower === ADMIN_AUTH_EMAIL;
+  const isBootstrapGoogleAdmin = !isAnonymousPublic && emailLower === BOOTSTRAP_ADMIN_EMAIL.toLowerCase();
+  const isBootstrap = isBootstrapGoogleAdmin || isAuthenticatorAdmin;
   const isPasswordGuru = !isAnonymousPublic && hasPasswordProvider && emailLower === PASSWORD_GURU_EMAIL;
   const isPasswordWali = !isAnonymousPublic && hasPasswordProvider && emailLower === PASSWORD_WALI_EMAIL;
   const isPasswordPublik = !isAnonymousPublic && hasPasswordProvider && emailLower === PUBLIC_ACCESS_EMAIL;
   const isPublicSession = isAnonymousPublic || isPasswordPublik;
   const isPasswordStaff = isPasswordGuru || isPasswordWali;
-  const roleKey = emailToRoleKey(email);
+  const effectiveEmail = isAuthenticatorAdmin ? BOOTSTRAP_ADMIN_EMAIL : email;
+  const roleKey = emailToRoleKey(effectiveEmail);
 
   let roleSnapData: Record<string, unknown> | null = null;
   if (isPublicSession) {
     try {
       const pubKey = emailToRoleKey(PUBLIC_ACCESS_EMAIL);
-      const snap = await getDoc(doc(db, 'role_assignments', pubKey));
+      const pubRef = doc(db, 'role_assignments', pubKey);
+      let snap = canUsePublikLocalCache(forceSync)
+        ? await getDocFromCache(pubRef).catch(() => null)
+        : null;
+      if (!snap || !snap.exists()) {
+        snap = await getDoc(pubRef);
+      }
       if (snap.exists()) {
         roleSnapData = snap.data() as Record<string, unknown>;
       }
@@ -2035,6 +2182,15 @@ export async function resolveCurrentUserAccess(forceSync = false): Promise<Fires
         roleSnapData = snap.data() as Record<string, unknown>;
       }
     } catch (err) {
+      if (isQuotaOrTransientError(err)) {
+        const staleAccess = readCachedUserAccess(fbUser.uid, emailLower, true);
+        if (staleAccess) {
+          cachedCurrentUser = staleAccess.user;
+          syncedAccessSignature = staleAccess.signature;
+          writeStoredAccessSignature(staleAccess.signature);
+          return { authorized: true, user: staleAccess.user, email: effectiveEmail };
+        }
+      }
       handleFirestoreError(err, OperationType.GET, `role_assignments/${roleKey}`);
     }
   }
@@ -2074,14 +2230,14 @@ export async function resolveCurrentUserAccess(forceSync = false): Promise<Fires
               ? String(roleSnapData?.ROLE)
               : 'GURU') as UserRole;
 
-  if ((resolvedRole === 'ADMIN' || resolvedRole === 'KEPALA_SEKOLAH') && !fbUser.emailVerified) {
+  if ((resolvedRole === 'ADMIN' || resolvedRole === 'KEPALA_SEKOLAH') && !isAuthenticatorAdmin && !fbUser.emailVerified) {
     cachedCurrentUser = null;
     syncedAccessSignature = null;
     return {
       authorized: false,
       user: null,
       email,
-      reason: 'Akun Admin dan Kepala Sekolah wajib login menggunakan email Google aktif yang terverifikasi.',
+      reason: 'Akun Admin dan Kepala Sekolah wajib login menggunakan Google Authenticator atau email Google aktif yang terverifikasi.',
     };
   }
 
@@ -2093,7 +2249,9 @@ export async function resolveCurrentUserAccess(forceSync = false): Promise<Fires
         ? 'Wali Kelas (Akses Password)'
         : isPublicSession
           ? String(roleSnapData?.NAME || 'Akses Publik')
-          : String(roleSnapData?.NAME || fbUser.displayName || email.split('@')[0] || 'Pengguna'),
+          : isAuthenticatorAdmin
+            ? String(roleSnapData?.NAME || 'Administrator Utama')
+            : String(roleSnapData?.NAME || fbUser.displayName || effectiveEmail.split('@')[0] || 'Pengguna'),
     150
   );
   const resolvedUsername = trunc(
@@ -2103,7 +2261,7 @@ export async function resolveCurrentUserAccess(forceSync = false): Promise<Fires
         ? 'walialwa'
         : isPublicSession
           ? String(roleSnapData?.USERNAME || 'publik')
-          : String(roleSnapData?.USERNAME || email.split('@')[0] || 'user'),
+          : String(roleSnapData?.USERNAME || effectiveEmail.split('@')[0] || 'user'),
     120
   );
   const resolvedLevel = trunc(String(roleSnapData?.SCHOOL_LEVEL || 'WUSTHA'), 40);
@@ -2113,19 +2271,21 @@ export async function resolveCurrentUserAccess(forceSync = false): Promise<Fires
 
   if (needsSync && resolvedRole !== 'PUBLIK') {
     if (isBootstrap) {
-      if (!roleSnapData || String(roleSnapData.ROLE || '') !== 'ADMIN') {
+      if (isBootstrapGoogleAdmin && (!roleSnapData || String(roleSnapData.ROLE || '') !== 'ADMIN')) {
         try {
           const adminRef = doc(db, 'admins', fbUser.uid);
           const adminSnap = await getDoc(adminRef);
           if (!adminSnap.exists()) {
             await setDoc(adminRef, {
               uid: fbUser.uid,
-              email: trunc(email, 200),
+              email: trunc(effectiveEmail, 200),
               createdAt: serverTimestamp(),
             });
           }
         } catch (err) {
-          handleFirestoreError(err, OperationType.WRITE, `admins/${fbUser.uid}`);
+          if (!isQuotaOrTransientError(err)) {
+            handleFirestoreError(err, OperationType.WRITE, `admins/${fbUser.uid}`);
+          }
         }
       }
 
@@ -2134,7 +2294,7 @@ export async function resolveCurrentUserAccess(forceSync = false): Promise<Fires
           await setDoc(doc(db, 'role_assignments', roleKey), {
             USER_ID: userId,
             NAME: resolvedName,
-            EMAIL: trunc(email, 200),
+            EMAIL: trunc(effectiveEmail, 200),
             USERNAME: resolvedUsername,
             ROLE: 'ADMIN',
             SCHOOL_LEVEL: resolvedLevel,
@@ -2143,7 +2303,9 @@ export async function resolveCurrentUserAccess(forceSync = false): Promise<Fires
             updatedAt: serverTimestamp(),
           });
         } catch (err) {
-          handleFirestoreError(err, OperationType.CREATE, `role_assignments/${roleKey}`);
+          if (!isQuotaOrTransientError(err)) {
+            handleFirestoreError(err, OperationType.CREATE, `role_assignments/${roleKey}`);
+          }
         }
       }
     }
@@ -2153,7 +2315,7 @@ export async function resolveCurrentUserAccess(forceSync = false): Promise<Fires
       const profileSnap = await getDoc(profileRef);
       if (profileSnap.exists()) {
         const existingProfile = profileSnap.data() as Record<string, unknown>;
-        const cleanEmail = trunc(email, 200);
+        const cleanEmail = trunc(effectiveEmail, 200);
         const unchanged =
           existingProfile.NAME === resolvedName &&
           existingProfile.EMAIL === cleanEmail &&
@@ -2177,7 +2339,7 @@ export async function resolveCurrentUserAccess(forceSync = false): Promise<Fires
           UID: fbUser.uid,
           USER_ID: userId,
           NAME: resolvedName,
-          EMAIL: trunc(email, 200),
+          EMAIL: trunc(effectiveEmail, 200),
           USERNAME: resolvedUsername,
           ROLE: resolvedRole,
           SCHOOL_LEVEL: resolvedLevel,
@@ -2187,34 +2349,57 @@ export async function resolveCurrentUserAccess(forceSync = false): Promise<Fires
         });
       }
       syncedAccessSignature = signature;
+      writeStoredAccessSignature(signature);
     } catch (err) {
-      handleFirestoreError(err, OperationType.WRITE, `user_profiles/${fbUser.uid}`);
+      if (!isQuotaOrTransientError(err)) {
+        handleFirestoreError(err, OperationType.WRITE, `user_profiles/${fbUser.uid}`);
+      }
     }
   } else if (resolvedRole === 'PUBLIK') {
     syncedAccessSignature = signature;
+    writeStoredAccessSignature(signature);
   }
 
   const pubUser: PublicUser = {
     USER_ID: userId,
     NAME: resolvedName,
-    EMAIL: email,
+    EMAIL: effectiveEmail,
     USERNAME: resolvedUsername,
     ROLE: resolvedRole,
     SCHOOL_LEVEL: resolvedLevel,
     ACTIVE: true,
   };
   cachedCurrentUser = pubUser;
-  return { authorized: true, user: pubUser, email };
+  writeCachedUserAccess(fbUser.uid, emailLower, signature, pubUser);
+  return { authorized: true, user: pubUser, email: effectiveEmail };
 }
 
-export async function checkAppInitializedFromFirestore(): Promise<{
+export async function checkAppInitializedFromFirestore(forceRefresh = false): Promise<{
   initialized: boolean;
   schoolName: string;
   activeYear: string;
   activeSemester: 1 | 2;
 }> {
+  if (!forceRefresh) {
+    const cachedInit = readCachedAppInit(false);
+    if (cachedInit && cachedInit.initialized) {
+      return {
+        initialized: cachedInit.initialized,
+        schoolName: cachedInit.schoolName,
+        activeYear: cachedInit.activeYear,
+        activeSemester: cachedInit.activeSemester,
+      };
+    }
+  }
+
   try {
-    const snap = await withOfflineRetry(() => getDoc(doc(db, 'app_config', 'settings')));
+    const settingsRef = doc(db, 'app_config', 'settings');
+    let snap = canUsePublikLocalCache(forceRefresh)
+      ? await getDocFromCache(settingsRef).catch(() => null)
+      : null;
+    if (!snap || !snap.exists()) {
+      snap = await withOfflineRetry(() => getDoc(settingsRef));
+    }
     if (!snap.exists()) {
       cachedSettingsDocSnapshot = { fetchedAt: Date.now(), data: null };
       return { initialized: false, schoolName: '', activeYear: '2026/2027', activeSemester: 1 };
@@ -2223,13 +2408,33 @@ export async function checkAppInitializedFromFirestore(): Promise<{
     inspectRawDoc('app_config', 'settings', rawData);
     cachedSettingsDocSnapshot = { fetchedAt: Date.now(), data: rawData };
     const data = rawData as Partial<SchoolSettings> & { initialized?: boolean };
-    return {
+    const result = {
       initialized: Boolean(data.initialized),
       schoolName: String(data.SCHOOL_NAME || ''),
       activeYear: String(data.ACTIVE_YEAR || '2026/2027'),
-      activeSemester: data.ACTIVE_SEMESTER === 2 ? 2 : 1,
+      activeSemester: (data.ACTIVE_SEMESTER === 2 ? 2 : 1) as 1 | 2,
     };
+    if (result.initialized) {
+      writeCachedAppInit(result);
+    }
+    return result;
   } catch (err) {
+    if (isQuotaOrTransientError(err)) {
+      const staleInit = readCachedAppInit(true);
+      const ownerKey = getCurrentOwnerKey();
+      const role = cachedCurrentUser?.ROLE;
+      if (staleInit && staleInit.initialized && ownerKey && role) {
+        const hasSnapshot = await hasCachedBootstrapSnapshot(`${ownerKey}::${role}`, true);
+        if (hasSnapshot) {
+          return {
+            initialized: staleInit.initialized,
+            schoolName: staleInit.schoolName,
+            activeYear: staleInit.activeYear,
+            activeSemester: staleInit.activeSemester,
+          };
+        }
+      }
+    }
     handleFirestoreError(err, OperationType.GET, 'app_config/settings');
   }
 }
@@ -2272,8 +2477,16 @@ function getCurrentOwnerKey(): string | null {
 function commitMutationSnapshot(nextSnapshot: BootstrapPayload): void {
   const ownerKey = getCurrentOwnerKey();
   if (!ownerKey) return;
-  cachedBootstrap = cloneBootstrapPayload(nextSnapshot);
+  const cloned = cloneBootstrapPayload(nextSnapshot);
+  cachedBootstrap = cloned;
   cachedBootstrapOwnerKey = ownerKey;
+  writeCachedAppInit({
+    initialized: true,
+    schoolName: cloned.SETTINGS.SCHOOL_NAME,
+    activeYear: cloned.SETTINGS.ACTIVE_YEAR,
+    activeSemester: cloned.SETTINGS.ACTIVE_SEMESTER === 2 ? 2 : 1,
+  });
+  void writeCachedBootstrapSnapshot(`${ownerKey}::${cloned.user.ROLE}`, cloned);
 }
 
 async function getMutationSnapshot(): Promise<BootstrapPayload> {
@@ -2309,6 +2522,25 @@ export async function fetchBootstrapFromFirestore(forceRefresh = false): Promise
     const activeUser = access.user;
     const isAdmin = activeUser.ROLE === 'ADMIN';
     const isPublik = activeUser.ROLE === 'PUBLIK';
+    const resolvedOwnerKey = getCurrentOwnerKey() || ownerKey || `${activeUser.USER_ID}::${activeUser.EMAIL.toLowerCase()}`;
+    const cacheScopeKey = `${resolvedOwnerKey}::${activeUser.ROLE}`;
+
+    if (!forceRefresh) {
+      const browserCached = await readCachedBootstrapSnapshot(cacheScopeKey, false);
+      if (browserCached) {
+        const cachedPayload: BootstrapPayload = {
+          ...browserCached.payload,
+          user: activeUser,
+        };
+        cachedBootstrap = cachedPayload;
+        cachedBootstrapOwnerKey = resolvedOwnerKey;
+        return cachedPayload;
+      }
+    }
+
+    const preferPublikCache = isPublik && canUsePublikLocalCache(forceRefresh);
+
+    try {
 
     const readCol = async <T>(colName: string): Promise<T[]> => {
       try {
@@ -2330,7 +2562,12 @@ export async function fetchBootstrapFromFirestore(forceRefresh = false): Promise
                 limit(pageLimit)
               )
             : query(collection(db, colName), orderBy(documentId()), limit(pageLimit));
-          const snap: QuerySnapshot = await withOfflineRetry(() => getDocs(q));
+          let snap: QuerySnapshot | null = preferPublikCache
+            ? await getDocsFromCache(q).catch(() => null)
+            : null;
+          if (!snap || (page === 0 && snap.empty)) {
+            snap = await withOfflineRetry(() => getDocs(q));
+          }
           snap.docs.forEach((d) => {
             const data = d.data() as Record<string, unknown>;
             inspectRawDoc(colName, d.id, data);
@@ -2509,9 +2746,37 @@ export async function fetchBootstrapFromFirestore(forceRefresh = false): Promise
       payload.RECAP = recaps.map((r) => liveMap.get(r.RECAP_ID) || r);
     }
 
+    if (isPublik && !preferPublikCache) {
+      markPublikLocalCacheFresh();
+    }
+
+    writeCachedAppInit({
+      initialized: true,
+      schoolName: payload.SETTINGS.SCHOOL_NAME,
+      activeYear: payload.SETTINGS.ACTIVE_YEAR,
+      activeSemester: payload.SETTINGS.ACTIVE_SEMESTER === 2 ? 2 : 1,
+    });
+    void writeCachedBootstrapSnapshot(cacheScopeKey, payload);
+
     cachedBootstrap = payload;
-    cachedBootstrapOwnerKey = getCurrentOwnerKey();
+    cachedBootstrapOwnerKey = resolvedOwnerKey;
     return payload;
+    } catch (err) {
+      if (isQuotaOrTransientError(err)) {
+        const staleCached = await readCachedBootstrapSnapshot(cacheScopeKey, true);
+        if (staleCached) {
+          lastBootstrapServedFromStaleCache = true;
+          const fallbackPayload: BootstrapPayload = {
+            ...staleCached.payload,
+            user: activeUser,
+          };
+          cachedBootstrap = fallbackPayload;
+          cachedBootstrapOwnerKey = resolvedOwnerKey;
+          return fallbackPayload;
+        }
+      }
+      throw err;
+    }
   })();
 
   bootstrapInFlight = run;
@@ -3320,11 +3585,19 @@ function parseImportedTablesToSnapshot(
         k === 'SYAKHSIYAH_CATEGORIES' ||
         k === 'EXTRA_CATEGORIES' ||
         k === 'ASSESSMENT_CATEGORIES' ||
-        k === 'SUPPORT_LINKS'
+        k === 'SUPPORT_LINKS' ||
+        k === 'SUBJECT_GROUPS'
       ) {
         try {
           const parsed = typeof v === 'string' ? JSON.parse(v) : v;
           if (Array.isArray(parsed)) nextSettings[k] = parsed;
+        } catch {
+          // ignore
+        }
+      } else if (k === 'CONVERSION_BY_GROUP' || k === 'IJAZAH_CONFIG') {
+        try {
+          const parsed = typeof v === 'string' ? JSON.parse(v) : v;
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) nextSettings[k] = parsed;
         } catch {
           // ignore
         }
@@ -7784,10 +8057,51 @@ export async function updateSettingsInFirestore(incoming: Partial<SchoolSettings
     nextSupportLinks = validatedLinks;
   }
 
+  const nextSubjectGroups =
+    incoming.SUBJECT_GROUPS !== undefined
+      ? normalizeSubjectGroups({ SUBJECT_GROUPS: incoming.SUBJECT_GROUPS })
+          .map((g) => trunc(g, 100))
+          .filter(Boolean)
+          .slice(0, 30)
+      : snapshot.SETTINGS.SUBJECT_GROUPS;
+
+  const rawConversionByGroup =
+    incoming.CONVERSION_BY_GROUP !== undefined
+      ? incoming.CONVERSION_BY_GROUP
+      : snapshot.SETTINGS.CONVERSION_BY_GROUP;
+  const nextConversionByGroup: Record<string, SubjectGroupConversionRule> = {};
+  if (rawConversionByGroup && typeof rawConversionByGroup === 'object' && !Array.isArray(rawConversionByGroup)) {
+    for (const [grpKey, rule] of Object.entries(rawConversionByGroup)) {
+      if (Object.keys(nextConversionByGroup).length >= 30) break;
+      const cleanKey = trunc(String(grpKey || '').trim(), 100);
+      if (!cleanKey || !rule || typeof rule !== 'object') continue;
+      const origMin = Number(rule.origMin);
+      const origMax = Number(rule.origMax);
+      const targetMin = Number(rule.targetMin);
+      const targetMax = Number(rule.targetMax);
+      if (
+        !Number.isFinite(origMin) ||
+        !Number.isFinite(origMax) ||
+        !Number.isFinite(targetMin) ||
+        !Number.isFinite(targetMax)
+      ) {
+        throw new Error(`Nilai rumus konversi untuk kelompok "${cleanKey}" harus berupa angka yang valid.`);
+      }
+      if (origMax <= origMin) {
+        throw new Error(
+          `Pada kelompok "${cleanKey}", Nilai Asli Max harus lebih besar dari Nilai Asli Min.`
+        );
+      }
+      nextConversionByGroup[cleanKey] = { origMin, origMax, targetMin, targetMax };
+    }
+  }
+
   const merged: SchoolSettings = {
     ...snapshot.SETTINGS,
     ...incoming,
     ASSESSMENT_CATEGORIES: nextCats,
+    SUBJECT_GROUPS: nextSubjectGroups,
+    CONVERSION_BY_GROUP: nextConversionByGroup,
     SUPPORT_LINKS: nextSupportLinks,
     PTS_WEIGHT: syncedPtsWeight,
     PAS_WEIGHT: syncedPasWeight,
@@ -7953,7 +8267,7 @@ export async function updateSettingsInFirestore(incoming: Partial<SchoolSettings
 // ---------- Google Sheets Sync ----------
 
 export async function syncPushFromFirestore(silent = false): Promise<{ ok: boolean; sheetName?: string; sheetUrl?: string }> {
-  const snapshot = silent ? await getMutationSnapshot() : await fetchBootstrapFromFirestore(true);
+  const snapshot = await getMutationSnapshot();
   const url = snapshot.SETTINGS.APPS_SCRIPT_WEBHOOK_URL?.trim();
   if (!url) throw new Error('URL Web App Apps Script belum dikonfigurasi.');
 

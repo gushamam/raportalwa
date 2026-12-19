@@ -1142,14 +1142,14 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
     <>
       <div className="no-print space-y-5">
         {/* 4-Step Cascade Filter (L/P -> Domisili -> Status Program -> Kepegawaian) + Excel & PDF + Tambah Guru */}
-        <div className="rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] p-4 shadow-xs">
-          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
-            <span className="font-semibold text-slate-700">
-              Filter Cascade: L/P → Domisili → Status Program → Kepegawaian
+        <div className="rounded-xl border border-[#DED7C8] bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.02)]">
+          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#53625C]">
+            <span className="font-semibold text-[#1B2421]">
+              Filter 
             </span>
             <div className="flex items-center gap-3">
               <span className="font-mono tabular-nums">
-                Menampilkan <strong className="text-[#064e3b]">{filteredTeachers.length}</strong> dari{' '}
+                Menampilkan <strong className="text-[#0A5C43]">{filteredTeachers.length}</strong> dari{' '}
                 {teachers.length} guru
               </span>
               {hasActiveFilter && (
@@ -1157,7 +1157,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                   type="button"
                   onClick={resetFilters}
                   title="Reset semua filter"
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#d9ceb4] bg-white px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#DED7C8] bg-white px-2 py-1 text-xs font-semibold text-[#1B2421] hover:bg-[#FCFAF6]"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   <span>Reset</span>
@@ -1172,16 +1172,16 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
               <div className="min-w-0 flex-1">
                 <label
                   htmlFor="teacher-cascade-gender"
-                  className="mb-1 block text-[11px] font-semibold text-slate-500"
+                  className="mb-1 block text-[11px] font-semibold text-[#53625C]"
                 >
-                  1. L/P
+                  1. JK
                 </label>
                 <select
                   id="teacher-cascade-gender"
                   aria-label="Filter Cascade L/P"
                   value={genderFilter}
                   onChange={(e) => handleGenderFilterChange(e.target.value)}
-                  className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                  className="w-full rounded-xl border border-[#DED7C8] bg-white px-3 py-2 text-sm font-medium text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                 >
                   <option value="ALL">Semua L/P ({genderCounts.total})</option>
                   <option value="L" disabled={genderCounts.L === 0}>
@@ -1195,14 +1195,14 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
 
               <ChevronRight
                 aria-hidden="true"
-                className="mt-5 hidden h-4 w-4 shrink-0 text-slate-400 md:block"
+                className="mt-5 hidden h-4 w-4 shrink-0 text-[#53625C] md:block"
               />
 
               {/* Step 2: Domisili */}
               <div className="min-w-0 flex-1">
                 <label
                   htmlFor="teacher-cascade-domicile"
-                  className="mb-1 block text-[11px] font-semibold text-slate-500"
+                  className="mb-1 block text-[11px] font-semibold text-[#53625C]"
                 >
                   2. Domisili
                 </label>
@@ -1211,7 +1211,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                   aria-label="Filter Cascade Domisili"
                   value={domicileFilter}
                   onChange={(e) => handleDomicileFilterChange(e.target.value)}
-                  className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                  className="w-full rounded-xl border border-[#DED7C8] bg-white px-3 py-2 text-sm font-medium text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                 >
                   <option value="ALL">Semua Domisili ({domicileCounts.total})</option>
                   <option value="MUKIM" disabled={domicileCounts.MUKIM === 0}>
@@ -1225,14 +1225,14 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
 
               <ChevronRight
                 aria-hidden="true"
-                className="mt-5 hidden h-4 w-4 shrink-0 text-slate-400 md:block"
+                className="mt-5 hidden h-4 w-4 shrink-0 text-[#53625C] md:block"
               />
 
               {/* Step 3: Status Program */}
               <div className="min-w-0 flex-1">
                 <label
                   htmlFor="teacher-cascade-program"
-                  className="mb-1 block text-[11px] font-semibold text-slate-500"
+                  className="mb-1 block text-[11px] font-semibold text-[#53625C]"
                 >
                   3. Status Program
                 </label>
@@ -1241,7 +1241,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                   aria-label="Filter Cascade Status Program"
                   value={programFilter}
                   onChange={(e) => handleProgramFilterChange(e.target.value)}
-                  className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                  className="w-full rounded-xl border border-[#DED7C8] bg-white px-3 py-2 text-sm font-medium text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                 >
                   <option value="ALL">Semua Program ({programCounts.total})</option>
                   <option value="M" disabled={programCounts.M === 0}>
@@ -1261,14 +1261,14 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
 
               <ChevronRight
                 aria-hidden="true"
-                className="mt-5 hidden h-4 w-4 shrink-0 text-slate-400 md:block"
+                className="mt-5 hidden h-4 w-4 shrink-0 text-[#53625C] md:block"
               />
 
               {/* Step 4: Kepegawaian */}
               <div className="min-w-0 flex-1">
                 <label
                   htmlFor="teacher-cascade-emp"
-                  className="mb-1 block text-[11px] font-semibold text-slate-500"
+                  className="mb-1 block text-[11px] font-semibold text-[#53625C]"
                 >
                   4. Kepegawaian
                 </label>
@@ -1277,7 +1277,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                   aria-label="Filter Cascade Kepegawaian"
                   value={empFilter}
                   onChange={(e) => setEmpFilter(e.target.value)}
-                  className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                  className="w-full rounded-xl border border-[#DED7C8] bg-white px-3 py-2 text-sm font-medium text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                 >
                   <option value="ALL">Semua Kepegawaian ({employmentCounts.total})</option>
                   {EMPLOYMENT_OPTIONS.map((opt) => {
@@ -1308,16 +1308,16 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                     onClick={() => setDataMenuOpen((prev) => !prev)}
                     aria-expanded={dataMenuOpen}
                     aria-haspopup="menu"
-                    className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2 text-sm font-semibold text-slate-800 shadow-2xs transition-colors hover:bg-slate-50 disabled:opacity-60"
+                    className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg border border-[#DED7C8] bg-white px-3.5 py-2 text-sm font-semibold text-[#1B2421] shadow-2xs transition-colors hover:bg-[#FCFAF6] disabled:opacity-60"
                   >
                     {importing ? (
-                      <Loader2 className="h-4 w-4 animate-spin text-[#064e3b]" />
+                      <Loader2 className="h-4 w-4 animate-spin text-[#0A5C43]" />
                     ) : (
                       <ExcelIcon className="h-4 w-4 shrink-0" />
                     )}
                     <span>{importing ? 'Mengimpor...' : 'Excel & PDF'}</span>
                     <ChevronDown
-                      className={`h-4 w-4 text-slate-500 transition-transform ${
+                      className={`h-4 w-4 text-[#53625C] transition-transform ${
                         dataMenuOpen ? 'rotate-180' : ''
                       }`}
                     />
@@ -1326,7 +1326,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                   {dataMenuOpen && (
                     <div
                       role="menu"
-                      className="absolute right-0 z-40 mt-2 w-52 overflow-hidden rounded-xl border border-[#d9ceb4] bg-white py-1.5 shadow-xl"
+                      className="absolute right-0 z-40 mt-2 w-52 overflow-hidden rounded-xl border border-[#DED7C8] bg-white py-1.5 shadow-xl"
                     >
                       {isAdmin && (
                         <>
@@ -1337,7 +1337,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                               setDataMenuOpen(false);
                               downloadTeacherTemplate();
                             }}
-                            className="flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2 text-left text-sm font-medium text-slate-800 hover:bg-[#f6f2e8]"
+                            className="flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2 text-left text-sm font-medium text-[#1B2421] hover:bg-[#FCFAF6]"
                           >
                             <ExcelIcon className="h-4 w-4 shrink-0" />
                             <span>Template Excel</span>
@@ -1349,9 +1349,9 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                               setDataMenuOpen(false);
                               fileInputRef.current?.click();
                             }}
-                            className="flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2 text-left text-sm font-medium text-slate-800 hover:bg-[#f6f2e8]"
+                            className="flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2 text-left text-sm font-medium text-[#1B2421] hover:bg-[#FCFAF6]"
                           >
-                            <Upload className="h-4 w-4 shrink-0 text-[#064e3b]" />
+                            <Upload className="h-4 w-4 shrink-0 text-[#0A5C43]" />
                             <span>Import Excel</span>
                           </button>
                         </>
@@ -1365,7 +1365,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                               setDataMenuOpen(false);
                               handleExportExcel();
                             }}
-                            className="flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2 text-left text-sm font-medium text-slate-800 hover:bg-[#f6f2e8]"
+                            className="flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2 text-left text-sm font-medium text-[#1B2421] hover:bg-[#FCFAF6]"
                           >
                             <ExcelIcon className="h-4 w-4 shrink-0" />
                             <span>Export Excel</span>
@@ -1377,9 +1377,9 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                               setDataMenuOpen(false);
                               triggerPrintAll();
                             }}
-                            className="flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2 text-left text-sm font-medium text-slate-800 hover:bg-[#f6f2e8]"
+                            className="flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2 text-left text-sm font-medium text-[#1B2421] hover:bg-[#FCFAF6]"
                           >
-                            <Printer className="h-4 w-4 shrink-0 text-[#064e3b]" />
+                            <Printer className="h-4 w-4 shrink-0 text-[#0A5C43]" />
                             <span>Cetak PDF</span>
                           </button>
                         </>
@@ -1392,7 +1392,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                   <button
                     type="button"
                     onClick={openAdd}
-                    className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#064e3b] px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#042f24]"
+                    className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#0A5C43] px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#074532]"
                   >
                     <Plus className="h-4 w-4 shrink-0" />
                     <span>Tambah Guru</span>
@@ -1404,11 +1404,11 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
         </div>
 
         {/* Table (Exact 11 Columns) */}
-        <div className="overflow-hidden rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] shadow-xs">
+        <div className="overflow-hidden rounded-xl border border-[#DED7C8] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.02)]">
           <div className="overflow-x-auto">
             <table className="w-full text-left">
-              <thead className="bg-[#064e3b] text-white">
-                <tr className="border-b border-[#042f24]">
+              <thead className="bg-[#063828] text-white">
+                <tr className="border-b border-[#042419]">
                   <th className="w-14 px-3 py-3.5 text-center">No.</th>
                   <th className="w-16 px-3 py-3.5 text-center">Foto</th>
                   <SortableTh
@@ -1492,7 +1492,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                         title="Filter guru Aktif (klik lagi untuk tampilkan semua)"
                         className={`cursor-pointer rounded-md px-2 py-1 whitespace-nowrap transition-colors ${
                           teacherStatusFilter === 'AKTIF'
-                            ? 'bg-emerald-400 text-[#042f24] shadow-2xs'
+                            ? 'bg-emerald-400 text-[#063828] shadow-2xs'
                             : 'text-emerald-100/90 hover:text-white'
                         }`}
                       >
@@ -1520,10 +1520,10 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                   <th className="w-40 px-3 py-3.5 text-right">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#e6dcc6]/80">
+              <tbody className="divide-y divide-[#ECE6DA]">
                 {pagedTeachers.length === 0 ? (
                   <tr>
-                    <td colSpan={11} className="px-4 py-12 text-center text-base text-slate-500">
+                    <td colSpan={11} className="px-4 py-12 text-center text-base text-[#53625C]">
                       {teachers.length === 0
                         ? 'Belum ada data guru. Klik "Tambah Guru" atau "Import Excel" untuk memulai.'
                         : 'Tidak ada data guru yang sesuai dengan pencarian atau filter.'}
@@ -1543,12 +1543,12 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                         className={
                           isInactive
                             ? 'bg-red-50/85 text-red-700 hover:bg-red-100/75'
-                            : 'hover:bg-[#f6f2e8]/70'
+                            : 'hover:bg-[#FCFAF6]'
                         }
                       >
                         <td
                           className={`px-3 py-3 text-center font-mono tabular-nums ${
-                            isInactive ? 'text-red-700' : 'text-slate-600'
+                            isInactive ? 'text-red-700' : 'text-[#53625C]'
                           }`}
                         >
                           {rowNo}
@@ -1558,7 +1558,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                             className={`mx-auto flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border ${
                               isInactive
                                 ? 'border-red-300 bg-red-50'
-                                : 'border-[#d9ceb4] bg-white'
+                                : 'border-[#DED7C8] bg-white'
                             }`}
                           >
                             {t.PHOTO ? (
@@ -1570,7 +1570,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                             ) : (
                               <span
                                 className={`text-sm font-bold ${
-                                  isInactive ? 'text-red-700' : 'text-[#064e3b]'
+                                  isInactive ? 'text-red-700' : 'text-[#0A5C43]'
                                 }`}
                               >
                                 {(t.NAME || 'G').slice(0, 2).toUpperCase()}
@@ -1580,21 +1580,21 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                         </td>
                         <td
                           className={`px-3 py-3 font-mono whitespace-nowrap ${
-                            isInactive ? 'text-red-700' : 'text-slate-800'
+                            isInactive ? 'text-red-700' : 'text-[#1B2421]'
                           }`}
                         >
                           {t.NIP || '-'}
                         </td>
                         <td
                           className={`px-3 py-3 font-mono whitespace-nowrap ${
-                            isInactive ? 'text-red-700' : 'text-slate-800'
+                            isInactive ? 'text-red-700' : 'text-[#1B2421]'
                           }`}
                         >
                           {t.NIK || '-'}
                         </td>
                         <td
                           className={`px-3 py-3 font-mono whitespace-nowrap ${
-                            isInactive ? 'text-red-700' : 'text-slate-700'
+                            isInactive ? 'text-red-700' : 'text-[#53625C]'
                           }`}
                         >
                           {t.NUPTK || '-'}
@@ -1602,21 +1602,21 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                         <td className="px-3 py-3">
                           <div
                             className={`font-semibold ${
-                              isInactive ? 'text-red-800' : 'text-slate-900'
+                              isInactive ? 'text-red-800' : 'text-[#1B2421]'
                             }`}
                           >
                             {displayName}
                           </div>
                           <div
                             className={`mt-0.5 text-sm ${
-                              isInactive ? 'text-red-600' : 'text-slate-600'
+                              isInactive ? 'text-red-600' : 'text-[#53625C]'
                             }`}
                           >
                             {t.PROGRAM_STATUS ? `${t.PROGRAM_STATUS} · ` : ''}
                             {formatDomicileLabel(t.DOMICILE)}
                           </div>
                           {sameKkOthers.length > 0 && (
-                            <div className="mt-1 inline-block rounded-md border border-amber-300 bg-amber-100/90 px-2 py-0.5 text-xs font-medium text-amber-950">
+                            <div className="mt-1 inline-block rounded-md border border-[#EEDBB3] bg-[#FDF7E7] px-2 py-0.5 text-xs font-medium text-[#8A6112]">
                               No. KK sama dengan{' '}
                               {sameKkOthers.map((o) => formatTeacherDisplayName(o)).join(', ')}
                             </div>
@@ -1624,7 +1624,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                           {linkedStudents.length > 0 && (
                             <div
                               className={`mt-1 block text-xs font-medium ${
-                                isInactive ? 'text-red-700' : 'text-emerald-800'
+                                isInactive ? 'text-red-700' : 'text-[#0A5C43]'
                               }`}
                             >
                               Siswa satu KK: {linkedStudents.map((s) => s.NAME).join(', ')}
@@ -1633,14 +1633,14 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                         </td>
                         <td
                           className={`px-3 py-3 text-center whitespace-nowrap ${
-                            isInactive ? 'text-red-700' : 'text-slate-800'
+                            isInactive ? 'text-red-700' : 'text-[#1B2421]'
                           }`}
                         >
                           {t.GENDER === 'P' ? 'Perempuan' : 'Laki-laki'}
                         </td>
                         <td
                           className={`px-3 py-3 ${
-                            isInactive ? 'text-red-700' : 'text-slate-800'
+                            isInactive ? 'text-red-700' : 'text-[#1B2421]'
                           }`}
                         >
                           {t.STRUCTURAL_POSITION || '-'}
@@ -1648,7 +1648,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                         <td
                           title={t.ADDRESS || undefined}
                           className={`px-3 py-3 text-sm ${
-                            isInactive ? 'text-red-700' : 'text-slate-800'
+                            isInactive ? 'text-red-700' : 'text-[#1B2421]'
                           }`}
                         >
                           {kecKab || '-'}
@@ -1657,7 +1657,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                           <span
                             className={`inline-block rounded-lg px-2.5 py-1 text-sm font-semibold ${
                               t.STATUS === 'AKTIF'
-                                ? 'bg-emerald-100 text-[#064e3b]'
+                                ? 'bg-[#E8F3EE] text-[#0A5C43]'
                                 : 'border border-red-200 bg-red-100 text-red-700'
                             }`}
                           >
@@ -1671,7 +1671,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                               onClick={() => setDetailTarget(t)}
                               title={`Detail profil ${t.NAME}`}
                               aria-label={`Detail profil ${t.NAME}`}
-                              className="rounded-lg border border-[#d9ceb4] bg-white p-2 text-slate-700 hover:bg-slate-50"
+                              className="rounded-lg border border-[#DED7C8] bg-white p-2 text-[#1B2421] hover:bg-[#FCFAF6]"
                             >
                               <Eye className="h-4 w-4" />
                             </button>
@@ -1681,7 +1681,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                                 onClick={() => triggerPrintSingle(t)}
                                 title={`Cetak profil ${t.NAME}`}
                                 aria-label={`Cetak profil ${t.NAME}`}
-                                className="rounded-lg border border-[#d9ceb4] bg-white p-2 text-slate-700 hover:bg-slate-50"
+                                className="rounded-lg border border-[#DED7C8] bg-white p-2 text-[#1B2421] hover:bg-[#FCFAF6]"
                               >
                                 <Printer className="h-4 w-4" />
                               </button>
@@ -1693,7 +1693,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                                   onClick={() => openEdit(t)}
                                   title={`Edit ${t.NAME}`}
                                   aria-label={`Edit ${t.NAME}`}
-                                  className="rounded-lg border border-[#d9ceb4] bg-white p-2 text-[#064e3b] hover:bg-emerald-50"
+                                  className="rounded-lg border border-[#DED7C8] bg-white p-2 text-[#0A5C43] hover:bg-[#E8F3EE]"
                                 >
                                   <Pencil className="h-4 w-4" />
                                 </button>
@@ -1702,7 +1702,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                                   onClick={() => setDeleteTarget(t)}
                                   title={`Hapus ${t.NAME}`}
                                   aria-label={`Hapus ${t.NAME}`}
-                                  className="rounded-lg border border-red-200 bg-white p-2 text-red-700 hover:bg-red-50"
+                                  className="rounded-lg border border-red-200 bg-white p-2 text-[#C53030] hover:bg-red-50"
                                 >
                                   <Trash2 className="h-4 w-4" />
                                 </button>
@@ -1719,24 +1719,24 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
           </div>
 
           {/* Pagination Footer */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e6dcc6] bg-[#f8f3e6] px-4 py-3">
-            <div className="flex flex-wrap items-center gap-3 text-sm text-slate-700">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#DED7C8] bg-[#FCFAF6] px-4 py-3">
+            <div className="flex flex-wrap items-center gap-3 text-sm text-[#53625C]">
               <span>
                 Menampilkan{' '}
-                <strong className="font-mono text-slate-900">
+                <strong className="font-mono text-[#1B2421]">
                   {sortedTeachers.length === 0 ? 0 : (safePage - 1) * pageSize + 1}
                 </strong>
                 {' – '}
-                <strong className="font-mono text-slate-900">
+                <strong className="font-mono text-[#1B2421]">
                   {Math.min(safePage * pageSize, sortedTeachers.length)}
                 </strong>{' '}
-                dari <strong className="font-mono text-slate-900">{sortedTeachers.length}</strong> guru
+                dari <strong className="font-mono text-[#1B2421]">{sortedTeachers.length}</strong> guru
               </span>
               <select
                 aria-label="Jumlah baris per halaman"
                 value={pageSize}
                 onChange={(e) => setPageSize(Number(e.target.value))}
-                className="rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1 text-sm font-medium text-slate-800"
+                className="rounded-lg border border-[#DED7C8] bg-white px-2.5 py-1 text-sm font-medium text-[#1B2421]"
               >
                 {[10, 25, 50, 100].map((sz) => (
                   <option key={sz} value={sz}>
@@ -1751,19 +1751,19 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                 type="button"
                 disabled={safePage <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#d9ceb4] bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-45"
+                className="inline-flex items-center gap-1 rounded-lg border border-[#DED7C8] bg-white px-3 py-1.5 text-sm font-semibold text-[#1B2421] hover:bg-[#FCFAF6] disabled:opacity-45"
               >
                 <ChevronLeft className="h-4 w-4" />
                 <span>Sebelumnya</span>
               </button>
-              <span className="px-2.5 font-mono text-sm font-semibold text-slate-800">
+              <span className="px-2.5 font-mono text-sm font-semibold text-[#1B2421]">
                 Hal {safePage} / {totalPages}
               </span>
               <button
                 type="button"
                 disabled={safePage >= totalPages}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#d9ceb4] bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-45"
+                className="inline-flex items-center gap-1 rounded-lg border border-[#DED7C8] bg-white px-3 py-1.5 text-sm font-semibold text-[#1B2421] hover:bg-[#FCFAF6] disabled:opacity-45"
               >
                 <span>Berikutnya</span>
                 <ChevronRight className="h-4 w-4" />
@@ -1777,9 +1777,9 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
       {modalOpen &&
         createPortal(
           <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs">
-            <div className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] shadow-2xl">
+            <div className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-[#DED7C8] bg-white shadow-2xl">
               {/* Modal Header */}
-              <div className="flex items-center justify-between border-b border-[#e6dcc6] bg-[#064e3b] px-6 py-4 text-white">
+              <div className="flex items-center justify-between border-b border-[#042419] bg-[#063828] px-6 py-4 text-white">
                 <div>
                   <h3 className="text-xl font-bold">
                     {form.TEACHER_ID ? 'Edit Data Guru' : 'Tambah Data Guru'}
@@ -1799,7 +1799,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
               </div>
 
               {/* Tabs */}
-              <div className="border-b border-[#e6dcc6] bg-[#f8f3e6] px-6 py-3">
+              <div className="border-b border-[#DED7C8] bg-[#FCFAF6] px-6 py-3">
                 <DynamicTabs
                   layoutId="teacher-form-tabs"
                   value={formTab}
@@ -1843,8 +1843,8 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                       <div className="space-y-5">
                         {/* Photo Upload + Core IDs */}
                         <div className="flex flex-col gap-5 sm:flex-row">
-                          <div className="flex shrink-0 flex-col items-center gap-2.5 rounded-2xl border border-[#e6dcc6] bg-white p-4 sm:w-48">
-                            <div className="flex h-36 w-28 items-center justify-center overflow-hidden rounded-xl border border-dashed border-[#d9ceb4] bg-[#fdfaf3]">
+                          <div className="flex shrink-0 flex-col items-center gap-2.5 rounded-xl border border-[#DED7C8] bg-[#FCFAF6] p-4 sm:w-48">
+                            <div className="flex h-36 w-28 items-center justify-center overflow-hidden rounded-xl border border-dashed border-[#DED7C8] bg-white">
                               {form.PHOTO ? (
                                 <img
                                   src={form.PHOTO}
@@ -1852,7 +1852,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                                   className="h-full w-full object-cover"
                                 />
                               ) : (
-                                <div className="px-2 text-center text-sm text-slate-400">
+                                <div className="px-2 text-center text-sm text-[#53625C]">
                                   Belum ada foto
                                 </div>
                               )}
@@ -1867,16 +1867,16 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                             <button
                               type="button"
                               onClick={() => photoInputRef.current?.click()}
-                              className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#d9ceb4] bg-[#fdfaf3] px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-100"
+                              className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#DED7C8] bg-white px-3 py-2 text-sm font-semibold text-[#1B2421] hover:bg-[#FCFAF6]"
                             >
-                              <Upload className="h-4 w-4 text-[#064e3b]" />
+                              <Upload className="h-4 w-4 text-[#0A5C43]" />
                               <span>Upload Foto</span>
                             </button>
                             {form.PHOTO && (
                               <button
                                 type="button"
                                 onClick={() => setForm((p) => ({ ...p, PHOTO: '' }))}
-                                className="text-sm font-medium text-red-600 hover:underline"
+                                className="text-sm font-medium text-[#C53030] hover:underline"
                               >
                                 Hapus Foto
                               </button>
@@ -1885,42 +1885,42 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
 
                           <div className="grid flex-1 grid-cols-1 gap-4 sm:grid-cols-2">
                             <div>
-                              <label className="mb-1.5 block font-semibold text-slate-800">
-                                NIP. / NIY <span className="text-red-600">*</span>
+                              <label className="mb-1.5 block font-semibold text-[#1B2421]">
+                                NIP. / NIY <span className="text-[#C53030]">*</span>
                               </label>
                               <input
                                 required
                                 value={form.NIP}
                                 onChange={(e) => setForm({ ...form, NIP: e.target.value })}
                                 placeholder="Wajib diisi"
-                                className={`w-full rounded-xl border bg-white px-3.5 py-2.5 font-mono text-slate-900 focus:outline-none ${
+                                className={`w-full rounded-xl border bg-white px-3.5 py-2.5 font-mono text-[#1B2421] focus:outline-none ${
                                   duplicateWarnings.dupNip
                                     ? 'border-red-500 focus:border-red-600'
-                                    : 'border-[#d9ceb4] focus:border-[#064e3b]'
+                                    : 'border-[#DED7C8] focus:border-[#0A5C43]'
                                 }`}
                               />
                             </div>
 
                             <div>
-                              <label className="mb-1.5 block font-semibold text-slate-800">
+                              <label className="mb-1.5 block font-semibold text-[#1B2421]">
                                 NUPTK
                               </label>
                               <input
                                 value={form.NUPTK}
                                 onChange={(e) => setForm({ ...form, NUPTK: e.target.value })}
                                 placeholder="Opsional (16 digit)"
-                                className={`w-full rounded-xl border bg-white px-3.5 py-2.5 font-mono text-slate-900 focus:outline-none ${
+                                className={`w-full rounded-xl border bg-white px-3.5 py-2.5 font-mono text-[#1B2421] focus:outline-none ${
                                   duplicateWarnings.dupNuptk
                                     ? 'border-red-500 focus:border-red-600'
-                                    : 'border-[#d9ceb4] focus:border-[#064e3b]'
+                                    : 'border-[#DED7C8] focus:border-[#0A5C43]'
                                 }`}
                               />
                             </div>
 
                             <div className="sm:col-span-2">
-                              <label className="mb-1.5 block font-semibold text-slate-800">
-                                NIK <span className="text-red-600">*</span>{' '}
-                                <span className="text-sm font-normal text-slate-500">
+                              <label className="mb-1.5 block font-semibold text-[#1B2421]">
+                                NIK <span className="text-[#C53030]">*</span>{' '}
+                                <span className="text-sm font-normal text-[#53625C]">
                                   (16 digit — otomatis cek data siswa/orang tua &amp; wilayah NIK)
                                 </span>
                               </label>
@@ -1940,17 +1940,17 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                                     }
                                   }}
                                   placeholder="Masukkan 16 digit NIK"
-                                  className={`min-w-0 flex-1 rounded-xl border bg-white px-3.5 py-2.5 font-mono text-slate-900 focus:outline-none ${
+                                  className={`min-w-0 flex-1 rounded-xl border bg-white px-3.5 py-2.5 font-mono text-[#1B2421] focus:outline-none ${
                                     duplicateWarnings.dupNik
                                       ? 'border-red-500 focus:border-red-600'
-                                      : 'border-[#d9ceb4] focus:border-[#064e3b]'
+                                      : 'border-[#DED7C8] focus:border-[#0A5C43]'
                                   }`}
                                 />
                                 <button
                                   type="button"
                                   disabled={nikLoading || form.NIK.replace(/\D/g, '').length !== 16}
                                   onClick={() => void lookupNikInfo(form.NIK, true)}
-                                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-sm font-semibold text-[#064e3b] hover:bg-emerald-50 disabled:opacity-50"
+                                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[#DED7C8] bg-white px-3.5 py-2.5 text-sm font-semibold text-[#0A5C43] hover:bg-[#E8F3EE] disabled:opacity-50"
                                 >
                                   {nikLoading ? (
                                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -1961,7 +1961,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                                 </button>
                               </div>
                               {matchedStudentInfo && (
-                                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs text-emerald-950">
+                                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#0A5C43]/25 bg-[#E8F3EE] px-3 py-2 text-xs text-[#0A5C43]">
                                   <span>
                                     NIK terdeteksi pada <strong>{matchedStudentInfo.sourceLabel}</strong>.
                                     Nama guru, No. KK
@@ -1979,7 +1979,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                                         'Nama guru, No. KK, alamat, dan nama siswa satu KK ditarik ulang.'
                                       );
                                     }}
-                                    className="cursor-pointer font-semibold text-[#064e3b] underline hover:text-[#042f24]"
+                                    className="cursor-pointer font-semibold text-[#0A5C43] underline hover:text-[#074532]"
                                   >
                                     Tarik Ulang Semua Data
                                   </button>
@@ -1992,37 +1992,37 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                         {/* Nama & Gelar */}
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
                           <div className="sm:col-span-3">
-                            <label className="mb-1.5 block font-semibold text-slate-800">
+                            <label className="mb-1.5 block font-semibold text-[#1B2421]">
                               Gelar Depan
                             </label>
                             <input
                               value={form.FRONT_TITLE}
                               onChange={(e) => setForm({ ...form, FRONT_TITLE: e.target.value })}
                               placeholder="Ust. / H. / Dr."
-                              className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                              className="w-full rounded-xl border border-[#DED7C8] bg-white px-3.5 py-2.5 text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                             />
                           </div>
                           <div className="sm:col-span-6">
-                            <label className="mb-1.5 block font-semibold text-slate-800">
-                              Nama Lengkap <span className="text-red-600">*</span>
+                            <label className="mb-1.5 block font-semibold text-[#1B2421]">
+                              Nama Lengkap <span className="text-[#C53030]">*</span>
                             </label>
                             <input
                               required
                               value={form.NAME}
                               onChange={(e) => setForm({ ...form, NAME: e.target.value })}
                               placeholder="Nama lengkap tanpa gelar"
-                              className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                              className="w-full rounded-xl border border-[#DED7C8] bg-white px-3.5 py-2.5 text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                             />
                           </div>
                           <div className="sm:col-span-3">
-                            <label className="mb-1.5 block font-semibold text-slate-800">
+                            <label className="mb-1.5 block font-semibold text-[#1B2421]">
                               Gelar Belakang
                             </label>
                             <input
                               value={form.BACK_TITLE}
                               onChange={(e) => setForm({ ...form, BACK_TITLE: e.target.value })}
                               placeholder="S.Pd.I / M.Ag."
-                              className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                              className="w-full rounded-xl border border-[#DED7C8] bg-white px-3.5 py-2.5 text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                             />
                           </div>
                         </div>
@@ -2030,7 +2030,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                         {/* JK, Tempat Lahir, Tanggal Lahir */}
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                           <div>
-                            <label className="mb-1.5 block font-semibold text-slate-800">
+                            <label className="mb-1.5 block font-semibold text-[#1B2421]">
                               Jenis Kelamin (otomatis NIK)
                             </label>
                             <select
@@ -2038,31 +2038,31 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                               onChange={(e) =>
                                 setForm({ ...form, GENDER: e.target.value as Gender })
                               }
-                              className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                              className="w-full rounded-xl border border-[#DED7C8] bg-white px-3.5 py-2.5 text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                             >
                               <option value="L">Laki-laki (L)</option>
                               <option value="P">Perempuan (P)</option>
                             </select>
                           </div>
                           <div>
-                            <label className="mb-1.5 block font-semibold text-slate-800">
+                            <label className="mb-1.5 block font-semibold text-[#1B2421]">
                               Tempat Lahir
                             </label>
                             <input
                               value={form.BIRTH_PLACE}
                               onChange={(e) => setForm({ ...form, BIRTH_PLACE: e.target.value })}
                               placeholder="Kota / Kabupaten"
-                              className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                              className="w-full rounded-xl border border-[#DED7C8] bg-white px-3.5 py-2.5 text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                             />
                           </div>
                           <div>
-                            <label className="mb-1.5 block font-semibold text-slate-800">
+                            <label className="mb-1.5 block font-semibold text-[#1B2421]">
                               Tanggal Lahir (otomatis NIK)
                             </label>
                             <DateInputDDMMYYYY
                               value={form.BIRTH_DATE}
                               onChange={(val) => setForm({ ...form, BIRTH_DATE: val })}
-                              className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                              className="w-full rounded-xl border border-[#DED7C8] bg-white px-3.5 py-2.5 text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                             />
                           </div>
                         </div>
@@ -2071,33 +2071,33 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                         <div className="space-y-3">
                           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <div>
-                              <label className="mb-1.5 block font-semibold text-slate-800">
+                              <label className="mb-1.5 block font-semibold text-[#1B2421]">
                                 Kecamatan
                               </label>
                               <input
                                 value={form.DISTRICT || ''}
                                 onChange={(e) => setForm({ ...form, DISTRICT: e.target.value })}
                                 placeholder="Contoh: Sumberbaru"
-                                className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                                className="w-full rounded-xl border border-[#DED7C8] bg-white px-3.5 py-2.5 text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                               />
                             </div>
                             <div>
-                              <label className="mb-1.5 block font-semibold text-slate-800">
+                              <label className="mb-1.5 block font-semibold text-[#1B2421]">
                                 Kabupaten / Kota
                               </label>
                               <input
                                 value={form.REGENCY || ''}
                                 onChange={(e) => setForm({ ...form, REGENCY: e.target.value })}
                                 placeholder="Contoh: Kab. Jember"
-                                className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                                className="w-full rounded-xl border border-[#DED7C8] bg-white px-3.5 py-2.5 text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                               />
                             </div>
                           </div>
 
                           <div>
                             <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-                              <label className="font-semibold text-slate-800">
-                                Alamat Lengkap (otomatis dari NIK / data siswa, dapat diedit)
+                              <label className="font-semibold text-[#1B2421]">
+                                Alamat Lengkap (NIK,edit)
                               </label>
                               {nikRegionText && (
                                 <button
@@ -2112,7 +2112,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                                       REGENCY: nikParsedRegion.regency || prev.REGENCY,
                                     }))
                                   }
-                                  className="text-sm font-semibold text-[#064e3b] hover:underline"
+                                  className="text-sm font-semibold text-[#0A5C43] hover:underline"
                                 >
                                   Gunakan wilayah NIK
                                 </button>
@@ -2134,7 +2134,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                                       }));
                                     }
                                   }}
-                                  className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2 text-sm text-slate-800 sm:w-80"
+                                  className="w-full rounded-xl border border-[#DED7C8] bg-white px-3.5 py-2 text-sm text-[#1B2421] sm:w-80"
                                 >
                                   <option value="">-- Pilih Desa/Kelurahan dari NIK (Opsional) --</option>
                                   {nikVillages.map((v) => (
@@ -2143,7 +2143,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                                     </option>
                                   ))}
                                 </select>
-                                <span className="text-sm text-slate-500">{nikRegionText}</span>
+                                <span className="text-sm text-[#53625C]">{nikRegionText}</span>
                               </div>
                             )}
                             <textarea
@@ -2151,19 +2151,19 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                               value={form.ADDRESS}
                               onChange={(e) => setForm({ ...form, ADDRESS: e.target.value })}
                               placeholder="Jalan, RT/RW, Desa/Kelurahan, Kecamatan, Kabupaten/Kota, Provinsi"
-                              className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                              className="w-full rounded-xl border border-[#DED7C8] bg-white px-3.5 py-2.5 text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                             />
                           </div>
                         </div>
 
                         {/* Data Keluarga */}
-                        <div className="rounded-2xl border border-[#e6dcc6] bg-white p-4">
-                          <h4 className="mb-3 text-sm font-bold uppercase tracking-wide text-[#064e3b]">
+                        <div className="rounded-xl border border-[#DED7C8] bg-[#FCFAF6] p-4">
+                          <h4 className="mb-3 text-sm font-bold uppercase tracking-wide text-[#0A5C43]">
                             Data Keluarga (Kartu Keluarga)
                           </h4>
                           <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
                             <div className="sm:col-span-5">
-                              <label className="mb-1.5 block font-semibold text-slate-800">
+                              <label className="mb-1.5 block font-semibold text-[#1B2421]">
                                 No. KK
                               </label>
                               <input
@@ -2191,7 +2191,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                                   }));
                                 }}
                                 placeholder="16 digit No. Kartu Keluarga"
-                                className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 font-mono text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                                className="w-full rounded-xl border border-[#DED7C8] bg-white px-3.5 py-2.5 font-mono text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                               />
                               {(() => {
                                 const sameKk = getSameKkOtherTeachers(
@@ -2200,7 +2200,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                                 );
                                 if (sameKk.length === 0) return null;
                                 return (
-                                  <div className="mt-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-medium text-amber-950">
+                                  <div className="mt-1.5 rounded-lg border border-[#EEDBB3] bg-[#FDF7E7] px-2.5 py-1.5 text-xs font-medium text-[#8A6112]">
                                     Keterangan: No. KK ini sama dengan data guru{' '}
                                     <strong>
                                       {sameKk.map((o) => formatTeacherDisplayName(o)).join(', ')}
@@ -2211,7 +2211,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                               })()}
                             </div>
                             <div className="sm:col-span-5">
-                              <label className="mb-1.5 block font-semibold text-slate-800">
+                              <label className="mb-1.5 block font-semibold text-[#1B2421]">
                                 Nama Istri
                               </label>
                               <input
@@ -2220,11 +2220,11 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                                   setForm({ ...form, SPOUSE_NAME: e.target.value })
                                 }
                                 placeholder="Nama lengkap istri"
-                                className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                                className="w-full rounded-xl border border-[#DED7C8] bg-white px-3.5 py-2.5 text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                               />
                             </div>
                             <div className="sm:col-span-2">
-                              <label className="mb-1.5 block font-semibold text-slate-800">
+                              <label className="mb-1.5 block font-semibold text-[#1B2421]">
                                 Jumlah Anak
                               </label>
                               <input
@@ -2234,12 +2234,12 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                                   setForm({ ...form, CHILDREN_COUNT: e.target.value })
                                 }
                                 placeholder="0"
-                                className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 font-mono text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                                className="w-full rounded-xl border border-[#DED7C8] bg-white px-3.5 py-2.5 font-mono text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                               />
                             </div>
                             <div className="sm:col-span-12">
                               <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-                                <label className="block font-semibold text-slate-800">
+                                <label className="block font-semibold text-[#1B2421]">
                                   Nama Anak
                                 </label>
                                 {(() => {
@@ -2265,7 +2265,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                                           CHILDREN_COUNT: String(linked.length),
                                         }))
                                       }
-                                      className="cursor-pointer text-xs font-semibold text-[#064e3b] underline hover:text-[#042f24]"
+                                      className="cursor-pointer text-xs font-semibold text-[#0A5C43] underline hover:text-[#074532]"
                                     >
                                       Tarik Nama Siswa Satu KK ({linked.length})
                                     </button>
@@ -2279,7 +2279,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                                   setForm({ ...form, CHILDREN_NAMES: e.target.value })
                                 }
                                 placeholder="Tuliskan nama anak (pisahkan dengan koma atau baris baru)"
-                                className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                                className="w-full rounded-xl border border-[#DED7C8] bg-white px-3.5 py-2.5 text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                               />
                               {(() => {
                                 const linked = getLinkedStudentsForTeacher(
@@ -2288,7 +2288,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                                 );
                                 if (linked.length === 0) return null;
                                 return (
-                                  <div className="mt-1.5 text-xs text-emerald-800">
+                                  <div className="mt-1.5 text-xs text-[#0A5C43]">
                                     Siswa terdaftar satu No. KK:{' '}
                                     <strong>{linked.map((s) => s.NAME).join(', ')}</strong>
                                   </div>
@@ -2301,18 +2301,18 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                         {/* Kontak */}
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                           <div>
-                            <label className="mb-1.5 block font-semibold text-slate-800">
+                            <label className="mb-1.5 block font-semibold text-[#1B2421]">
                               Nomor HP / WhatsApp
                             </label>
                             <input
                               value={form.PHONE}
                               onChange={(e) => setForm({ ...form, PHONE: e.target.value })}
                               placeholder="0812xxxxxxxx"
-                              className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 font-mono text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                              className="w-full rounded-xl border border-[#DED7C8] bg-white px-3.5 py-2.5 font-mono text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                             />
                           </div>
                           <div>
-                            <label className="mb-1.5 block font-semibold text-slate-800">
+                            <label className="mb-1.5 block font-semibold text-[#1B2421]">
                               Email
                             </label>
                             <input
@@ -2320,18 +2320,18 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                               value={form.EMAIL}
                               onChange={(e) => setForm({ ...form, EMAIL: e.target.value })}
                               placeholder="nama@pesantren.sch.id"
-                              className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                              className="w-full rounded-xl border border-[#DED7C8] bg-white px-3.5 py-2.5 text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                             />
                           </div>
                           <div>
-                            <label className="mb-1.5 block font-semibold text-slate-800">
+                            <label className="mb-1.5 block font-semibold text-[#1B2421]">
                               Medsos
                             </label>
                             <input
                               value={form.SOCIAL_MEDIA}
                               onChange={(e) => setForm({ ...form, SOCIAL_MEDIA: e.target.value })}
                               placeholder="IG / FB / lainnya"
-                              className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                              className="w-full rounded-xl border border-[#DED7C8] bg-white px-3.5 py-2.5 text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                             />
                           </div>
                         </div>
@@ -2340,7 +2340,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                       <div className="space-y-5">
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                           <div>
-                            <label className="mb-1.5 block font-semibold text-slate-800">
+                            <label className="mb-1.5 block font-semibold text-[#1B2421]">
                               Status Kepegawaian
                             </label>
                             <select
@@ -2351,7 +2351,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                                   EMPLOYMENT_STATUS: e.target.value as TeacherEmploymentStatus,
                                 })
                               }
-                              className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                              className="w-full rounded-xl border border-[#DED7C8] bg-white px-3.5 py-2.5 text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                             >
                               {EMPLOYMENT_OPTIONS.map((opt) => (
                                 <option key={opt} value={opt}>
@@ -2362,19 +2362,19 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                           </div>
 
                           <div>
-                            <label className="mb-1.5 block font-semibold text-slate-800">
+                            <label className="mb-1.5 block font-semibold text-[#1B2421]">
                               Pangkat / Golongan
                             </label>
                             <input
                               value={form.RANK_GRADE}
                               onChange={(e) => setForm({ ...form, RANK_GRADE: e.target.value })}
                               placeholder="Contoh: Penata Muda / IIIa"
-                              className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                              className="w-full rounded-xl border border-[#DED7C8] bg-white px-3.5 py-2.5 text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                             />
                           </div>
 
                           <div>
-                            <label className="mb-1.5 block font-semibold text-slate-800">
+                            <label className="mb-1.5 block font-semibold text-[#1B2421]">
                               Jabatan Struktural
                             </label>
                             <input
@@ -2384,7 +2384,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                                 setForm({ ...form, STRUCTURAL_POSITION: e.target.value })
                               }
                               placeholder="Wali Kelas / Guru Mapel / dll."
-                              className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                              className="w-full rounded-xl border border-[#DED7C8] bg-white px-3.5 py-2.5 text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                             />
                             <datalist id="teacher-position-suggestions">
                               {POSITION_SUGGESTIONS.map((s) => (
@@ -2396,7 +2396,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
 
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                           <div>
-                            <label className="mb-1.5 block font-semibold text-slate-800">
+                            <label className="mb-1.5 block font-semibold text-[#1B2421]">
                               Status (M = Muadalah, T = Tahfidz)
                             </label>
                             <select
@@ -2407,7 +2407,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                                   PROGRAM_STATUS: e.target.value as TeacherProgramStatus,
                                 })
                               }
-                              className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                              className="w-full rounded-xl border border-[#DED7C8] bg-white px-3.5 py-2.5 text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                             >
                               <option value="M">M (Muadalah)</option>
                               <option value="T">T (Tahfidz)</option>
@@ -2417,7 +2417,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                           </div>
 
                           <div>
-                            <label className="mb-1.5 block font-semibold text-slate-800">
+                            <label className="mb-1.5 block font-semibold text-[#1B2421]">
                               Domisili
                             </label>
                             <select
@@ -2428,7 +2428,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                                   DOMICILE: e.target.value as TeacherDomicile,
                                 })
                               }
-                              className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                              className="w-full rounded-xl border border-[#DED7C8] bg-white px-3.5 py-2.5 text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                             >
                               <option value="MUKIM">Mukim (Dalam Pondok)</option>
                               <option value="NONMUKIM">Nonmukim (Luar Pondok)</option>
@@ -2436,7 +2436,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                           </div>
 
                           <div>
-                            <label className="mb-1.5 block font-semibold text-slate-800">
+                            <label className="mb-1.5 block font-semibold text-[#1B2421]">
                               Status Guru
                             </label>
                             <select
@@ -2444,7 +2444,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                               onChange={(e) =>
                                 setForm({ ...form, STATUS: e.target.value as TeacherStatus })
                               }
-                              className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                              className="w-full rounded-xl border border-[#DED7C8] bg-white px-3.5 py-2.5 text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                             >
                               <option value="AKTIF">Aktif</option>
                               <option value="NONAKTIF">Nonaktif</option>
@@ -2454,7 +2454,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
 
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                           <div>
-                            <label className="mb-1.5 block font-semibold text-slate-800">
+                            <label className="mb-1.5 block font-semibold text-[#1B2421]">
                               Pendidikan Terakhir
                             </label>
                             <input
@@ -2464,7 +2464,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                                 setForm({ ...form, LAST_EDUCATION: e.target.value })
                               }
                               placeholder="Contoh: D4 / S1 atau S2"
-                              className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                              className="w-full rounded-xl border border-[#DED7C8] bg-white px-3.5 py-2.5 text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                             />
                             <datalist id="teacher-edu-options">
                               {EDUCATION_OPTIONS.map((opt) => (
@@ -2474,46 +2474,46 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                           </div>
 
                           <div>
-                            <label className="mb-1.5 block font-semibold text-slate-800">
+                            <label className="mb-1.5 block font-semibold text-[#1B2421]">
                               Tahun Mulai Mengajar
                             </label>
                             <input
                               value={form.START_YEAR}
                               onChange={(e) => setForm({ ...form, START_YEAR: e.target.value })}
                               placeholder="Contoh: 2018"
-                              className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 font-mono text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                              className="w-full rounded-xl border border-[#DED7C8] bg-white px-3.5 py-2.5 font-mono text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                             />
                           </div>
                         </div>
 
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                           <div>
-                            <label className="mb-1.5 block font-semibold text-slate-800">
+                            <label className="mb-1.5 block font-semibold text-[#1B2421]">
                               PT / Sekolah Asal
                             </label>
                             <input
                               value={form.INSTITUTION}
                               onChange={(e) => setForm({ ...form, INSTITUTION: e.target.value })}
                               placeholder="Nama Perguruan Tinggi / Sekolah"
-                              className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                              className="w-full rounded-xl border border-[#DED7C8] bg-white px-3.5 py-2.5 text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                             />
                           </div>
 
                           <div>
-                            <label className="mb-1.5 block font-semibold text-slate-800">
+                            <label className="mb-1.5 block font-semibold text-[#1B2421]">
                               Program Studi
                             </label>
                             <input
                               value={form.STUDY_PROGRAM}
                               onChange={(e) => setForm({ ...form, STUDY_PROGRAM: e.target.value })}
                               placeholder="Contoh: Pendidikan Agama Islam"
-                              className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                              className="w-full rounded-xl border border-[#DED7C8] bg-white px-3.5 py-2.5 text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                             />
                           </div>
                         </div>
 
                         <div>
-                          <label className="mb-1.5 block font-semibold text-slate-800">
+                          <label className="mb-1.5 block font-semibold text-[#1B2421]">
                             Pendidikan Lainnya (Pesantren, Diniyah, Kursus)
                           </label>
                           <textarea
@@ -2523,7 +2523,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                               setForm({ ...form, OTHER_EDUCATION: e.target.value })
                             }
                             placeholder="Contoh: Pondok Pesantren Al-Hidayah (2005–2011), Ma'had Aly"
-                            className="w-full rounded-xl border border-[#d9ceb4] bg-white px-3.5 py-2.5 text-slate-900 focus:border-[#064e3b] focus:outline-none"
+                            className="w-full rounded-xl border border-[#DED7C8] bg-white px-3.5 py-2.5 text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
                           />
                         </div>
                       </div>
@@ -2532,13 +2532,13 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                 </div>
 
                 {/* Modal Footer */}
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e6dcc6] bg-[#f8f3e6] px-6 py-4">
-                  <div className="text-sm text-slate-600">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#DED7C8] bg-[#FCFAF6] px-6 py-4">
+                  <div className="text-sm text-[#53625C]">
                     {formTab === 'identitas' ? (
                       <button
                         type="button"
                         onClick={() => setFormTab('kepegawaian')}
-                        className="font-semibold text-[#064e3b] hover:underline"
+                        className="font-semibold text-[#0A5C43] hover:underline"
                       >
                         Lanjut ke Data Kepegawaian →
                       </button>
@@ -2546,7 +2546,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                       <button
                         type="button"
                         onClick={() => setFormTab('identitas')}
-                        className="font-semibold text-[#064e3b] hover:underline"
+                        className="font-semibold text-[#0A5C43] hover:underline"
                       >
                         ← Kembali ke Identitas Guru
                       </button>
@@ -2556,14 +2556,14 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                     <button
                       type="button"
                       onClick={() => setModalOpen(false)}
-                      className="rounded-xl border border-[#d9ceb4] bg-white px-4 py-2.5 text-base font-medium text-slate-700 hover:bg-slate-50"
+                      className="rounded-lg border border-[#DED7C8] bg-white px-4 py-2.5 text-base font-medium text-[#1B2421] hover:bg-[#FCFAF6]"
                     >
                       Batal
                     </button>
                     <button
                       type="submit"
                       disabled={saving}
-                      className="inline-flex items-center gap-2 rounded-xl bg-[#064e3b] px-5 py-2.5 text-base font-semibold text-white hover:bg-[#042f24] disabled:opacity-60"
+                      className="inline-flex items-center gap-2 rounded-lg bg-[#0A5C43] px-5 py-2.5 text-base font-semibold text-white hover:bg-[#074532] disabled:opacity-60"
                     >
                       {saving ? (
                         <Loader2 className="h-4 w-4 animate-spin" />
@@ -2584,8 +2584,8 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
       {detailTarget &&
         createPortal(
           <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs">
-            <div className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] shadow-2xl">
-              <div className="flex items-center justify-between border-b border-[#e6dcc6] bg-[#064e3b] px-6 py-4 text-white">
+            <div className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-[#DED7C8] bg-[#FCFAF6] shadow-2xl">
+              <div className="flex items-center justify-between border-b border-[#042419] bg-[#063828] px-6 py-4 text-white">
                 <h3 className="text-xl font-bold">Detail Profil Guru</h3>
                 <button
                   type="button"
@@ -2599,8 +2599,8 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
 
               <div className="flex-1 space-y-5 overflow-y-auto p-6">
                 {/* Summary Banner */}
-                <div className="flex flex-col items-start gap-4 rounded-2xl border border-[#e6dcc6] bg-white p-5 sm:flex-row sm:items-center">
-                  <div className="flex h-28 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#d9ceb4] bg-[#fdfaf3]">
+                <div className="flex flex-col items-start gap-4 rounded-xl border border-[#DED7C8] bg-white p-5 sm:flex-row sm:items-center">
+                  <div className="flex h-28 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#DED7C8] bg-[#FCFAF6]">
                     {detailTarget.PHOTO ? (
                       <img
                         src={detailTarget.PHOTO}
@@ -2608,14 +2608,14 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                         className="h-full w-full object-cover"
                       />
                     ) : (
-                      <User className="h-10 w-10 text-slate-400" />
+                      <User className="h-10 w-10 text-[#53625C]" />
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <h4 className="text-xl font-bold text-slate-900">
+                    <h4 className="text-xl font-bold text-[#1B2421]">
                       {formatTeacherDisplayName(detailTarget)}
                     </h4>
-                    <p className="mt-1 text-base text-slate-700">
+                    <p className="mt-1 text-base text-[#53625C]">
                       {detailTarget.STRUCTURAL_POSITION || 'Tenaga Pendidik'} ·{' '}
                       {detailTarget.EMPLOYMENT_STATUS}
                       {detailTarget.RANK_GRADE ? ` (${detailTarget.RANK_GRADE})` : ''}
@@ -2624,18 +2624,18 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                       <span
                         className={`rounded-lg px-2.5 py-1 text-sm font-semibold ${
                           detailTarget.STATUS === 'AKTIF'
-                            ? 'bg-emerald-100 text-[#064e3b]'
+                            ? 'bg-[#E8F3EE] text-[#0A5C43]'
                             : 'border border-red-200 bg-red-100 text-red-700'
                         }`}
                       >
                         {detailTarget.STATUS === 'AKTIF' ? 'Status: Aktif' : 'Status: Nonaktif'}
                       </span>
                       {detailTarget.PROGRAM_STATUS && (
-                        <span className="rounded-lg bg-amber-100 px-2.5 py-1 text-sm font-semibold text-amber-900">
+                        <span className="rounded-lg border border-[#EEDBB3] bg-[#FDF7E7] px-2.5 py-1 text-sm font-semibold text-[#8A6112]">
                           Program: {formatProgramLabel(detailTarget.PROGRAM_STATUS)}
                         </span>
                       )}
-                      <span className="rounded-lg bg-teal-100 px-2.5 py-1 text-sm font-semibold text-teal-900">
+                      <span className="rounded-lg bg-[#E8F3EE] px-2.5 py-1 text-sm font-semibold text-[#0A5C43]">
                         Domisili: {formatDomicileLabel(detailTarget.DOMICILE)}
                       </span>
                     </div>
@@ -2643,29 +2643,29 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                 </div>
 
                 {/* Section A: Identitas */}
-                <div className="rounded-2xl border border-[#e6dcc6] bg-white p-5">
-                  <h5 className="mb-3 flex items-center gap-2 border-b border-[#e6dcc6] pb-2 text-lg font-bold text-[#064e3b]">
+                <div className="rounded-xl border border-[#DED7C8] bg-white p-5">
+                  <h5 className="mb-3 flex items-center gap-2 border-b border-[#ECE6DA] pb-2 text-lg font-bold text-[#0A5C43]">
                     <User className="h-5 w-5" />
                     <span>Identitas Guru, Keluarga &amp; Kontak</span>
                   </h5>
                   <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
                     <div>
-                      <dt className="text-sm font-semibold text-slate-500">NIP. / NIY</dt>
-                      <dd className="font-mono text-base text-slate-900">{detailTarget.NIP || '-'}</dd>
+                      <dt className="text-sm font-semibold text-[#53625C]">NIP. / NIY</dt>
+                      <dd className="font-mono text-base text-[#1B2421]">{detailTarget.NIP || '-'}</dd>
                     </div>
                     <div>
-                      <dt className="text-sm font-semibold text-slate-500">NIK</dt>
-                      <dd className="font-mono text-base text-slate-900">{detailTarget.NIK || '-'}</dd>
+                      <dt className="text-sm font-semibold text-[#53625C]">NIK</dt>
+                      <dd className="font-mono text-base text-[#1B2421]">{detailTarget.NIK || '-'}</dd>
                     </div>
                     <div>
-                      <dt className="text-sm font-semibold text-slate-500">NUPTK</dt>
-                      <dd className="font-mono text-base text-slate-900">
+                      <dt className="text-sm font-semibold text-[#53625C]">NUPTK</dt>
+                      <dd className="font-mono text-base text-[#1B2421]">
                         {detailTarget.NUPTK || '-'}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-sm font-semibold text-slate-500">No. KK</dt>
-                      <dd className="font-mono text-base text-slate-900">
+                      <dt className="text-sm font-semibold text-[#53625C]">No. KK</dt>
+                      <dd className="font-mono text-base text-[#1B2421]">
                         {detailTarget.KK_NUMBER || '-'}
                         {(() => {
                           const sameKk = getSameKkOtherTeachers(
@@ -2674,7 +2674,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                           );
                           if (sameKk.length === 0) return null;
                           return (
-                            <div className="mt-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 font-sans text-xs font-medium text-amber-950">
+                            <div className="mt-1 rounded-lg border border-[#EEDBB3] bg-[#FDF7E7] px-2.5 py-1 font-sans text-xs font-medium text-[#8A6112]">
                               Keterangan: No. KK sama dengan{' '}
                               {sameKk.map((o) => formatTeacherDisplayName(o)).join(', ')}
                             </div>
@@ -2683,60 +2683,60 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-sm font-semibold text-slate-500">Jenis Kelamin</dt>
-                      <dd className="text-base text-slate-900">
+                      <dt className="text-sm font-semibold text-[#53625C]">Jenis Kelamin</dt>
+                      <dd className="text-base text-[#1B2421]">
                         {detailTarget.GENDER === 'P' ? 'Perempuan' : 'Laki-laki'}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-sm font-semibold text-slate-500">Tempat, Tanggal Lahir</dt>
-                      <dd className="text-base text-slate-900">
+                      <dt className="text-sm font-semibold text-[#53625C]">Tempat, Tanggal Lahir</dt>
+                      <dd className="text-base text-[#1B2421]">
                         {[detailTarget.BIRTH_PLACE, formatDateDDMMYYYY(detailTarget.BIRTH_DATE)]
                           .filter(Boolean)
                           .join(', ') || '-'}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-sm font-semibold text-slate-500">Nomor HP / WhatsApp</dt>
-                      <dd className="font-mono text-base text-slate-900">
+                      <dt className="text-sm font-semibold text-[#53625C]">Nomor HP / WhatsApp</dt>
+                      <dd className="font-mono text-base text-[#1B2421]">
                         {detailTarget.PHONE || '-'}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-sm font-semibold text-slate-500">Email</dt>
-                      <dd className="text-base text-slate-900">{detailTarget.EMAIL || '-'}</dd>
+                      <dt className="text-sm font-semibold text-[#53625C]">Email</dt>
+                      <dd className="text-base text-[#1B2421]">{detailTarget.EMAIL || '-'}</dd>
                     </div>
                     <div>
-                      <dt className="text-sm font-semibold text-slate-500">Medsos</dt>
-                      <dd className="text-base text-slate-900">
+                      <dt className="text-sm font-semibold text-[#53625C]">Medsos</dt>
+                      <dd className="text-base text-[#1B2421]">
                         {detailTarget.SOCIAL_MEDIA || '-'}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-sm font-semibold text-slate-500">Kecamatan / Kabupaten</dt>
-                      <dd className="text-base text-slate-900">
+                      <dt className="text-sm font-semibold text-[#53625C]">Kecamatan / Kabupaten</dt>
+                      <dd className="text-base text-[#1B2421]">
                         {extractTeacherKecKab(detailTarget) || '-'}
                       </dd>
                     </div>
                     <div className="sm:col-span-2">
-                      <dt className="text-sm font-semibold text-slate-500">Alamat Lengkap</dt>
-                      <dd className="text-base text-slate-900">{detailTarget.ADDRESS || '-'}</dd>
+                      <dt className="text-sm font-semibold text-[#53625C]">Alamat Lengkap</dt>
+                      <dd className="text-base text-[#1B2421]">{detailTarget.ADDRESS || '-'}</dd>
                     </div>
                     <div>
-                      <dt className="text-sm font-semibold text-slate-500">Nama Istri</dt>
-                      <dd className="text-base text-slate-900">
+                      <dt className="text-sm font-semibold text-[#53625C]">Nama Istri</dt>
+                      <dd className="text-base text-[#1B2421]">
                         {detailTarget.SPOUSE_NAME || '-'}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-sm font-semibold text-slate-500">Jumlah Anak</dt>
-                      <dd className="font-mono text-base text-slate-900">
+                      <dt className="text-sm font-semibold text-[#53625C]">Jumlah Anak</dt>
+                      <dd className="font-mono text-base text-[#1B2421]">
                         {detailTarget.CHILDREN_COUNT || '-'}
                       </dd>
                     </div>
                     <div className="sm:col-span-2">
-                      <dt className="text-sm font-semibold text-slate-500">Nama Anak</dt>
-                      <dd className="whitespace-pre-line text-base text-slate-900">
+                      <dt className="text-sm font-semibold text-[#53625C]">Nama Anak</dt>
+                      <dd className="whitespace-pre-line text-base text-[#1B2421]">
                         {(() => {
                           const linked = getLinkedStudentsForTeacher(
                             detailTarget.KK_NUMBER,
@@ -2747,7 +2747,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                             <>
                               <div>{detailTarget.CHILDREN_NAMES || fallbackLinked || '-'}</div>
                               {linked.length > 0 && (
-                                <div className="mt-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-900">
+                                <div className="mt-1 rounded-lg border border-[#0A5C43]/25 bg-[#E8F3EE] px-2.5 py-1 text-xs font-medium text-[#0A5C43]">
                                   Siswa satu No. KK: {fallbackLinked}
                                 </div>
                               )}
@@ -2760,57 +2760,57 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                 </div>
 
                 {/* Section B: Kepegawaian & Pendidikan */}
-                <div className="rounded-2xl border border-[#e6dcc6] bg-white p-5">
-                  <h5 className="mb-3 flex items-center gap-2 border-b border-[#e6dcc6] pb-2 text-lg font-bold text-[#064e3b]">
+                <div className="rounded-xl border border-[#DED7C8] bg-white p-5">
+                  <h5 className="mb-3 flex items-center gap-2 border-b border-[#ECE6DA] pb-2 text-lg font-bold text-[#0A5C43]">
                     <GraduationCap className="h-5 w-5" />
                     <span>Data Kepegawaian &amp; Pendidikan</span>
                   </h5>
                   <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
                     <div>
-                      <dt className="text-sm font-semibold text-slate-500">Status Kepegawaian</dt>
-                      <dd className="text-base text-slate-900">
+                      <dt className="text-sm font-semibold text-[#53625C]">Status Kepegawaian</dt>
+                      <dd className="text-base text-[#1B2421]">
                         {detailTarget.EMPLOYMENT_STATUS || '-'}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-sm font-semibold text-slate-500">Pangkat / Golongan</dt>
-                      <dd className="text-base text-slate-900">{detailTarget.RANK_GRADE || '-'}</dd>
+                      <dt className="text-sm font-semibold text-[#53625C]">Pangkat / Golongan</dt>
+                      <dd className="text-base text-[#1B2421]">{detailTarget.RANK_GRADE || '-'}</dd>
                     </div>
                     <div>
-                      <dt className="text-sm font-semibold text-slate-500">Jabatan Struktural</dt>
-                      <dd className="text-base text-slate-900">
+                      <dt className="text-sm font-semibold text-[#53625C]">Jabatan Struktural</dt>
+                      <dd className="text-base text-[#1B2421]">
                         {detailTarget.STRUCTURAL_POSITION || '-'}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-sm font-semibold text-slate-500">Tahun Mulai Mengajar</dt>
-                      <dd className="font-mono text-base text-slate-900">
+                      <dt className="text-sm font-semibold text-[#53625C]">Tahun Mulai Mengajar</dt>
+                      <dd className="font-mono text-base text-[#1B2421]">
                         {detailTarget.START_YEAR || '-'}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-sm font-semibold text-slate-500">Pendidikan Terakhir</dt>
-                      <dd className="text-base text-slate-900">
+                      <dt className="text-sm font-semibold text-[#53625C]">Pendidikan Terakhir</dt>
+                      <dd className="text-base text-[#1B2421]">
                         {detailTarget.LAST_EDUCATION || '-'}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-sm font-semibold text-slate-500">PT / Sekolah Asal</dt>
-                      <dd className="text-base text-slate-900">
+                      <dt className="text-sm font-semibold text-[#53625C]">PT / Sekolah Asal</dt>
+                      <dd className="text-base text-[#1B2421]">
                         {detailTarget.INSTITUTION || '-'}
                       </dd>
                     </div>
                     <div className="sm:col-span-2">
-                      <dt className="text-sm font-semibold text-slate-500">Program Studi</dt>
-                      <dd className="text-base text-slate-900">
+                      <dt className="text-sm font-semibold text-[#53625C]">Program Studi</dt>
+                      <dd className="text-base text-[#1B2421]">
                         {detailTarget.STUDY_PROGRAM || '-'}
                       </dd>
                     </div>
                     <div className="sm:col-span-2">
-                      <dt className="text-sm font-semibold text-slate-500">
+                      <dt className="text-sm font-semibold text-[#53625C]">
                         Pendidikan Lainnya (Pesantren, dll.)
                       </dt>
-                      <dd className="text-base text-slate-900">
+                      <dd className="text-base text-[#1B2421]">
                         {detailTarget.OTHER_EDUCATION || '-'}
                       </dd>
                     </div>
@@ -2818,11 +2818,11 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                 </div>
               </div>
 
-              <div className="flex flex-wrap justify-end gap-2.5 border-t border-[#e6dcc6] bg-[#f8f3e6] px-6 py-4">
+              <div className="flex flex-wrap justify-end gap-2.5 border-t border-[#DED7C8] bg-white px-6 py-4">
                 <button
                   type="button"
                   onClick={() => setDetailTarget(null)}
-                  className="rounded-xl border border-[#d9ceb4] bg-white px-4 py-2.5 text-base font-medium text-slate-700 hover:bg-slate-50"
+                  className="rounded-lg border border-[#DED7C8] bg-white px-4 py-2.5 text-base font-medium text-[#1B2421] hover:bg-[#FCFAF6]"
                 >
                   Tutup
                 </button>
@@ -2830,9 +2830,9 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                   <button
                     type="button"
                     onClick={() => triggerPrintSingle(detailTarget)}
-                    className="inline-flex items-center gap-2 rounded-xl border border-[#d9ceb4] bg-white px-4 py-2.5 text-base font-semibold text-slate-800 hover:bg-slate-50"
+                    className="inline-flex items-center gap-2 rounded-lg border border-[#DED7C8] bg-white px-4 py-2.5 text-base font-semibold text-[#1B2421] hover:bg-[#FCFAF6]"
                   >
-                    <Printer className="h-4 w-4 text-[#064e3b]" />
+                    <Printer className="h-4 w-4 text-[#0A5C43]" />
                     <span>Cetak Profil</span>
                   </button>
                 )}
@@ -2844,7 +2844,7 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                       setDetailTarget(null);
                       openEdit(target);
                     }}
-                    className="inline-flex items-center gap-2 rounded-xl bg-[#064e3b] px-5 py-2.5 text-base font-semibold text-white hover:bg-[#042f24]"
+                    className="inline-flex items-center gap-2 rounded-lg bg-[#0A5C43] px-5 py-2.5 text-base font-semibold text-white hover:bg-[#074532]"
                   >
                     <Pencil className="h-4 w-4" />
                     <span>Edit Guru</span>
@@ -2887,6 +2887,11 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                   <div className="font-arabic text-xl font-bold" dir="rtl">
                     {db.SETTINGS.SCHOOL_NAME}
                   </div>
+                  {db.SETTINGS.INSTITUTION_NAME?.trim() && (
+                    <div className="whitespace-pre-line text-xs font-bold uppercase leading-snug">
+                      {db.SETTINGS.INSTITUTION_NAME.trim()}
+                    </div>
+                  )}
                   <div className="mt-0.5 text-base font-bold uppercase tracking-wide">
                     BIODATA GURU &amp; TENAGA PENDIDIK
                   </div>
@@ -3009,6 +3014,11 @@ export const TeachersPage: React.FC<TeachersPageProps> = ({
                 <div className="font-arabic text-lg font-bold" dir="rtl">
                   {db.SETTINGS.SCHOOL_NAME}
                 </div>
+                {db.SETTINGS.INSTITUTION_NAME?.trim() && (
+                  <div className="whitespace-pre-line text-xs font-bold uppercase leading-snug">
+                    {db.SETTINGS.INSTITUTION_NAME.trim()}
+                  </div>
+                )}
                 <div className="text-sm font-bold uppercase">
                   DAFTAR DATA GURU &amp; TENAGA PENDIDIK
                 </div>

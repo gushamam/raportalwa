@@ -1213,7 +1213,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
 
   const renderSaveControl = () =>
     isArchiveYear ? (
-      <span className="inline-flex items-center rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900 whitespace-nowrap">
+      <span className="inline-flex items-center rounded-lg border border-[#EEDBB3] bg-[#FDF7E7] px-3 py-1.5 text-xs font-semibold text-[#8A6112] whitespace-nowrap">
         Arsip ({selectedYear}) — Hanya Lihat
       </span>
     ) : (
@@ -1229,7 +1229,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
             ? handleSaveTahfidz
             : handleSaveNotes
         }
-        className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-blue-700 disabled:opacity-60 whitespace-nowrap"
+        className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#0A5C43] px-4 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#074532] disabled:opacity-60 whitespace-nowrap"
       >
         <Save className="h-3.5 w-3.5" />
         <span>{saving ? 'Menyimpan...' : 'Simpan Perubahan'}</span>
@@ -1239,16 +1239,16 @@ export const GradingPage: React.FC<GradingPageProps> = ({
   return (
     <div className="space-y-3">
       {/* Compact Unified Filter + Navigation Bar */}
-      <div className="space-y-2.5 rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] p-3">
+      <div className="space-y-2.5 rounded-xl border border-[#DED7C8] bg-white p-3 shadow-[0_1px_3px_rgba(0,0,0,0.02)]">
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+            <label className="mb-1 block text-[11px] font-semibold text-[#53625C]">
               Tahun Pelajaran
             </label>
             <select
               value={selectedYear}
               onChange={(e) => setSelectedYear(e.target.value)}
-              className="w-full rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1.5 font-mono text-sm text-slate-900"
+              className="w-full rounded-lg border border-[#DED7C8] bg-white px-2.5 py-1.5 font-mono text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
             >
               {sortAcademicYearsAsc(db.ACADEMIC_YEARS).map((y) => (
                 <option key={y.YEAR_ID} value={y.YEAR_NAME}>
@@ -1259,11 +1259,11 @@ export const GradingPage: React.FC<GradingPageProps> = ({
           </div>
 
           <div>
-            <label className="mb-1 block text-[11px] font-semibold text-slate-600">Kelas</label>
+            <label className="mb-1 block text-[11px] font-semibold text-[#53625C]">Kelas</label>
             <select
               value={classId}
               onChange={(e) => setClassId(e.target.value)}
-              className="w-full rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1.5 text-sm text-slate-900"
+              className="w-full rounded-lg border border-[#DED7C8] bg-white px-2.5 py-1.5 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
             >
               <option value="">-- Pilih Kelas --</option>
               {classesForSelectedYear.map((c) => (
@@ -1275,11 +1275,11 @@ export const GradingPage: React.FC<GradingPageProps> = ({
           </div>
 
           <div>
-            <label className="mb-1 block text-[11px] font-semibold text-slate-600">Semester</label>
+            <label className="mb-1 block text-[11px] font-semibold text-[#53625C]">Semester</label>
             <select
               value={semester}
               onChange={(e) => setSemester(Number(e.target.value) as 1 | 2)}
-              className="w-full rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1.5 text-sm text-slate-900"
+              className="w-full rounded-lg border border-[#DED7C8] bg-white px-2.5 py-1.5 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none"
             >
               <option value={1}>Semester 1 (الأول)</option>
               <option value={2}>Semester 2 (الثاني)</option>
@@ -1287,14 +1287,14 @@ export const GradingPage: React.FC<GradingPageProps> = ({
           </div>
 
           <div>
-            <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+            <label className="mb-1 block text-[11px] font-semibold text-[#53625C]">
               Mata Pelajaran ({selectedClass?.LEVEL || '-'})
             </label>
             <select
               value={subjectId}
               disabled={activeTab !== 'scores' || inputMode === 'all-subjects'}
               onChange={(e) => setSubjectId(e.target.value)}
-              className="w-full rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1.5 text-sm text-slate-900 disabled:bg-slate-100 disabled:text-slate-400"
+              className="w-full rounded-lg border border-[#DED7C8] bg-white px-2.5 py-1.5 text-sm text-[#1B2421] focus:border-[#0A5C43] focus:outline-none disabled:bg-[#ECE6DA] disabled:text-[#53625C]/60"
             >
               {filteredSubjects.map((s) => (
                 <option key={s.SUBJECT_ID} value={s.SUBJECT_ID}>
@@ -1306,7 +1306,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
         </div>
 
         {/* Compact Tabs + Mode & Parameter Row */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e6dcc6]/80 pt-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#ECE6DA] pt-2.5">
           <DynamicTabs
             layoutId="grading-main-tabs"
             size="sm"
@@ -1353,9 +1353,9 @@ export const GradingPage: React.FC<GradingPageProps> = ({
       {/* Tab 1: Nilai Mapel */}
       <TabContentReveal activeKey={`${activeTab}-${inputMode}`}>
       {activeTab === 'scores' && (
-        <div className="space-y-2.5 rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] p-3">
+        <div className="space-y-2.5 rounded-xl border border-[#DED7C8] bg-white p-3 shadow-[0_1px_3px_rgba(0,0,0,0.02)]">
           {/* Compact Table Toolbar with Simpan Perubahan right above table header */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#e6dcc6] bg-white px-3 py-2 text-xs text-slate-600">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#DED7C8] bg-[#FCFAF6] px-3 py-2 text-xs text-[#53625C]">
             <div className="flex flex-wrap items-center gap-2">
               <span title="Tempel dari Excel">
                 <ExcelIcon className="h-4 w-4 shrink-0" />
@@ -1367,7 +1367,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                     disabled={isArchiveYear}
                     onChange={(e) => setScoreQuickPasteStartCol(Number(e.target.value))}
                     aria-label="Kolom awal tempel nilai mapel"
-                    className="rounded-lg border border-[#d9ceb4] bg-[#fdfaf3] px-2 py-1 text-xs font-semibold text-slate-800 disabled:opacity-50"
+                    className="rounded-lg border border-[#DED7C8] bg-white px-2 py-1 text-xs font-semibold text-[#1B2421] disabled:opacity-50"
                   >
                     {categories.map((cat, idx) => (
                       <option key={cat.id} value={idx}>
@@ -1382,7 +1382,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                     disabled={isArchiveYear}
                     onPaste={handleScoreQuickPaste}
                     placeholder={isArchiveYear ? 'Mode Arsip' : 'Tempel (Ctrl+V)...'}
-                    className="w-44 cursor-text rounded-lg border border-dashed border-[#064e3b]/60 bg-emerald-50/40 px-2.5 py-1 text-xs font-medium text-slate-700 placeholder:text-slate-500 focus:border-[#064e3b] focus:bg-white focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                    className="w-44 cursor-text rounded-lg border border-dashed border-[#0A5C43]/60 bg-[#E8F3EE] px-2.5 py-1 text-xs font-medium text-[#1B2421] placeholder:text-[#53625C] focus:border-[#0A5C43] focus:bg-white focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                   />
                 </>
               ) : (
@@ -1392,7 +1392,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                     disabled={isArchiveYear}
                     onChange={(e) => setMatrixQuickPasteStartCol(Number(e.target.value))}
                     aria-label="Mapel awal tempel nilai"
-                    className="max-w-[240px] rounded-lg border border-[#d9ceb4] bg-[#fdfaf3] px-2 py-1 text-xs font-semibold text-slate-800 disabled:opacity-50"
+                    className="max-w-[240px] rounded-lg border border-[#DED7C8] bg-white px-2 py-1 text-xs font-semibold text-[#1B2421] disabled:opacity-50"
                   >
                     {filteredSubjects.map((sub, idx) => (
                       <option key={sub.SUBJECT_ID} value={idx}>
@@ -1407,11 +1407,11 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                     disabled={isArchiveYear}
                     onPaste={handleMatrixQuickPaste}
                     placeholder={isArchiveYear ? 'Mode Arsip' : 'Tempel (Ctrl+V)...'}
-                    className="w-44 cursor-text rounded-lg border border-dashed border-[#064e3b]/60 bg-emerald-50/40 px-2.5 py-1 text-xs font-medium text-slate-700 placeholder:text-slate-500 focus:border-[#064e3b] focus:bg-white focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                    className="w-44 cursor-text rounded-lg border border-dashed border-[#0A5C43]/60 bg-[#E8F3EE] px-2.5 py-1 text-xs font-medium text-[#1B2421] placeholder:text-[#53625C] focus:border-[#0A5C43] focus:bg-white focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                   />
                 </>
               )}
-              <span className="hidden font-mono text-[11px] font-semibold text-[#064e3b] xl:inline">
+              <span className="hidden font-mono text-[11px] font-semibold text-[#0A5C43] xl:inline">
                 {scaleCfg.label} · {categories.map((c) => `${c.name} ${c.weight}%`).join(' · ')} ·{' '}
                 {db.SETTINGS.SCORE_ROUNDING === 'ROUND' ? 'Bulat' : 'Desimal'}
               </span>
@@ -1422,7 +1422,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                 type="button"
                 onClick={handleCopyMapelHeaders}
                 title="Salin seluruh header kolom tabel ini ke clipboard untuk ditempel ke Excel (atau blok langsung teks header di tabel lalu tekan Ctrl+C)"
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#d9ceb4] bg-[#fdfaf3] px-3 py-1.5 text-xs font-semibold text-[#064e3b] transition-colors hover:bg-[#f6f2e8] whitespace-nowrap"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#DED7C8] bg-white px-3 py-1.5 text-xs font-semibold text-[#0A5C43] transition-colors hover:bg-[#E8F3EE] whitespace-nowrap"
               >
                 <Copy className="h-3.5 w-3.5" />
                 <span>Salin Header</span>
@@ -1432,13 +1432,13 @@ export const GradingPage: React.FC<GradingPageProps> = ({
           </div>
 
           {inputMode === 'single-subject' ? (
-            <div className="max-h-[70vh] overflow-auto rounded-xl border border-[#e6dcc6] bg-white">
+            <div className="max-h-[70vh] overflow-auto rounded-xl border border-[#DED7C8] bg-white">
               <table className="w-full text-left text-sm">
                 <thead
                   onCopy={handleTableHeaderCopy}
-                  className="sticky top-0 z-20 bg-[#064e3b] text-white select-text selection:bg-[#fde047] selection:text-[#064e3b]"
+                  className="sticky top-0 z-20 bg-[#063828] text-white select-text selection:bg-[#fde047] selection:text-[#042419]"
                 >
-                  <tr className="border-b border-[#042f24] bg-[#064e3b] text-xs font-semibold text-white">
+                  <tr className="border-b border-[#042419] bg-[#063828] text-xs font-semibold text-white">
                     <th className="w-12 px-3 py-2.5 text-center select-text">No</th>
                     <SortableTh
                       label="NIS"
@@ -1478,10 +1478,10 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                     <th className="px-3 py-2.5 text-right">Terbilang Arab (التفقيط)</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#e6dcc6]/70">
+                <tbody className="divide-y divide-[#ECE6DA]">
                   {sortedScoreStudents.length === 0 ? (
                     <tr>
-                      <td colSpan={5 + categories.length} className="py-8 text-center text-xs text-slate-500">
+                      <td colSpan={5 + categories.length} className="py-8 text-center text-xs text-[#53625C]">
                         Tidak ada siswa aktif di kelas ini.
                       </td>
                     </tr>
@@ -1495,13 +1495,13 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                       return (
                         <tr
                           key={stu.STUDENT_ID}
-                          className={isSkors ? 'bg-yellow-500/10 hover:bg-yellow-500/15' : 'hover:bg-[#f6f2e8]/60'}
+                          className={isSkors ? 'bg-yellow-500/10 hover:bg-yellow-500/15' : 'hover:bg-[#FCFAF6]'}
                         >
-                          <td className={`px-3 py-2 text-center font-mono text-xs ${isSkors ? skorsTextClass : 'text-slate-600'}`}>
+                          <td className={`px-3 py-2 text-center font-mono text-xs ${isSkors ? skorsTextClass : 'text-[#53625C]'}`}>
                             {idx + 1}
                           </td>
-                          <td className={`px-3 py-2 font-mono text-xs ${isSkors ? skorsTextClass : 'text-slate-700'}`}>{stu.NIS}</td>
-                          <td className={`px-3 py-2 font-semibold ${isSkors ? skorsTextClass : 'text-slate-900'}`}>
+                          <td className={`px-3 py-2 font-mono text-xs ${isSkors ? skorsTextClass : 'text-[#53625C]'}`}>{stu.NIS}</td>
+                          <td className={`px-3 py-2 font-semibold ${isSkors ? skorsTextClass : 'text-[#1B2421]'}`}>
                             <span>{stu.NAME}</span>
                             {isSkors && (
                               <span className="ml-2 rounded bg-yellow-500/20 px-1.5 py-0.5 text-[10px] font-bold text-yellow-700 dark:text-yellow-400">
@@ -1547,12 +1547,12 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                                 className={`w-full min-w-[92px] rounded-lg border px-2.5 py-1.5 text-center font-mono text-sm focus:outline-none ${
                                   isSkors
                                     ? 'cursor-not-allowed border-yellow-400/60 bg-yellow-500/10 font-semibold text-yellow-600 dark:text-yellow-400'
-                                    : 'border-[#d9ceb4] bg-white text-slate-900 focus:border-[#064e3b] disabled:bg-slate-100 disabled:text-slate-600'
+                                    : 'border-[#DED7C8] bg-white text-[#1B2421] focus:border-[#0A5C43] disabled:bg-[#ECE6DA] disabled:text-[#53625C]'
                                 }`}
                               />
                             </td>
                           ))}
-                          <td className={`px-3 py-2 text-right font-mono font-bold tabular-nums ${isSkors ? skorsTextClass : 'text-[#064e3b]'}`}>
+                          <td className={`px-3 py-2 text-right font-mono font-bold tabular-nums ${isSkors ? skorsTextClass : 'text-[#0A5C43]'}`}>
                             {fin !== null ? (
                               <span>
                                 {fin} <span className="font-arabic text-base">({toArabicDigits(fin)})</span>
@@ -1561,7 +1561,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                               '-'
                             )}
                           </td>
-                          <td className={`font-arabic px-3 py-2 text-right text-lg ${isSkors ? skorsTextClass : 'text-slate-900'}`} dir="rtl">
+                          <td className={`font-arabic px-3 py-2 text-right text-lg ${isSkors ? skorsTextClass : 'text-[#1B2421]'}`} dir="rtl">
                             {arabWords || '-'}
                           </td>
                         </tr>
@@ -1572,14 +1572,14 @@ export const GradingPage: React.FC<GradingPageProps> = ({
               </table>
             </div>
           ) : (
-            <div className="max-h-[70vh] overflow-auto rounded-xl border border-[#e6dcc6] bg-white">
+            <div className="max-h-[70vh] overflow-auto rounded-xl border border-[#DED7C8] bg-white">
               <table className="w-full text-left text-sm">
                 <thead
                   onCopy={handleTableHeaderCopy}
-                  className="sticky top-0 z-20 bg-[#064e3b] text-white select-text selection:bg-[#fde047] selection:text-[#064e3b]"
+                  className="sticky top-0 z-20 bg-[#063828] text-white select-text selection:bg-[#fde047] selection:text-[#042419]"
                 >
-                  <tr className="border-b border-[#042f24] bg-[#064e3b] text-xs font-semibold text-white">
-                    <th className="sticky left-0 z-30 w-14 min-w-[3.5rem] bg-[#064e3b] px-2 py-2.5 text-center text-white select-text">
+                  <tr className="border-b border-[#042419] bg-[#063828] text-xs font-semibold text-white">
+                    <th className="sticky left-0 z-30 w-14 min-w-[3.5rem] bg-[#063828] px-2 py-2.5 text-center text-white select-text">
                       No
                     </th>
                     <SortableTh
@@ -1587,14 +1587,14 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                       sortKey="nis"
                       sort={matrixSort}
                       onSort={(k, d) => setMatrixSort((p) => toggleSort(p, k, d))}
-                      className="sticky left-14 z-30 w-32 min-w-[8rem] bg-[#064e3b] px-3 py-2.5"
+                      className="sticky left-14 z-30 w-32 min-w-[8rem] bg-[#063828] px-3 py-2.5"
                     />
                     <SortableTh
                       label="Nama"
                       sortKey="name"
                       sort={matrixSort}
                       onSort={(k, d) => setMatrixSort((p) => toggleSort(p, k, d))}
-                      className="sticky left-[11.5rem] z-30 min-w-[230px] border-r border-emerald-700/80 bg-[#064e3b] px-3 py-2.5"
+                      className="sticky left-[11.5rem] z-30 min-w-[230px] border-r border-[#042419]/80 bg-[#063828] px-3 py-2.5"
                     />
                     {filteredSubjects.map((sub) => (
                       <SortableTh
@@ -1616,7 +1616,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                       onSort={(k, d) => setMatrixSort((p) => toggleSort(p, k, d))}
                       defaultDir="desc"
                       align="right"
-                      className="min-w-[78px] border-l border-[#d4af37]/70 bg-[#064e3b] px-2.5 py-2.5 text-right whitespace-nowrap"
+                      className="min-w-[78px] border-l border-[#C28B1E]/80 bg-[#063828] px-2.5 py-2.5 text-right whitespace-nowrap"
                       buttonClassName="text-[#fde047]"
                     />
                     <SortableTh
@@ -1626,7 +1626,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                       onSort={(k, d) => setMatrixSort((p) => toggleSort(p, k, d))}
                       defaultDir="desc"
                       align="right"
-                      className="min-w-[78px] bg-[#064e3b] px-2.5 py-2.5 text-right whitespace-nowrap"
+                      className="min-w-[78px] bg-[#063828] px-2.5 py-2.5 text-right whitespace-nowrap"
                       buttonClassName="text-[#fde047]"
                     />
                     <SortableTh
@@ -1635,7 +1635,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                       sort={matrixSort}
                       onSort={(k, d) => setMatrixSort((p) => toggleSort(p, k, d))}
                       align="center"
-                      className="min-w-[76px] bg-[#064e3b] px-2.5 py-2.5 text-center whitespace-nowrap"
+                      className="min-w-[76px] bg-[#063828] px-2.5 py-2.5 text-center whitespace-nowrap"
                       buttonClassName="text-[#fde047]"
                     />
                     <SortableTh
@@ -1644,24 +1644,24 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                       sort={matrixSort}
                       onSort={(k, d) => setMatrixSort((p) => toggleSort(p, k, d))}
                       align="center"
-                      className="min-w-[96px] bg-[#064e3b] px-2.5 py-2.5 text-center whitespace-nowrap"
+                      className="min-w-[96px] bg-[#063828] px-2.5 py-2.5 text-center whitespace-nowrap"
                       buttonClassName="text-[#fde047]"
                     />
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#e6dcc6]/70">
+                <tbody className="divide-y divide-[#ECE6DA]">
                   {sortedMatrixStudents.length === 0 ? (
                     <tr>
                       <td
                         colSpan={7 + filteredSubjects.length}
-                        className="py-8 text-center text-xs text-slate-500"
+                        className="py-8 text-center text-xs text-[#53625C]"
                       >
                         Tidak ada siswa aktif di kelas ini.
                       </td>
                     </tr>
                   ) : filteredSubjects.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="py-8 text-center text-xs text-slate-500">
+                      <td colSpan={7} className="py-8 text-center text-xs text-[#53625C]">
                         Belum ada mata pelajaran aktif untuk jenjang {selectedClass?.LEVEL || '-'}.
                       </td>
                     </tr>
@@ -1674,15 +1674,15 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                       return (
                         <tr
                           key={stu.STUDENT_ID}
-                          className={`group ${isSkors ? 'bg-yellow-500/10 hover:bg-yellow-500/15' : 'hover:bg-[#f6f2e8]/60'}`}
+                          className={`group ${isSkors ? 'bg-yellow-500/10 hover:bg-yellow-500/15' : 'hover:bg-[#FCFAF6]'}`}
                         >
-                          <td className={`sticky left-0 z-10 w-14 min-w-[3.5rem] bg-[#fdfaf3] px-2 py-2 text-center font-mono text-xs group-hover:bg-[#f6f2e8] ${isSkors ? skorsTextClass : 'text-slate-600'}`}>
+                          <td className={`sticky left-0 z-10 w-14 min-w-[3.5rem] bg-white px-2 py-2 text-center font-mono text-xs group-hover:bg-[#FCFAF6] ${isSkors ? skorsTextClass : 'text-[#53625C]'}`}>
                             {rowIdx + 1}
                           </td>
-                          <td className={`sticky left-14 z-10 w-32 min-w-[8rem] bg-[#fdfaf3] px-3 py-2 font-mono text-xs group-hover:bg-[#f6f2e8] ${isSkors ? skorsTextClass : 'text-slate-700'}`}>
+                          <td className={`sticky left-14 z-10 w-32 min-w-[8rem] bg-white px-3 py-2 font-mono text-xs group-hover:bg-[#FCFAF6] ${isSkors ? skorsTextClass : 'text-[#53625C]'}`}>
                             {stu.NIS}
                           </td>
-                          <td className={`sticky left-[11.5rem] z-10 min-w-[230px] border-r border-[#e6dcc6] bg-[#fdfaf3] px-3 py-2 font-semibold group-hover:bg-[#f6f2e8] ${isSkors ? skorsTextClass : 'text-slate-900'}`}>
+                          <td className={`sticky left-[11.5rem] z-10 min-w-[230px] border-r border-[#DED7C8] bg-white px-3 py-2 font-semibold group-hover:bg-[#FCFAF6] ${isSkors ? skorsTextClass : 'text-[#1B2421]'}`}>
                             <span>{stu.NAME}</span>
                             {isSkors && (
                               <span className="ml-1.5 rounded bg-yellow-500/20 px-1.5 py-0.5 text-[10px] font-bold text-yellow-700 dark:text-yellow-400">
@@ -1737,13 +1737,13 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                                       ? 'cursor-not-allowed border-yellow-400/60 bg-yellow-500/10 font-semibold text-yellow-600 dark:text-yellow-400'
                                       : isLowScore
                                       ? 'border-red-400 bg-red-50 font-bold text-red-700 focus:border-red-600 disabled:bg-red-50 disabled:text-red-700'
-                                      : 'border-[#d9ceb4] bg-white text-slate-900 focus:border-[#064e3b] disabled:bg-slate-100 disabled:text-slate-600'
+                                      : 'border-[#DED7C8] bg-white text-[#1B2421] focus:border-[#0A5C43] disabled:bg-[#ECE6DA] disabled:text-[#53625C]'
                                   }`}
                                 />
                               </td>
                             );
                           })}
-                          <td className={`border-l border-yellow-200 bg-yellow-50/90 px-2.5 py-2 text-right font-mono font-bold tabular-nums group-hover:bg-yellow-100/80 ${isSkors ? skorsTextClass : 'text-slate-900'}`}>
+                          <td className={`border-l border-yellow-200 bg-yellow-50/90 px-2.5 py-2 text-right font-mono font-bold tabular-nums group-hover:bg-yellow-100/80 ${isSkors ? skorsTextClass : 'text-[#1B2421]'}`}>
                             {formatScoreNumber(summary?.total, db.SETTINGS.SCORE_ROUNDING)}
                           </td>
                           <td
@@ -1752,7 +1752,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                                 ? skorsTextClass
                                 : summary?.avg !== null && summary?.avg !== undefined && summary.avg <= scaleCfg.lowThreshold
                                 ? 'text-red-700'
-                                : 'text-[#064e3b]'
+                                : 'text-[#0A5C43]'
                             }`}
                           >
                             {formatScoreNumber(summary?.avg, db.SETTINGS.SCORE_ROUNDING, true)}
@@ -1761,7 +1761,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                             {summary?.rank !== null && summary?.rank !== undefined ? summary.rank : '-'}
                           </td>
                           <td
-                            className={`font-arabic bg-yellow-50/90 px-2.5 py-2 text-center text-sm font-bold group-hover:bg-yellow-100/80 ${isSkors ? skorsTextClass : 'text-slate-900'}`}
+                            className={`font-arabic bg-yellow-50/90 px-2.5 py-2 text-center text-sm font-bold group-hover:bg-yellow-100/80 ${isSkors ? skorsTextClass : 'text-[#1B2421]'}`}
                             dir="rtl"
                           >
                             {summary?.predicate || '-'}
@@ -1773,10 +1773,10 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                 </tbody>
                 {sortedMatrixStudents.length > 0 && filteredSubjects.length > 0 && (
                   <tfoot>
-                    <tr className="border-t-2 border-[#d9ceb4] bg-[#f6f2e8] text-xs font-bold text-slate-800">
-                      <td className="sticky left-0 z-10 bg-[#f6f2e8] px-2 py-2.5"></td>
-                      <td className="sticky left-14 z-10 bg-[#f6f2e8] px-3 py-2.5"></td>
-                      <td className="sticky left-[11.5rem] z-10 border-r border-[#e6dcc6] bg-[#f6f2e8] px-3 py-2.5 text-slate-900">
+                    <tr className="border-t-2 border-[#DED7C8] bg-[#FCFAF6] text-xs font-bold text-[#1B2421]">
+                      <td className="sticky left-0 z-10 bg-[#FCFAF6] px-2 py-2.5"></td>
+                      <td className="sticky left-14 z-10 bg-[#FCFAF6] px-3 py-2.5"></td>
+                      <td className="sticky left-[11.5rem] z-10 border-r border-[#DED7C8] bg-[#FCFAF6] px-3 py-2.5 text-[#1B2421]">
                         Rata² Mapel
                       </td>
                       {filteredSubjects.map((sub) => {
@@ -1786,7 +1786,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                           <td
                             key={sub.SUBJECT_ID}
                             className={`px-1.5 py-2.5 text-center font-mono tabular-nums ${
-                              isLowAvg ? 'bg-red-50 text-red-700' : 'text-slate-900'
+                              isLowAvg ? 'bg-red-50 text-red-700' : 'text-[#1B2421]'
                             }`}
                           >
                             {formatScoreNumber(subAvg, db.SETTINGS.SCORE_ROUNDING, true)}
@@ -1818,18 +1818,18 @@ export const GradingPage: React.FC<GradingPageProps> = ({
 
       {/* Tab 2: Tahfidz Al-Qur'an */}
       {activeTab === 'tahfidz' && (
-        <div className="space-y-2.5 rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] p-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#e6dcc6] bg-white px-3 py-2">
+        <div className="space-y-2.5 rounded-xl border border-[#DED7C8] bg-white p-3 shadow-[0_1px_3px_rgba(0,0,0,0.02)]">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#DED7C8] bg-[#FCFAF6] px-3 py-2">
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-                <BookOpenCheck className="h-3.5 w-3.5 text-[#064e3b]" />
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#1B2421]">
+                <BookOpenCheck className="h-3.5 w-3.5 text-[#0A5C43]" />
                 <span>Program Massal:</span>
               </div>
               <select
                 disabled={isArchiveYear}
                 value={bulkTahfidzProgram}
                 onChange={(e) => setBulkTahfidzProgram(e.target.value as TahfidzType)}
-                className="rounded-lg border border-[#d9ceb4] bg-white px-2.5 py-1 text-xs font-semibold text-slate-900 disabled:bg-slate-100"
+                className="rounded-lg border border-[#DED7C8] bg-white px-2.5 py-1 text-xs font-semibold text-[#1B2421] disabled:bg-[#ECE6DA]"
               >
                 <option value="ينبعاء">ينبعاء (Yanbu&apos;a)</option>
                 <option value="بالنظر">بالنظر (Binnadzor)</option>
@@ -1839,7 +1839,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                 type="button"
                 disabled={isArchiveYear}
                 onClick={applyProgramToClass}
-                className="inline-flex items-center gap-1 rounded-lg bg-[#064e3b] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#042f24] disabled:opacity-50"
+                className="inline-flex items-center gap-1 rounded-lg bg-[#0A5C43] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#074532] disabled:opacity-50"
               >
                 <Check className="h-3.5 w-3.5" />
                 <span>Terapkan</span>
@@ -1849,13 +1849,13 @@ export const GradingPage: React.FC<GradingPageProps> = ({
             {renderSaveControl()}
           </div>
 
-          <div className="max-h-[70vh] overflow-auto rounded-xl border border-[#e6dcc6] bg-white">
+          <div className="max-h-[70vh] overflow-auto rounded-xl border border-[#DED7C8] bg-white">
             <table className="w-full text-left text-sm">
               <thead
                 onCopy={handleTableHeaderCopy}
-                className="sticky top-0 z-20 bg-[#064e3b] text-white select-text selection:bg-[#fde047] selection:text-[#064e3b]"
+                className="sticky top-0 z-20 bg-[#063828] text-white select-text selection:bg-[#fde047] selection:text-[#042419]"
               >
-                <tr className="border-b border-[#042f24] bg-[#064e3b] text-xs font-semibold text-white">
+                <tr className="border-b border-[#042419] bg-[#063828] text-xs font-semibold text-white">
                   <th className="w-12 px-3 py-2.5 text-center select-text">No</th>
                   <SortableTh
                     label="Nama Siswa"
@@ -1883,7 +1883,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                   <th className="px-3 py-2.5 text-right">Terbilang Arab (التفقيط)</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#e6dcc6]/70">
+              <tbody className="divide-y divide-[#ECE6DA]">
                 {sortedTahfidzStudents.map((stu, idx) => {
                   const isSkors = stu.STATUS === 'SKORS';
                   const skorsTextClass = 'text-yellow-600 dark:text-yellow-400';
@@ -1895,12 +1895,12 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                   return (
                     <tr
                       key={stu.STUDENT_ID}
-                      className={isSkors ? 'bg-yellow-500/10 hover:bg-yellow-500/15' : 'hover:bg-[#f6f2e8]/60'}
+                      className={isSkors ? 'bg-yellow-500/10 hover:bg-yellow-500/15' : 'hover:bg-[#FCFAF6]'}
                     >
-                      <td className={`px-3 py-2 text-center font-mono text-xs ${isSkors ? skorsTextClass : 'text-slate-600'}`}>
+                      <td className={`px-3 py-2 text-center font-mono text-xs ${isSkors ? skorsTextClass : 'text-[#53625C]'}`}>
                         {idx + 1}
                       </td>
-                      <td className={`px-3 py-2 font-semibold ${isSkors ? skorsTextClass : 'text-slate-900'}`}>
+                      <td className={`px-3 py-2 font-semibold ${isSkors ? skorsTextClass : 'text-[#1B2421]'}`}>
                         <span>{stu.NAME}</span>
                         {isSkors && (
                           <span className="ml-2 rounded bg-yellow-500/20 px-1.5 py-0.5 text-[10px] font-bold text-yellow-700 dark:text-yellow-400">
@@ -1922,7 +1922,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                           className={`w-full rounded-lg border px-2.5 py-1.5 text-sm ${
                             isSkors
                               ? 'cursor-not-allowed border-yellow-400/60 bg-yellow-500/10 font-semibold text-yellow-600 dark:text-yellow-400'
-                              : 'border-[#d9ceb4] bg-white text-slate-900 disabled:bg-slate-100 disabled:text-slate-600'
+                              : 'border-[#DED7C8] bg-white text-[#1B2421] focus:border-[#0A5C43] focus:outline-none disabled:bg-[#ECE6DA] disabled:text-[#53625C]'
                           }`}
                         >
                           <option value="ينبعاء">ينبعاء (Yanbu&apos;a)</option>
@@ -1948,11 +1948,11 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                           className={`w-full rounded-lg border px-2.5 py-1.5 text-center font-mono text-sm ${
                             isSkors
                               ? 'cursor-not-allowed border-yellow-400/60 bg-yellow-500/10 font-semibold text-yellow-600 dark:text-yellow-400'
-                              : 'border-[#d9ceb4] bg-white text-slate-900 disabled:bg-slate-100 disabled:text-slate-600'
+                              : 'border-[#DED7C8] bg-white text-[#1B2421] focus:border-[#0A5C43] focus:outline-none disabled:bg-[#ECE6DA] disabled:text-[#53625C]'
                           }`}
                         />
                       </td>
-                      <td className={`font-arabic px-3 py-2 text-right text-lg ${isSkors ? skorsTextClass : 'text-slate-900'}`} dir="rtl">
+                      <td className={`font-arabic px-3 py-2 text-right text-lg ${isSkors ? skorsTextClass : 'text-[#1B2421]'}`} dir="rtl">
                         {numScore !== null && Number.isFinite(numScore)
                           ? numberToArabicWords(numScore)
                           : '-'}
@@ -1968,8 +1968,8 @@ export const GradingPage: React.FC<GradingPageProps> = ({
 
       {/* Tab 3: Absensi & Syakhsiyah */}
       {activeTab === 'notes' && (
-        <div className="space-y-2.5 rounded-2xl border border-[#e6dcc6] bg-[#fdfaf3] p-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#e6dcc6] bg-white px-3 py-2 text-xs text-slate-600">
+        <div className="space-y-2.5 rounded-xl border border-[#DED7C8] bg-white p-3 shadow-[0_1px_3px_rgba(0,0,0,0.02)]">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#DED7C8] bg-[#FCFAF6] px-3 py-2 text-xs text-[#53625C]">
             <div className="flex flex-wrap items-center gap-2">
               <span title="Tempel dari Excel">
                 <ExcelIcon className="h-4 w-4 shrink-0" />
@@ -1978,7 +1978,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                 value={notesQuickPasteStartCol}
                 onChange={(e) => setNotesQuickPasteStartCol(Number(e.target.value))}
                 aria-label="Kolom awal tempel data"
-                className="rounded-lg border border-[#d9ceb4] bg-[#fdfaf3] px-2 py-1 text-xs font-semibold text-slate-800"
+                className="rounded-lg border border-[#DED7C8] bg-white px-2 py-1 text-xs font-semibold text-[#1B2421]"
               >
                 <option value={0}>Tempel mulai: Sakit (Absensi + Syakhsiyah)</option>
                 <option value={3}>Tempel mulai: Suluk (Syakhsiyah)</option>
@@ -1991,20 +1991,20 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                 disabled={isArchiveYear}
                 onPaste={handleNotesQuickPaste}
                 placeholder={isArchiveYear ? 'Mode Arsip' : 'Tempel (Ctrl+V)...'}
-                className="w-44 cursor-text rounded-lg border border-dashed border-[#064e3b]/60 bg-emerald-50/40 px-2.5 py-1 text-xs font-medium text-slate-700 placeholder:text-slate-500 focus:border-[#064e3b] focus:bg-white focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                className="w-44 cursor-text rounded-lg border border-dashed border-[#0A5C43]/60 bg-[#E8F3EE] px-2.5 py-1 text-xs font-medium text-[#1B2421] placeholder:text-[#53625C] focus:border-[#0A5C43] focus:bg-white focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
               />
             </div>
 
             {renderSaveControl()}
           </div>
 
-          <div className="max-h-[70vh] overflow-auto rounded-xl border border-[#e6dcc6] bg-white">
+          <div className="max-h-[70vh] overflow-auto rounded-xl border border-[#DED7C8] bg-white">
             <table className="w-full text-left text-sm">
               <thead
                 onCopy={handleTableHeaderCopy}
-                className="sticky top-0 z-20 bg-[#064e3b] text-white select-text selection:bg-[#fde047] selection:text-[#064e3b]"
+                className="sticky top-0 z-20 bg-[#063828] text-white select-text selection:bg-[#fde047] selection:text-[#042419]"
               >
-                <tr className="border-b border-[#042f24] bg-[#064e3b] text-xs font-semibold text-white">
+                <tr className="border-b border-[#042419] bg-[#063828] text-xs font-semibold text-white">
                   <SortableTh
                     label="Nama Siswa"
                     sortKey="name"
@@ -2072,7 +2072,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                   />
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#e6dcc6]/70">
+              <tbody className="divide-y divide-[#ECE6DA]">
                 {sortedNotesStudents.map((stu, rowIdx) => {
                   const isSkors = stu.STATUS === 'SKORS';
                   const skorsTextClass = 'text-yellow-600 dark:text-yellow-400';
@@ -2088,9 +2088,9 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                   return (
                     <tr
                       key={stu.STUDENT_ID}
-                      className={isSkors ? 'bg-yellow-500/10 hover:bg-yellow-500/15' : 'hover:bg-[#f6f2e8]/60'}
+                      className={isSkors ? 'bg-yellow-500/10 hover:bg-yellow-500/15' : 'hover:bg-[#FCFAF6]'}
                     >
-                      <td className={`px-2 py-2 font-semibold ${isSkors ? skorsTextClass : 'text-slate-900'}`}>
+                      <td className={`px-2 py-2 font-semibold ${isSkors ? skorsTextClass : 'text-[#1B2421]'}`}>
                         <span>{stu.NAME}</span>
                         {isSkors && (
                           <span className="ml-1.5 rounded bg-yellow-500/20 px-1.5 py-0.5 text-[10px] font-bold text-yellow-700 dark:text-yellow-400">
@@ -2116,7 +2116,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                             className={`w-full rounded-lg border px-2 py-1.5 text-center font-mono text-sm focus:outline-none ${
                               isSkors
                                 ? 'cursor-not-allowed border-yellow-400/60 bg-yellow-500/10 font-semibold text-yellow-600 dark:text-yellow-400'
-                                : 'border-[#d9ceb4] bg-white text-slate-900 focus:border-[#064e3b] disabled:bg-slate-100 disabled:text-slate-600'
+                                : 'border-[#DED7C8] bg-white text-[#1B2421] focus:border-[#0A5C43] disabled:bg-[#ECE6DA] disabled:text-[#53625C]'
                             }`}
                           />
                         </td>
@@ -2148,7 +2148,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                               className={`font-arabic w-full rounded-lg border px-2 py-1.5 text-base focus:outline-none ${
                                 isSkors
                                   ? 'cursor-not-allowed border-yellow-400/60 bg-yellow-500/10 text-yellow-600 dark:text-yellow-400'
-                                  : 'border-[#d9ceb4] bg-white text-slate-900 focus:border-[#064e3b] disabled:bg-slate-100 disabled:text-slate-600'
+                                  : 'border-[#DED7C8] bg-white text-[#1B2421] focus:border-[#0A5C43] disabled:bg-[#ECE6DA] disabled:text-[#53625C]'
                               }`}
                             >
                               {validSyOptions.map((opt, optIdx) => (
@@ -2185,7 +2185,7 @@ export const GradingPage: React.FC<GradingPageProps> = ({
                           className={`w-full rounded-lg border px-2.5 py-1.5 text-sm focus:outline-none ${
                             isSkors
                               ? 'cursor-not-allowed border-yellow-400/60 bg-yellow-500/10 text-yellow-600 placeholder:text-yellow-600/70 dark:text-yellow-400 dark:placeholder:text-yellow-400/70'
-                              : 'border-[#d9ceb4] bg-white text-slate-900 focus:border-[#064e3b] disabled:bg-slate-100 disabled:text-slate-600'
+                              : 'border-[#DED7C8] bg-white text-[#1B2421] focus:border-[#0A5C43] disabled:bg-[#ECE6DA] disabled:text-[#53625C]'
                           }`}
                         />
                       </td>
